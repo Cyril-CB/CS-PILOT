@@ -284,6 +284,8 @@ def test_restauration_impossible_reste_en_maintenance(moteur, monkeypatch):
     engine.traiter(dict(JOB))
     assert not service.disponible and service.process is None
     assert engine.state['job']['phase'] == 'intervention'
+    assert engine.recuperer() is False
+    assert engine.state['job']['phase'] == 'intervention'
 
 
 def test_demande_acceptee_survit_au_redemarrage(tmp_path):

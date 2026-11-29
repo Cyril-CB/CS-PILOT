@@ -155,6 +155,11 @@ dans le journal ; il ne constitue plus à lui seul un déploiement.
 
 ## Diagnostic exceptionnel
 
+Après un échec au premier démarrage depuis les sources, corrigez l’erreur
+affichée dans le terminal, puis relancez CS PILOT dans le même dossier de
+données. Les lanceurs vérifient aussi la présence d’`openpyxl`, utilisé par
+l’export Excel, et installent les dépendances si ce module manque.
+
 Le statut public expose uniquement phase, disponibilité et référence. Les
 raisons détaillées accessibles au directeur/comptable restent des messages
 contrôlés ; les sorties de commandes, chemins et données restent dans les

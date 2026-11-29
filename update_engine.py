@@ -322,7 +322,14 @@ class UpdateEngine:
         job = self.state.get('job')
         if not job or job['phase'] not in BUSY:
             if job and job['phase'] == 'intervention':
-                return False
+                # Un échec du lancement initial n'a que la référence et la phase.
+                # Une mise à jour en échec garde son journal complet pour le support.
+                if self.state['active'] is not None or set(job) != {'id', 'phase'}:
+                    return False
+                with self.lock:
+                    self.state['job'] = None
+                    self.sauver()
+                return True
             demande = lire_json(self.base / 'demande.json')
             if demande and job and demande.get('id') == job.get('id'):
                 (self.base / 'demande.json').unlink(missing_ok=True)
