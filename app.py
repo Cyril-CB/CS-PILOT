@@ -658,11 +658,10 @@ def inject_messages_direction_context():
 def inject_delegation_benevoles():
     """Injecte la délégation « gestion des bénévoles » pour le menu latéral.
 
-    La direction et la comptabilité ont déjà l'entrée de menu par leur profil :
-    la lecture n'est faite que pour les salariés et responsables, seuls
-    concernés par cette délégation.
+    Le menu des responsables, de la direction et de la comptabilité contient
+    déjà cette entrée. Seul le menu salarié dépend de la délégation.
     """
-    if 'user_id' not in session or session.get('profil') not in ('salarie', 'responsable'):
+    if 'user_id' not in session or session.get('profil') != 'salarie':
         return {'is_delegue_benevoles': False}
     try:
         return {'is_delegue_benevoles': user_peut_gerer_benevoles(session.get('user_id'))}

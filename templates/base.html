@@ -348,9 +348,7 @@
             {% if can_access_entretien %}<a href="{{ url_for('entretien_bp.liste') }}" class="sidebar-link">🧴 Produits d’entretien</a>{% endif %}
             <a href="{{ url_for('factures_bp.approbation_factures') }}" class="sidebar-link">🧾 Approbation factures</a>
             <a href="{{ url_for('salles_bp.salles') }}" class="sidebar-link">🏠 Salles</a>
-            {% if is_delegue_benevoles %}
             <a href="{{ url_for('benevoles_bp.gestion_benevoles') }}" class="sidebar-link">🤝 Bénévoles</a>
-            {% endif %}
 
             {% elif session.profil == 'prestataire' %}
             {# ── PRESTATAIRE ── #}

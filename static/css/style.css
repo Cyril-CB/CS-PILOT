@@ -3094,7 +3094,33 @@ a.btn-icon:-webkit-any-link {
 
 /* ── Benevoles : colonne commentaire + textarea inline ── */
 .sv-col-comment { min-width: 200px; max-width: 300px; white-space: pre-wrap; word-break: break-word; }
+.sv-field-button {
+    width: 100%;
+    padding: 4px 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    cursor: text;
+}
+.sv-field-button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .sv-inline-textarea { width: 100%; padding: 4px 8px; border: 1px solid var(--primary); border-radius: 4px; box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15); resize: vertical; font-family: inherit; font-size: 0.85rem; }
+.benevoles-page .sv-empty { margin: 0; }
+
+@media (max-width: 640px) {
+    .benevoles-page .sv-scroll { scroll-padding-inline-start: 112px; }
+    .benevoles-page .sv-board .sv-col-name {
+        min-width: 112px;
+        max-width: 112px;
+        padding-left: 12px !important;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+    .benevoles-page .sv-col-comment { min-width: 160px; max-width: 200px; }
+}
 
 /* ═══════════════════════════════════════════════════════
    MODULE SALLES – Reservations de salles

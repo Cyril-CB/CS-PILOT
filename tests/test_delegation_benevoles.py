@@ -89,6 +89,7 @@ def test_directeur_delegue_puis_salarie_gere_la_page(app, sample_users):
     _login(sal, 'salarie_test', 'sal123')
     # Répertoire : consultation, modification, ajout et suppression.
     assert sal.get('/benevoles').status_code == 200
+    assert sal.get('/benevoles/export-excel').status_code == 200
     assert sal.post(f'/api/benevoles/{ben_id}/modifier',
                     json={'field': 'nom', 'value': 'Bernard B.'}).status_code == 200
     assert sal.post('/api/benevoles/ajouter',
@@ -165,13 +166,15 @@ def test_retrait_de_la_delegation(app, sample_users):
     admin = app.test_client()
     _login(admin, 'admin', 'Admin1234')
     _deleguer(admin, [sample_users['salarie_id']])
+    sal = app.test_client()
+    _login(sal, 'salarie_test', 'sal123')
+    assert sal.get('/benevoles/export-excel').status_code == 200
     # Retrait : aucune case cochée.
     admin.post('/delegations', data={'form_type': 'benevoles'}, follow_redirects=True)
     assert _delegations(app) == []
 
-    sal = app.test_client()
-    _login(sal, 'salarie_test', 'sal123')
     assert sal.get('/benevoles', follow_redirects=False).status_code == 302
+    assert sal.get('/benevoles/export-excel').status_code == 403
     assert sal.post(f'/api/benevoles/{ben_id}/modifier',
                     json={'field': 'nom', 'value': 'Piraté'}).status_code == 403
 
@@ -255,6 +258,11 @@ def test_menu_benevoles_visible_pour_le_salarie_delegue(app, sample_users, menu_
     _deleguer(admin, [sample_users['salarie_id']])
 
     assert '🤝 Bénévoles' in sal.get('/dashboard').get_data(as_text=True)
+
+
+def test_menu_benevoles_visible_pour_le_responsable_sans_delegation(resp_client, menu_classique):
+    html = resp_client.get('/dashboard', follow_redirects=True).get_data(as_text=True)
+    assert 'href="/benevoles"' in html
 
 
 class TestBaseNeuve:

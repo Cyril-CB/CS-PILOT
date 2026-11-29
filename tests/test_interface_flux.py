@@ -62,6 +62,7 @@ def test_carte_du_responsable_respecte_les_options(app):
     assert 'generation_contrats_bp.generation_contrats' not in endpoints
     assert 'budget_bp.budget_previsionnel' not in endpoints
     assert 'budget_bp.mon_budget' in endpoints
+    assert 'benevoles_bp.gestion_benevoles' in endpoints
 
 
 def test_delegation_benevoles_ouvre_la_page_au_salarie(app):
