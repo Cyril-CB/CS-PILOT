@@ -402,12 +402,32 @@ def api_modifier_benevole(ben_id):
 
     conn = get_db()
     try:
-        where = 'id = ?'
-        params = (value, datetime.now().isoformat(), ben_id)
-        if acces == 'rattache':
-            where += ' AND responsable_id = ?'
-            params += (session['user_id'],)
-        cursor = conn.execute(f'UPDATE benevoles SET {field} = ?, updated_at = ? WHERE {where}', params)
+        cursor = conn.execute('''
+            UPDATE benevoles SET
+                nom = CASE WHEN :champ = 'nom' THEN :valeur ELSE nom END,
+                groupe = CASE WHEN :champ = 'groupe' THEN :valeur ELSE groupe END,
+                responsable_id = CASE WHEN :champ = 'responsable_id' THEN :valeur ELSE responsable_id END,
+                date_debut = CASE WHEN :champ = 'date_debut' THEN :valeur ELSE date_debut END,
+                date_fin = CASE WHEN :champ = 'date_fin' THEN :valeur ELSE date_fin END,
+                email = CASE WHEN :champ = 'email' THEN :valeur ELSE email END,
+                telephone = CASE WHEN :champ = 'telephone' THEN :valeur ELSE telephone END,
+                adresse = CASE WHEN :champ = 'adresse' THEN :valeur ELSE adresse END,
+                activite = CASE WHEN :champ = 'activite' THEN :valeur ELSE activite END,
+                competences = CASE WHEN :champ = 'competences' THEN :valeur ELSE competences END,
+                disponibilites = CASE WHEN :champ = 'disponibilites' THEN :valeur ELSE disponibilites END,
+                heures_semaine = CASE WHEN :champ = 'heures_semaine' THEN :valeur ELSE heures_semaine END,
+                type_benevolat = CASE WHEN :champ = 'type_benevolat' THEN :valeur ELSE type_benevolat END,
+                charte_signee = CASE WHEN :champ = 'charte_signee' THEN :valeur ELSE charte_signee END,
+                updated_at = :updated_at
+            WHERE id = :id AND (:acces_complet OR responsable_id = :responsable_id)
+        ''', {
+            'champ': field,
+            'valeur': value,
+            'updated_at': datetime.now().isoformat(),
+            'id': ben_id,
+            'acces_complet': acces == 'complet',
+            'responsable_id': session['user_id'],
+        })
         if not cursor.rowcount:
             return jsonify({'ok': False, 'error': 'Bénévole introuvable'}), 404
         conn.commit()

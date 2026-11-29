@@ -242,7 +242,37 @@ class TestPresentationDuBoard:
             "la colonne Nom répétée en fin de tableau doit disparaître"
 
 
-class TestRepertoireExcel:
+class TestRepertoire:
+    def test_modification_ne_change_que_le_champ_demande(self, app, db, admin_client, sample_users):
+        ben_id = _creer_benevole(app, db)
+        champs = {
+            'nom': "Bénévole d'essai",
+            'groupe': 'inactif',
+            'responsable_id': sample_users['responsable_id'],
+            'date_debut': '2026-01-01',
+            'date_fin': '2026-10-31',
+            'email': 'benevole@example.test',
+            'telephone': '0600000000',
+            'adresse': '1 rue de la Démonstration',
+            'activite': 'Jardin',
+            'competences': 'Bricolage',
+            'disponibilites': 'Lundi après 18 h',
+            'heures_semaine': '4-6',
+            'type_benevolat': 'coup_de_pouce',
+            'charte_signee': 1,
+        }
+        requete_fiche = 'SELECT * FROM benevoles WHERE id = ?'
+        attendu = dict(db.execute(requete_fiche, (ben_id,)).fetchone())
+        del attendu['updated_at']
+        for champ, valeur in champs.items():
+            r = admin_client.post(f'/api/benevoles/{ben_id}/modifier',
+                                  json={'field': champ, 'value': valeur})
+            assert r.status_code == 200 and r.get_json()['ok'], champ
+            attendu[champ] = valeur
+            fiche = dict(db.execute(requete_fiche, (ben_id,)).fetchone())
+            assert fiche.pop('updated_at')
+            assert fiche == attendu, champ
+
     def test_saisie_et_export_des_champs_de_suivi(self, app, db, admin_client):
         ben_id = _creer_benevole(app, db, nom='Bénévole de test')
         _creer_benevole(app, db, nom='Fiche sans suivi', groupe='inactif')
