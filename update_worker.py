@@ -11,11 +11,25 @@ from update_protocol import HEALTH_PATH, verrou_exclusif
 
 def surveiller_superviseur():
     verrou = verrou_exclusif(Path(os.environ['CSPILOT_UPDATE_DIR']) / 'worker.lock')
+    entree = sys.stdin.fileno()
+    canal = os.dup(entree)
+    try:
+        # Sous Windows, un import natif peut consulter stdin pendant qu'une
+        # lecture du pipe y attend. Réserver le pipe au surveillant et exposer NUL.
+        os.set_inheritable(canal, False)
+        with open(os.devnull, 'rb') as vide:
+            os.dup2(vide.fileno(), entree)
+    except OSError:
+        os.close(canal)
+        verrou.close()
+        raise
 
     def surveiller():
-        while os.read(sys.stdin.fileno(), 4096):
-            pass
-        os._exit(1)
+        try:
+            while os.read(canal, 4096):
+                pass
+        finally:
+            os._exit(1)
 
     threading.Thread(target=surveiller, daemon=True).start()
     return verrou

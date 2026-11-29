@@ -81,8 +81,10 @@ contournés : suivre le [diagnostic de résilience](resilience.md) avant activat
   pas, il annule l'opération et laisse fonctionner la version précédente.
 - Les processus sont surveillés par des pipes : la disparition du superviseur
   ferme ces pipes. Le processus applicatif s'arrête et la garde des commandes
-  termine leurs descendants. Des verrous de fichiers empêchent deux superviseurs
-  ou des processus applicatifs/de maintenance concurrents.
+  termine leurs descendants. L’application surveille le pipe sur un descripteur
+  dédié et expose une entrée standard vide aux bibliothèques. Des verrous
+  de fichiers empêchent deux superviseurs ou des processus
+  applicatifs/de maintenance concurrents.
 - Le service et les répertoires de données restent privés à leur utilisateur
   d'exploitation. Le superviseur n'effectue aucune élévation de privilèges.
 
@@ -154,6 +156,12 @@ Après activation, utiliser le bouton pour les déploiements applicatifs. Un
 dans le journal ; il ne constitue plus à lui seul un déploiement.
 
 ## Diagnostic exceptionnel
+
+Après un échec au premier démarrage depuis les sources, corrigez l’erreur
+affichée dans le terminal, puis relancez CS PILOT dans le même dossier de
+données. Les lanceurs vérifient aussi la présence d’`openpyxl` et installent les
+dépendances si ce module manque. Le répertoire des bénévoles charge la
+bibliothèque au moment du téléchargement Excel.
 
 Le statut public expose uniquement phase, disponibilité et référence. Les
 raisons détaillées accessibles au directeur/comptable restent des messages

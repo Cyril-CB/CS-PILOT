@@ -216,8 +216,12 @@ def test_iterateur_non_consomme_ne_bloque_pas_maintenance(frontal):
     service.fermer(timeout=0.01)
 
 
-@pytest.mark.parametrize('base_invalide', [False, True])
-def test_lanceur_reel_garde_http_disponible(tmp_path, base_invalide):
+@pytest.mark.parametrize('base_invalide, reprise_demarrage', [
+    (False, False),
+    (True, False),
+    (False, True),
+])
+def test_lanceur_reel_garde_http_disponible(tmp_path, base_invalide, reprise_demarrage):
     """Même si app.py refuse le schéma, le processus public répond en maintenance."""
     import os
     from pathlib import Path
@@ -228,6 +232,14 @@ def test_lanceur_reel_garde_http_disponible(tmp_path, base_invalide):
     if base_invalide:
         with sqlite3.connect(tmp_path / 'cspilot.db') as conn:
             conn.execute('CREATE TABLE inconnu(id INTEGER)')
+    if reprise_demarrage:
+        from update_protocol import ecrire_json
+        etat_dir = tmp_path / '.cspilot-updates'
+        etat_dir.mkdir()
+        ecrire_json(etat_dir / 'etat.json', {
+            'active': None,
+            'job': {'phase': 'intervention', 'id': '1' * 32},
+        })
     with socket.socket() as sock:
         sock.bind(('127.0.0.1', 0))
         port = sock.getsockname()[1]
@@ -256,6 +268,7 @@ def test_lanceur_reel_garde_http_disponible(tmp_path, base_invalide):
             assert demander(port, '/login')[0] == 503
         else:
             assert state['disponible']
+            assert state['reference'] == ''
             assert demander(port, '/login')[0] == 302  # Installation neuve : création du premier compte.
             assert demander(port, '/setup')[0] == 200
     finally:

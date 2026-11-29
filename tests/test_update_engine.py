@@ -284,6 +284,8 @@ def test_restauration_impossible_reste_en_maintenance(moteur, monkeypatch):
     engine.traiter(dict(JOB))
     assert not service.disponible and service.process is None
     assert engine.state['job']['phase'] == 'intervention'
+    assert engine.recuperer() is False
+    assert engine.state['job']['phase'] == 'intervention'
 
 
 def test_demande_acceptee_survit_au_redemarrage(tmp_path):
@@ -318,6 +320,45 @@ def test_processus_applicatif_meurt_avec_le_pipe_superviseur(moteur):
     process.stdin.close()
     assert process.wait(timeout=5) != 0
     service.attendre_arret_precedent(timeout=2)
+
+
+def test_garde_isole_entree_standard_et_detecte_la_fin_du_pipe(tmp_path):
+    import subprocess
+    import time
+    from update_protocol import verrou_exclusif
+
+    programme = """
+import os
+from pathlib import Path
+import sys
+import threading
+from update_worker import surveiller_superviseur
+
+verrou = surveiller_superviseur()
+assert os.read(sys.stdin.fileno(), 1) == b''
+Path(sys.argv[1]).touch()
+threading.Event().wait()
+"""
+    marker = tmp_path / 'entree-standard-prete'
+    env = dict(os.environ, CSPILOT_UPDATE_DIR=str(tmp_path))
+    with subprocess.Popen([sys.executable, '-c', programme, marker], cwd=ROOT,
+                          env=env, stdin=subprocess.PIPE) as process:
+        try:
+            fin = time.monotonic() + 5
+            while not marker.exists() and time.monotonic() < fin:
+                assert process.poll() is None
+                time.sleep(0.02)
+            assert marker.exists()
+            assert process.poll() is None
+
+            process.stdin.close()
+            assert process.wait(timeout=5) == 1
+            with verrou_exclusif(tmp_path / 'worker.lock'):
+                pass
+        finally:
+            if process.poll() is None:
+                process.terminate()
+                process.wait(timeout=5)
 
 
 @pytest.mark.skipif(os.name != 'posix', reason='Contrôle de groupe de processus POSIX')

@@ -24,7 +24,7 @@ echo [OK] Python detecte
 echo.
 
 REM Vérifier si les dépendances sont installées
-python -c "import flask, waitress, requests, dotenv" >nul 2>&1
+python -c "import flask, waitress, requests, dotenv; from importlib.util import find_spec; raise SystemExit(find_spec('openpyxl') is None)" >nul 2>&1
 if errorlevel 1 (
     echo [INFO] Installation des dependances...
     python -m pip install -r requirements.txt

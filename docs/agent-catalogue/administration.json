@@ -1378,6 +1378,7 @@
         "Demande durable unique, révision complète vérifiée et conservée en session pendant 30 minutes ; fermer le navigateur ne coupe pas le traitement.",
         "Préparation dans un répertoire et un venv propres à la version, installation de requirements.txt, pip check, compilation et contrôle d’espace avant maintenance.",
         "Superviseur Waitress indépendant de Flask : maintenance HTTP 503 et suivi public minimal disponibles pendant l’arrêt applicatif.",
+        "Vérification d’openpyxl par les lanceurs de sources et nouvel essai après un échec de démarrage initial au prochain lancement.",
         "Arrêt des nouvelles requêtes, attente des réponses en cours, arrêt du worker, sauvegarde complète chiffrée puis migrations via resilience_cli.py avec la clé effective.",
         "Validation du schéma et des paramètres, santé privée liée au PID et requête /login avant publication atomique de la version active et réouverture.",
         "Restauration de la version précédente, de son Python et des données après échec de migration/démarrage ; reprise après coupure avant publication ; maintenance persistante si récupération impossible.",
@@ -1456,7 +1457,8 @@
         "Sans BEHIND_PROXY, le frontal supprime Forwarded, X-Forwarded-* et X-Real-IP ; leur conservation exige un proxy de confiance et un accès direct au port restreint.",
         "Journal avant les opérations de données ; publication active/réussite en une écriture atomique avant réouverture ; aucun rollback automatique après acceptation possible de nouvelles écritures.",
         "Après migration, restaurer données et code ensemble ; conserver les données de l’échec et ne jamais remplacer DATA_DIR entier.",
-        "Un seul superviseur ; arrêt des descendants à la perte de leur pipe parent ; verrou des écrivains avant restauration et contrôle de disponibilité.",
+        "Le nouvel essai de démarrage initial concerne le journal minimal sans version active. Une mise à jour en échec reste en intervention.",
+        "Un seul superviseur. L’application isole son pipe de surveillance de l’entrée standard. La perte du pipe arrête les descendants. Verrou des écrivains avant restauration et contrôle de disponibilité.",
         "Ne jamais exposer clé, phrase, sortie de commande, chemin ni contenu métier dans le statut public."
       ],
       "extension_points": [
