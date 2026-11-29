@@ -1458,7 +1458,7 @@
         "Journal avant les opérations de données ; publication active/réussite en une écriture atomique avant réouverture ; aucun rollback automatique après acceptation possible de nouvelles écritures.",
         "Après migration, restaurer données et code ensemble ; conserver les données de l’échec et ne jamais remplacer DATA_DIR entier.",
         "Le nouvel essai de démarrage initial concerne le journal minimal sans version active. Une mise à jour en échec reste en intervention.",
-        "Un seul superviseur ; arrêt des descendants à la perte de leur pipe parent ; verrou des écrivains avant restauration et contrôle de disponibilité.",
+        "Un seul superviseur. L’application isole son pipe de surveillance de l’entrée standard. La perte du pipe arrête les descendants. Verrou des écrivains avant restauration et contrôle de disponibilité.",
         "Ne jamais exposer clé, phrase, sortie de commande, chemin ni contenu métier dans le statut public."
       ],
       "extension_points": [

@@ -32,7 +32,7 @@ fi
 source venv/bin/activate
 
 # Verifier les dependances
-if ! python3 -c "import flask, waitress, requests, dotenv, openpyxl" &> /dev/null; then
+if ! python3 -c "import flask, waitress, requests, dotenv; from importlib.util import find_spec; raise SystemExit(find_spec('openpyxl') is None)" &> /dev/null; then
     echo "[INFO] Installation des dependances..."
     python3 -m pip install -r requirements.txt
     echo ""

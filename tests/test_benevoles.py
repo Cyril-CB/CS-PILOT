@@ -243,6 +243,13 @@ class TestPresentationDuBoard:
 
 
 class TestRepertoire:
+    def test_repertoire_accessible_si_excel_manque(self, admin_client, monkeypatch):
+        monkeypatch.setattr('blueprints.benevoles.find_spec', lambda nom: None)
+        r = admin_client.get('/benevoles/export-excel?annee=2026', follow_redirects=True)
+        assert r.status_code == 200
+        assert r.request.path == '/benevoles'
+        assert 'Le module openpyxl est nécessaire pour exporter en Excel.' in r.get_data(as_text=True)
+
     def test_modification_ne_change_que_le_champ_demande(self, app, db, admin_client, sample_users):
         ben_id = _creer_benevole(app, db)
         champs = {

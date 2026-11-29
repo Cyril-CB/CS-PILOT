@@ -9,6 +9,15 @@ import sys
 import pytest
 
 
+def test_import_app_charge_excel_a_la_demande(tmp_path):
+    root = Path(__file__).resolve().parents[1]
+    env = dict(os.environ, CSPILOT_DATA_DIR=str(tmp_path), SECRET_KEY='cle-fictive-demarrage')
+    programme = "import sys; import app; assert 'openpyxl' not in sys.modules"
+    execution = subprocess.run([sys.executable, '-c', programme], cwd=root, env=env,
+                               capture_output=True, text=True, timeout=15)
+    assert execution.returncode == 0, execution.stderr
+
+
 @pytest.mark.parametrize('data_externe, debug_fichier, debug_env, mode', [
     (False, '1', None, 'debug'),
     (True, '1', None, 'debug'),

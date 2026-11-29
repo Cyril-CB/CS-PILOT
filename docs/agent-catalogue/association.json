@@ -199,7 +199,7 @@
         "Renseigner nom, responsable, début/fin, email, téléphone, adresse, activité, compétences, disponibilités, fourchette d’heures par semaine, type de bénévolat et signature de la charte.",
         "Choisir gouvernance, activité, coup de pouce ou leurs combinaisons.",
         "Afficher dans le répertoire le total d’heures suivi pour une année.",
-        "Exporter les fiches visibles et le total annuel dans un classeur Excel modifiable.",
+        "Exporter les fiches visibles et le total annuel dans un classeur Excel modifiable. La bibliothèque openpyxl est chargée au téléchargement.",
         "Ouvrir automatiquement le répertoire des responsables depuis le menu classique, la zone Vie associative ou la barre intelligente.",
         "Délégation de la gestion complète à plusieurs salariés/responsables via le module délégations."
       ],

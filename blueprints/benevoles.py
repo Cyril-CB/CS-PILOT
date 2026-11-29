@@ -14,14 +14,12 @@ ou plusieurs salaries depuis la page Delegation : ils disposent alors des
 memes droits que la direction sur cette page, suivi des heures compris.
 """
 from datetime import date, datetime
+from importlib.util import find_spec
 from io import BytesIO
 import re
 
 from flask import (Blueprint, render_template, request, redirect,
                    url_for, session, flash, jsonify, send_file, abort)
-from openpyxl import Workbook
-from openpyxl.styles import Alignment, Font, PatternFill
-from openpyxl.utils import get_column_letter
 
 from database import get_db
 from blueprints.delegations import user_peut_gerer_benevoles
@@ -254,6 +252,11 @@ def gestion_benevoles():
 
 
 def _classeur_repertoire(annee, groupes, responsables, heures_totales):
+    # Le tableur et ses dépendances facultatives sont chargés lors de l'export.
+    from openpyxl import Workbook
+    from openpyxl.styles import Alignment, Font, PatternFill
+    from openpyxl.utils import get_column_letter
+
     classeur = Workbook()
     feuille = classeur.active
     feuille.title = 'Bénévoles'
@@ -308,6 +311,10 @@ def exporter_benevoles_excel():
         abort(403)
 
     annee = _annee_demandee()
+    if find_spec('openpyxl') is None:
+        flash("Le module openpyxl est nécessaire pour exporter en Excel.", "error")
+        return redirect(url_for('benevoles_bp.gestion_benevoles', annee=annee))
+
     conn = get_db()
     try:
         conn.execute('BEGIN')
