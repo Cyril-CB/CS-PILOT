@@ -190,17 +190,22 @@
         "liste de mes bénévoles",
         "coordonnées d’un bénévole",
         "qui a signé la charte",
-        "bénévoles gouvernance et activités"
+        "bénévoles gouvernance et activités",
+        "renseigner les disponibilités des bénévoles",
+        "exporter le tableau des bénévoles en Excel"
       ],
       "capabilities": [
         "Créer, modifier et supprimer les fiches ; classement nouveau/actif/inactif.",
-        "Renseigner nom, responsable, début/fin, email, téléphone, adresse, compétences, fourchette d’heures par semaine, type de bénévolat et indicateur charte_signee.",
+        "Renseigner nom, responsable, début/fin, email, téléphone, adresse, activité, compétences, disponibilités, fourchette d’heures par semaine, type de bénévolat et signature de la charte.",
         "Choisir gouvernance, activité, coup de pouce ou leurs combinaisons.",
         "Afficher dans le répertoire le total d’heures suivi pour une année.",
+        "Exporter les fiches visibles et le total annuel dans un classeur Excel modifiable.",
+        "Ouvrir automatiquement le répertoire des responsables depuis le menu classique, la zone Vie associative ou la barre intelligente.",
         "Délégation de la gestion complète à plusieurs salariés/responsables via le module délégations."
       ],
       "entry_points": [
         "benevoles_bp.gestion_benevoles",
+        "benevoles_bp.exporter_benevoles_excel",
         "benevoles_bp.api_ajouter_benevole",
         "benevoles_bp.api_modifier_benevole",
         "benevoles_bp.api_supprimer_benevole"
@@ -210,10 +215,14 @@
           "blueprints/benevoles.py"
         ],
         "service_files": [
-          "blueprints/delegations.py"
+          "blueprints/delegations.py",
+          "navigation.py",
+          "schema_benevoles.py",
+          "migrations/0087_benevoles_activite_disponibilites.py"
         ],
         "templates": [
-          "templates/benevoles.html"
+          "templates/benevoles.html",
+          "templates/base.html"
         ],
         "tables": [
           "benevoles",
@@ -227,7 +236,8 @@
         ],
         "tests": [
           "tests/test_benevoles.py",
-          "tests/test_delegation_benevoles.py"
+          "tests/test_delegation_benevoles.py",
+          "tests/test_interface_flux.py"
         ],
         "docs": [
           "README.md",
@@ -235,8 +245,8 @@
         ]
       },
       "access": {
-        "summary": "Lecture : directeur/comptable/responsable ou délégation bénévoles. GET filtre un responsable non délégué par responsable_id ; les délégués lisent tout. Écriture actuelle : les trois API CRUD appellent _peut_modifier (ces mêmes profils/délégués) mais n’appliquent pas de contrôle responsable_id sur la fiche ciblée.",
-        "scope": "Répertoire entier pour direction/comptabilité/délégués ; lecture restreinte aux bénévoles assignés pour responsable non délégué. Les mutations API ont un périmètre plus large que cette lecture.",
+        "summary": "Direction, comptabilité et comptes délégués peuvent consulter, exporter, ajouter, modifier et supprimer les fiches du répertoire. Les responsables sans délégation consultent, modifient et exportent automatiquement leurs fiches rattachées.",
+        "scope": "Répertoire entier pour direction, comptabilité et comptes délégués. Les responsables sans délégation ont accès aux fiches dont ils sont le responsable désigné.",
         "conditions": [
           "user_peut_gerer_benevoles relit delegations_benevoles et users à chaque appel ; délégation valable seulement pour compte actif de profil salarie ou responsable."
         ],
@@ -250,12 +260,13 @@
       },
       "invariants": [
         "charte_signee stocké exclusivement comme 0 ou 1 ; un type inconnu est vidé.",
+        "L’activité et les disponibilités sont des champs texte facultatifs. La migration 0087 conserve les fiches et les compétences existantes.",
+        "L’export reprend le même périmètre que le répertoire et conserve les saisies comme du texte dans Excel.",
         "Supprimer un bénévole nettoie explicitement ses présences, participations et heures ponctuelles avant sa fiche.",
         "Le retrait d’une délégation doit prendre effet sans attendre une nouvelle connexion."
       ],
       "extension_points": [
-        "Réutiliser benevoles et _heures_par_benevole pour les listes et bilans, plutôt qu’un second annuaire.",
-        "Avant d’étendre les mutations du répertoire, clarifier et aligner leur périmètre serveur avec celui de la lecture."
+        "Réutiliser benevoles et _heures_par_benevole pour les listes et bilans."
       ],
       "related_features": [
         "administration.delegations",
@@ -263,7 +274,7 @@
         "association.subventions_suivi"
       ],
       "limitations": [
-        "Divergence vérifiée entre GET et API : api_ajouter_benevole, api_modifier_benevole et api_supprimer_benevole autorisent le profil responsable sans restriction à ses fiches ; le masquage des boutons ne constitue pas ce contrôle. Les gardes globaux de session ne rajoutent pas cette restriction.",
+        "Le fichier Excel peut être complété hors de CS PILOT. Les changements apportés au fichier ne sont pas réimportés.",
         "charte_signee est un indicateur déclaré ; ces routes ne téléversent ni ne signent une charte."
       ]
     },

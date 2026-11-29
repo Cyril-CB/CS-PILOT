@@ -208,7 +208,8 @@ def _drapeaux(profil, user_id):
         from blueprints.delegations import (MISSION_SUIVI_VALIDATIONS_RELANCES,
                                             user_has_delegation,
                                             user_peut_gerer_benevoles)
-        drapeaux['is_delegue_benevoles'] = user_peut_gerer_benevoles(user_id)
+        if profil == 'salarie':
+            drapeaux['is_delegue_benevoles'] = user_peut_gerer_benevoles(user_id)
         if not drapeaux['can_access_vue_ensemble_validation']:
             drapeaux['can_access_vue_ensemble_validation'] = user_has_delegation(
                 user_id, MISSION_SUIVI_VALIDATIONS_RELANCES)

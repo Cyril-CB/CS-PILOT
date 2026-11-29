@@ -1,21 +1,23 @@
 {% extends "base.html" %}
 
-{% block title %}Liste benevoles - CS-PILOT{% endblock %}
+{% block title %}Liste des bénévoles - CS PILOT{% endblock %}
 
 {% block content %}
-<div class="sv-page">
+<div class="sv-page benevoles-page">
     <div class="sv-header">
         <div>
-            <h1>Liste des benevoles</h1>
-            <p class="subtitle">Suivi des benevoles par statut</p>
+            <h1>Liste des bénévoles</h1>
         </div>
-        {% if peut_gerer_heures %}
-        <div>
+        <div class="sv-header-actions">
+            <a class="btn btn-secondary" href="{{ url_for('benevoles_bp.exporter_benevoles_excel', annee=annee) }}">
+                Exporter en Excel
+            </a>
+            {% if peut_gerer_heures %}
             <a class="btn btn-secondary" href="{{ url_for('benevoles_bp.suivi_heures', annee=annee) }}">
                 ⏱️ Suivi des heures {{ annee }}
             </a>
+            {% endif %}
         </div>
-        {% endif %}
     </div>
 
     {% for groupe in groupes %}
@@ -24,7 +26,7 @@
         <div class="sv-group-head" style="background:{{ groupe.color }};" onclick="toggleGroup(this)">
             <span class="sv-group-arrow">▾</span>
             <span class="sv-group-label">{{ groupe.label }}</span>
-            <span class="sv-group-count">{{ groupe.lignes|length }} benevole{{ 's' if groupe.lignes|length != 1 else '' }}</span>
+            <span class="sv-group-count">{{ groupe.lignes|length }} bénévole{{ 's' if groupe.lignes|length != 1 else '' }}</span>
             {% if not is_responsable %}
             <button class="sv-group-add" onclick="event.stopPropagation(); promptAdd('{{ groupe.key }}')">+ Ajouter</button>
             {% endif %}
@@ -32,21 +34,24 @@
 
         {# ── Contenu du groupe (board scrollable) ── #}
         <div class="sv-group-body">
+            {% if groupe.lignes %}
             <div class="sv-scroll">
                 <table class="sv-board">
                     <thead>
                         <tr>
-                            <th class="sv-col-name sv-sticky">Nom Prenom</th>
+                            <th class="sv-col-name sv-sticky">Nom et prénom</th>
                             <th class="sv-col-person">Responsable</th>
                             <th class="sv-col-status">Statut</th>
                             <th class="sv-col-type">Type de bénévolat</th>
+                            <th class="sv-col-comment">Activité</th>
+                            <th class="sv-col-comment">Compétences</th>
+                            <th class="sv-col-comment">Disponibilités</th>
                             <th class="sv-col-charte" title="Charte du bénévolat signée">Charte signée</th>
-                            <th class="sv-col-date">Date de debut</th>
+                            <th class="sv-col-date">Date de début</th>
                             <th class="sv-col-date">Date de fin</th>
-                            <th class="sv-col-text">Email</th>
-                            <th class="sv-col-text">Telephone</th>
+                            <th class="sv-col-text">E-mail</th>
+                            <th class="sv-col-text">Téléphone</th>
                             <th class="sv-col-text">Adresse</th>
-                            <th class="sv-col-comment">Competences</th>
                             <th class="sv-col-status">Heures / semaine</th>
                             <th class="sv-col-date" title="Total calculé sur la page « Suivi des heures »">Heures {{ annee }}</th>
                             {% if not is_responsable %}
@@ -81,6 +86,17 @@
                                 {% set tc = types_map.get(ben.type_benevolat) %}
                                 <span class="sv-status-pill" style="background:{{ tc.color if tc else '#c4c4c4' }};" data-type="{{ ben.type_benevolat or '' }}" onclick="editType(this, {{ ben.id }})">{{ tc.label if tc else '—' }}</span>
                             </td>
+                            {% for champ, libelle, exemple in [
+                                ('activite', 'Activité', 'Ex. jardin'),
+                                ('competences', 'Compétences', 'Ex. jardin et bricolage'),
+                                ('disponibilites', 'Disponibilités', 'Ex. lundi et jeudi après 18 h')
+                            ] %}
+                            <td class="sv-col-comment">
+                                <button type="button" class="sv-field-button" aria-label="{{ libelle }} de {{ ben.nom }}"
+                                        data-value="{{ ben[champ] or '' }}" data-placeholder="{{ exemple }}"
+                                        onclick="editTextarea(this, {{ ben.id }}, '{{ champ }}')">{{ ben[champ] or '—' }}</button>
+                            </td>
+                            {% endfor %}
                             {# ── Charte du bénévolat signée ── #}
                             <td class="sv-col-charte">
                                 <input type="checkbox" class="sv-checkbox"
@@ -108,10 +124,6 @@
                             <td class="sv-col-text sv-cell-text-edit" onclick="editText(this, {{ ben.id }}, 'adresse')">
                                 {{ ben.adresse if ben.adresse else '—' }}
                             </td>
-                            {# ── Competences ── #}
-                            <td class="sv-col-comment sv-cell-text-edit" onclick="editTextarea(this, {{ ben.id }}, 'competences')">
-                                {{ ben.competences if ben.competences else '—' }}
-                            </td>
                             {# ── Heures par semaine ── #}
                             <td class="sv-col-status">
                                 {% set ho = heures_map.get(ben.heures_semaine) %}
@@ -129,16 +141,12 @@
                         </tr>
                     {% endfor %}
 
-                    {% if not groupe.lignes %}
-                        <tr>
-                            <td colspan="{% if not is_responsable %}14{% else %}13{% endif %}" class="sv-empty">
-                                Aucun benevole dans ce groupe
-                            </td>
-                        </tr>
-                    {% endif %}
                     </tbody>
                 </table>
             </div>
+            {% else %}
+            <p class="sv-empty">Aucun bénévole dans ce groupe</p>
+            {% endif %}
         </div>
     </div>
     {% endfor %}
@@ -254,32 +262,58 @@ function editText(el, id, field) {
     });
 }
 
-/* ── Edition inline : textarea (competences) ── */
-function editTextarea(el, id, field) {
-    if (el.querySelector('textarea')) return;
-    var current = el.textContent.trim();
-    if (current === '—') current = '';
+/* ── Édition des informations de suivi ── */
+function editTextarea(button, id, field) {
+    var current = button.dataset.value;
     var ta = document.createElement('textarea');
     ta.value = current;
+    ta.placeholder = button.dataset.placeholder;
+    ta.setAttribute('aria-label', button.getAttribute('aria-label'));
     ta.className = 'sv-inline-input sv-inline-textarea';
     ta.rows = 3;
-    el.textContent = '';
-    el.appendChild(ta);
-    ta.focus();
+    button.hidden = true;
+    button.after(ta);
+    ta.scrollIntoView({block: 'nearest', inline: 'nearest'});
+    ta.focus({preventScroll: true});
+
+    var focusButton = false;
+    function restore(value) {
+        ta.removeEventListener('blur', save);
+        ta.remove();
+        button.dataset.value = value;
+        button.textContent = value || '—';
+        button.hidden = false;
+        if (focusButton) button.focus();
+    }
 
     function save() {
         var val = ta.value.trim();
+        if (val === current) {
+            restore(current);
+            return;
+        }
+        ta.readOnly = true;
         apiCall('/api/benevoles/' + id + '/modifier', {field: field, value: val}).then(function(r) {
-            if (r.ok) {
-                el.textContent = val || '—';
-            } else {
-                el.textContent = current || '—';
-            }
+            if (!r.ok) throw new Error(r.error || 'Enregistrement impossible.');
+            restore(val);
+        }).catch(function() {
+            restore(current);
+            alert('La modification n’a pas pu être enregistrée.');
         });
     }
-    ta.addEventListener('blur', save);
+    ta.addEventListener('blur', save, {once: true});
     ta.addEventListener('keydown', function(e) {
-        if (e.key === 'Escape') { el.textContent = current || '—'; }
+        if (e.key === 'Escape') {
+            e.preventDefault();
+            e.stopPropagation();
+            focusButton = true;
+            restore(current);
+        }
+        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+            e.preventDefault();
+            focusButton = true;
+            ta.blur();
+        }
     });
 }
 

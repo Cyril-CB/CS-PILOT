@@ -359,7 +359,7 @@ ZONES = [
         'mots': 'benevole benevolat association cse comite social economique message budget heures valorisees stagiaire stage',
         'pages': [
             _page('benevoles_bp.gestion_benevoles', 'Bénévoles',
-                  profils=('directeur', 'comptable'),
+                  profils=('directeur', 'comptable', 'responsable'),
                   mots='benevole benevolat volontaire heure valorisee valorisation'),
             _page('benevoles_bp.gestion_benevoles', 'Bénévoles',
                   profils=(), condition='is_delegue_benevoles',

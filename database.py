@@ -127,6 +127,7 @@ ALL_MIGRATION_VERSIONS = [
     ('0084', 'Assistant personnel : conversation et mémoire'),
     ('0085', 'Assistant : boîte de réception documentaire'),
     ('0086', 'Assistant : rendez-vous et tâches préparés'),
+    ('0087', 'Activité et disponibilités des bénévoles'),
 ]
 
 # Types de subvention par defaut (migration 0052)
@@ -2136,6 +2137,9 @@ def _initialiser_schema(conn, neuve):
         cursor.execute("SELECT charte_signee FROM benevoles LIMIT 1")
     except sqlite3.OperationalError:
         cursor.execute("ALTER TABLE benevoles ADD COLUMN charte_signee INTEGER DEFAULT 0")
+
+    from schema_benevoles import ajouter_colonnes_repertoire
+    ajouter_colonnes_repertoire(conn)
 
     # Même schéma de sessions que la migration 0066.
     from sessions_securite import creer_schema as creer_schema_sessions

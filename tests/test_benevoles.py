@@ -12,8 +12,10 @@ explicites.
 """
 import os
 import sys
+from io import BytesIO
 
 import pytest
+from openpyxl import load_workbook
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 
@@ -238,6 +240,104 @@ class TestPresentationDuBoard:
         html = admin_client.get('/benevoles').get_data(as_text=True)
         assert 'sv-col-name-end' not in html, \
             "la colonne Nom répétée en fin de tableau doit disparaître"
+
+
+class TestRepertoireExcel:
+    def test_saisie_et_export_des_champs_de_suivi(self, app, db, admin_client):
+        ben_id = _creer_benevole(app, db, nom='Bénévole de test')
+        _creer_benevole(app, db, nom='Fiche sans suivi', groupe='inactif')
+        champs = {
+            'activite': 'Jardin',
+            'competences': 'Jardin et bricolage',
+            'disponibilites': 'Lundi et jeudi\naprès 18 h',
+            'type_benevolat': 'coup_de_pouce',
+            'telephone': '0600000000',
+        }
+        for champ, valeur in champs.items():
+            r = admin_client.post(f'/api/benevoles/{ben_id}/modifier',
+                                  json={'field': champ, 'value': valeur})
+            assert r.status_code == 200 and r.get_json()['ok']
+        db.execute('INSERT INTO benevoles_heures_autres (benevole_id, annee, heures) VALUES (?, ?, ?)',
+                   (ben_id, ANNEE, 2.5))
+        db.commit()
+
+        html = admin_client.get(f'/benevoles?annee={ANNEE}').get_data(as_text=True)
+        assert html.index('>Activité</th>') < html.index('>Compétences</th>') < html.index('>Disponibilités</th>')
+        assert 'Lundi et jeudi\naprès 18 h' in html
+        assert f'/benevoles/export-excel?annee={ANNEE}' in html
+
+        r = admin_client.get(f'/benevoles/export-excel?annee={ANNEE}')
+        assert r.status_code == 200
+        assert r.mimetype == 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        assert f'benevoles-{ANNEE}.xlsx' in r.headers['Content-Disposition']
+        assert r.cache_control.no_store and r.cache_control.private
+        feuille = load_workbook(BytesIO(r.data)).active
+        lignes = list(feuille.values)
+        assert lignes[0][4:7] == ('Activité', 'Compétences', 'Disponibilités')
+        assert lignes[1][2:7] == ('Actif', 'Coup de pouce', 'Jardin', 'Jardin et bricolage',
+                                  'Lundi et jeudi\naprès 18 h')
+        assert lignes[1][11] == '0600000000'
+        assert lignes[1][-1] == 2.5
+        assert lignes[2][4:7] == (None, None, None)
+
+    @pytest.mark.parametrize('champ', ('activite', 'disponibilites'))
+    def test_texte_invalide_refuse_et_champ_effacable(self, app, db, admin_client, champ):
+        ben_id = _creer_benevole(app, db)
+        url = f'/api/benevoles/{ben_id}/modifier'
+        assert admin_client.post(url, json={'field': champ, 'value': 'À confirmer'}).status_code == 200
+        r = admin_client.post(url, json={'field': champ, 'value': ['Autre format']})
+        assert r.status_code == 400
+        assert db.execute('SELECT * FROM benevoles WHERE id = ?', (ben_id,)).fetchone()[champ] == 'À confirmer'
+        assert admin_client.post(url, json={'field': champ, 'value': ' '}).status_code == 200
+        assert db.execute('SELECT * FROM benevoles WHERE id = ?', (ben_id,)).fetchone()[champ] is None
+
+    def test_export_traite_les_saisies_comme_du_texte(self, app, db, admin_client):
+        _creer_benevole(app, db, nom='=1+1')
+        r = admin_client.get('/benevoles/export-excel')
+        cellule = load_workbook(BytesIO(r.data)).active['A2']
+        assert (cellule.value, cellule.data_type) == ('=1+1', 's')
+
+    def test_export_refuse_anonyme_et_salarie_non_delegue(self, client, sample_users):
+        r = client.get('/benevoles/export-excel')
+        assert r.status_code == 302 and '/login' in r.headers['Location']
+        _connexion(client, 'salarie_test', 'sal123')
+        assert client.get('/benevoles/export-excel').status_code == 403
+
+    def test_responsable_limite_aux_benevoles_rattaches(self, app, db, resp_client, sample_users):
+        rattache = _creer_benevole(app, db, nom='Fiche rattachée')
+        autre = _creer_benevole(app, db, nom='Fiche non rattachée')
+        db.execute('UPDATE benevoles SET responsable_id = ? WHERE id = ?',
+                   (sample_users['responsable_id'], rattache))
+        db.commit()
+
+        corps = {'field': 'disponibilites', 'value': 'Après 18 h'}
+        assert resp_client.post(f'/api/benevoles/{rattache}/modifier', json=corps).status_code == 200
+        assert resp_client.post(f'/api/benevoles/{autre}/modifier', json=corps).status_code == 404
+        assert resp_client.post('/api/benevoles/ajouter', json={'nom': 'Autre'}).status_code == 403
+        assert resp_client.post(f'/api/benevoles/{rattache}/supprimer', json={}).status_code == 403
+
+        r = resp_client.get('/benevoles/export-excel')
+        assert r.status_code == 200
+        feuille = load_workbook(BytesIO(r.data)).active
+        assert feuille.max_row == 2
+        assert feuille['A2'].value == 'Fiche rattachée'
+        assert feuille['G2'].value == 'Après 18 h'
+        assert db.execute('SELECT disponibilites FROM benevoles WHERE id = ?', (autre,)).fetchone()[0] is None
+
+    def test_migration_0087_conserve_les_fiches_existantes(self, app, db):
+        from migration_manager import appliquer_migration
+
+        assert db.execute("SELECT statut FROM schema_migrations WHERE version = '0087'").fetchone()[0] == 'ok'
+        db.execute('ALTER TABLE benevoles DROP COLUMN activite')
+        db.execute('ALTER TABLE benevoles DROP COLUMN disponibilites')
+        db.execute("DELETE FROM schema_migrations WHERE version = '0087'")
+        db.execute("INSERT INTO benevoles (nom, competences) VALUES ('Fiche existante', 'Bricolage')")
+        db.commit()
+
+        ok, message = appliquer_migration('0087', appliquee_par='pytest')
+        assert ok, message
+        ligne = db.execute('SELECT nom, competences, activite, disponibilites FROM benevoles').fetchone()
+        assert tuple(ligne) == ('Fiche existante', 'Bricolage', None, None)
 
 
 class TestHeuresALaSeance:

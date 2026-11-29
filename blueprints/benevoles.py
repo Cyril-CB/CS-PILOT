@@ -14,8 +14,15 @@ ou plusieurs salaries depuis la page Delegation : ils disposent alors des
 memes droits que la direction sur cette page, suivi des heures compris.
 """
 from datetime import date, datetime
+from io import BytesIO
+import re
+
 from flask import (Blueprint, render_template, request, redirect,
-                   url_for, session, flash, jsonify)
+                   url_for, session, flash, jsonify, send_file, abort)
+from openpyxl import Workbook
+from openpyxl.styles import Alignment, Font, PatternFill
+from openpyxl.utils import get_column_letter
+
 from database import get_db
 from blueprints.delegations import user_peut_gerer_benevoles
 from utils import login_required
@@ -69,22 +76,13 @@ MODES_ACTIVITE = [
 MODES_ACTIVITE_KEYS = {m['key'] for m in MODES_ACTIVITE}
 
 
-def _est_delegue():
-    """Salarie a qui la gestion complete de la page benevoles a ete confiee.
-
-    Volontairement relu a chaque appel : un droit retire (ou un compte
-    desactive) doit prendre effet immediatement, sans dependre de la duree de
-    vie du contexte applicatif.
-    """
-    return user_peut_gerer_benevoles(session.get('user_id'))
-
-
-def _peut_voir():
-    return session.get('profil') in ('directeur', 'comptable', 'responsable') or _est_delegue()
-
-
-def _peut_modifier():
-    return session.get('profil') in ('directeur', 'comptable', 'responsable') or _est_delegue()
+def _acces_repertoire():
+    profil = session.get('profil')
+    if profil in ('directeur', 'comptable') or user_peut_gerer_benevoles(session.get('user_id')):
+        return 'complet'
+    if profil == 'responsable':
+        return 'rattache'
+    return None
 
 
 def _peut_gerer_heures():
@@ -95,7 +93,19 @@ def _peut_gerer_heures():
     totaux servant au bilan. Un salarie delegue, lui, gere toute la page : il
     voit tous les benevoles et tient donc le calendrier sans angle mort.
     """
-    return session.get('profil') in ('directeur', 'comptable') or _est_delegue()
+    return _acces_repertoire() == 'complet'
+
+
+def _groupes_repertoire(conn, acces):
+    if acces == 'rattache':
+        benevoles = conn.execute(
+            'SELECT * FROM benevoles WHERE responsable_id = ? ORDER BY ordre, id',
+            (session['user_id'],),
+        ).fetchall()
+    else:
+        benevoles = conn.execute('SELECT * FROM benevoles ORDER BY ordre, id').fetchall()
+    return [dict(groupe, lignes=[b for b in benevoles if b['groupe'] == groupe['key']])
+            for groupe in GROUPES]
 
 
 def _get_initiales(prenom, nom):
@@ -202,8 +212,9 @@ def _heures_par_benevole(conn, annee):
 @benevoles_bp.route('/benevoles')
 @login_required
 def gestion_benevoles():
-    if not _peut_voir():
-        flash("Acces non autorise.", "error")
+    acces = _acces_repertoire()
+    if not acces:
+        flash("Accès non autorisé.", "error")
         return redirect(url_for('dashboard_bp.dashboard'))
 
     annee = _annee_demandee()
@@ -219,33 +230,8 @@ def gestion_benevoles():
                 'initiales': _get_initiales(u['prenom'], u['nom']),
             }
 
-        # `is_responsable` declenche la vue restreinte (ses benevoles seuls,
-        # sans ajout ni suppression). Un responsable delegue gere toute la
-        # page : il retrouve la liste complete comme la direction.
-        is_responsable = session.get('profil') == 'responsable' and not _est_delegue()
-        user_id = session.get('user_id')
-
-        if is_responsable:
-            benevoles = conn.execute(
-                'SELECT * FROM benevoles WHERE responsable_id = ? ORDER BY ordre, id',
-                (user_id,)
-            ).fetchall()
-        else:
-            benevoles = conn.execute(
-                'SELECT * FROM benevoles ORDER BY ordre, id'
-            ).fetchall()
-
+        groupes_data = _groupes_repertoire(conn, acces)
         heures_totales = _heures_par_benevole(conn, annee)
-
-        groupes_data = []
-        for g in GROUPES:
-            lignes = [b for b in benevoles if b['groupe'] == g['key']]
-            groupes_data.append({
-                'key': g['key'],
-                'label': g['label'],
-                'color': g['color'],
-                'lignes': lignes,
-            })
 
     finally:
         conn.close()
@@ -262,9 +248,86 @@ def gestion_benevoles():
         types_map=TYPES_BENEVOLAT_MAP,
         heures_totales=heures_totales,
         annee=annee,
-        is_responsable=is_responsable,
-        peut_gerer_heures=_peut_gerer_heures(),
+        is_responsable=acces == 'rattache',
+        peut_gerer_heures=acces == 'complet',
     )
+
+
+def _classeur_repertoire(annee, groupes, responsables, heures_totales):
+    classeur = Workbook()
+    feuille = classeur.active
+    feuille.title = 'Bénévoles'
+    colonnes = (
+        ('Nom et prénom', 28), ('Responsable', 25), ('Statut', 14),
+        ('Type de bénévolat', 32), ('Activité', 24), ('Compétences', 32),
+        ('Disponibilités', 36), ('Charte signée', 16), ('Date de début', 16),
+        ('Date de fin', 16), ('E-mail', 32), ('Téléphone', 18), ('Adresse', 36),
+        ('Heures / semaine', 19), (f'Heures {annee}', 15),
+    )
+    feuille.append([label for label, _ in colonnes])
+    for index, (_, largeur) in enumerate(colonnes, start=1):
+        feuille.column_dimensions[get_column_letter(index)].width = largeur
+    for cellule in feuille[1]:
+        cellule.font = Font(bold=True, color='FFFFFF')
+        cellule.fill = PatternFill('solid', fgColor='1E3A5F')
+
+    alignement = Alignment(vertical='top', wrap_text=True)
+    ligne = 2
+    for groupe in groupes:
+        for b in groupe['lignes']:
+            type_benevolat = TYPES_BENEVOLAT_MAP.get(b['type_benevolat'], {})
+            heures_semaine = HEURES_MAP.get(b['heures_semaine'], {})
+            valeurs = (
+                b['nom'], responsables.get(b['responsable_id']), groupe['label'],
+                type_benevolat.get('label'), b['activite'], b['competences'],
+                b['disponibilites'], 'Oui' if b['charte_signee'] else 'Non',
+                b['date_debut'], b['date_fin'], b['email'], b['telephone'], b['adresse'],
+                heures_semaine.get('label'), heures_totales.get(b['id']),
+            )
+            for colonne, valeur in enumerate(valeurs, start=1):
+                cellule = feuille.cell(ligne, colonne)
+                if isinstance(valeur, str):
+                    # Les textes saisis restent du texte dans Excel, même s'ils commencent par '='.
+                    cellule.value = re.sub(r'[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]', '', valeur)
+                    cellule.data_type = 's'
+                else:
+                    cellule.value = valeur
+                cellule.alignment = alignement
+            ligne += 1
+
+    feuille.freeze_panes = 'B2'
+    feuille.auto_filter.ref = feuille.dimensions
+    return classeur
+
+
+@benevoles_bp.route('/benevoles/export-excel')
+@login_required
+def exporter_benevoles_excel():
+    acces = _acces_repertoire()
+    if not acces:
+        abort(403)
+
+    annee = _annee_demandee()
+    conn = get_db()
+    try:
+        conn.execute('BEGIN')
+        groupes = _groupes_repertoire(conn, acces)
+        responsables = {
+            u['id']: f"{u['prenom']} {u['nom']}"
+            for u in conn.execute('SELECT id, prenom, nom FROM users WHERE actif = 1')
+        }
+        heures_totales = _heures_par_benevole(conn, annee)
+    finally:
+        conn.close()
+
+    fichier = BytesIO()
+    classeur = _classeur_repertoire(annee, groupes, responsables, heures_totales)
+    classeur.save(fichier)
+    fichier.seek(0)
+    response = send_file(fichier, as_attachment=True, download_name=f'benevoles-{annee}.xlsx')
+    response.cache_control.private = True
+    response.cache_control.no_store = True
+    return response
 
 
 # ── API : Benevoles CRUD ──
@@ -272,8 +335,8 @@ def gestion_benevoles():
 @benevoles_bp.route('/api/benevoles/ajouter', methods=['POST'])
 @login_required
 def api_ajouter_benevole():
-    if not _peut_modifier():
-        return jsonify({'ok': False, 'error': 'Non autorise'}), 403
+    if _acces_repertoire() != 'complet':
+        return jsonify({'ok': False, 'error': 'Non autorisé'}), 403
 
     data = request.get_json(silent=True) or {}
     nom = (data.get('nom') or '').strip()
@@ -299,24 +362,35 @@ def api_ajouter_benevole():
 @benevoles_bp.route('/api/benevoles/<int:ben_id>/modifier', methods=['POST'])
 @login_required
 def api_modifier_benevole(ben_id):
-    if not _peut_modifier():
-        return jsonify({'ok': False, 'error': 'Non autorise'}), 403
+    acces = _acces_repertoire()
+    if not acces:
+        return jsonify({'ok': False, 'error': 'Non autorisé'}), 403
 
     data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):
+        return jsonify({'ok': False, 'error': 'Format de données invalide'}), 400
     field = data.get('field')
     value = data.get('value')
 
     allowed_fields = {
         'nom', 'groupe', 'responsable_id', 'date_debut', 'date_fin',
-        'email', 'telephone', 'adresse', 'competences',
+        'email', 'telephone', 'adresse', 'activite', 'competences', 'disponibilites',
         'heures_semaine', 'type_benevolat', 'charte_signee',
     }
 
-    if field not in allowed_fields:
-        return jsonify({'ok': False, 'error': f'Champ non autorise: {field}'}), 400
+    if not isinstance(field, str) or field not in allowed_fields:
+        return jsonify({'ok': False, 'error': 'Champ non autorisé'}), 400
+
+    if field in ('activite', 'disponibilites'):
+        if value is not None and not isinstance(value, str):
+            return jsonify({'ok': False, 'error': 'La valeur doit être du texte'}), 400
+        value = (value or '').strip() or None
 
     if field == 'responsable_id':
-        value = int(value) if value else None
+        try:
+            value = int(value) if value else None
+        except (TypeError, ValueError, OverflowError):
+            return jsonify({'ok': False, 'error': 'Responsable invalide'}), 400
     # Case a cocher : on n'enregistre que 0 ou 1, jamais la valeur brute du
     # navigateur (une chaine vide ou 'false' vaudrait « vrai » en SQLite).
     if field == 'charte_signee':
@@ -328,10 +402,14 @@ def api_modifier_benevole(ben_id):
 
     conn = get_db()
     try:
-        conn.execute(
-            f'UPDATE benevoles SET {field} = ?, updated_at = ? WHERE id = ?',
-            (value, datetime.now().isoformat(), ben_id)
-        )
+        where = 'id = ?'
+        params = (value, datetime.now().isoformat(), ben_id)
+        if acces == 'rattache':
+            where += ' AND responsable_id = ?'
+            params += (session['user_id'],)
+        cursor = conn.execute(f'UPDATE benevoles SET {field} = ?, updated_at = ? WHERE {where}', params)
+        if not cursor.rowcount:
+            return jsonify({'ok': False, 'error': 'Bénévole introuvable'}), 404
         conn.commit()
         return jsonify({'ok': True})
     finally:
@@ -341,8 +419,8 @@ def api_modifier_benevole(ben_id):
 @benevoles_bp.route('/api/benevoles/<int:ben_id>/supprimer', methods=['POST'])
 @login_required
 def api_supprimer_benevole(ben_id):
-    if not _peut_modifier():
-        return jsonify({'ok': False, 'error': 'Non autorise'}), 403
+    if _acces_repertoire() != 'complet':
+        return jsonify({'ok': False, 'error': 'Non autorisé'}), 403
 
     conn = get_db()
     try:

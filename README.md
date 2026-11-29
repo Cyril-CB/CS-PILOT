@@ -107,8 +107,10 @@ classique depuis « Mon espace ».
 ### Subventions et benevoles
 - Gestion des dossiers de subventions organises par type de financeur (SUBV. GLOBAL, CAF PS, CAF, VILLE, METROPOLE, ETAT, AUTRES — types personnalisables : creation / suppression)
 - Statut d'avancement editable par dossier (nouveau projet / en cours / accepte / refuse), conserve pour les tableaux de bord
-- Gestion des benevoles avec suivi des heures assignees
-- Delegation possible de la page benevoles (repertoire complet et suivi des heures) a un ou plusieurs salaries, depuis la page Delegation
+- Répertoire des bénévoles avec activité, compétences, disponibilités et suivi des heures.
+- Accès automatique pour les responsables à leurs bénévoles rattachés, via le menu **Bénévoles** ou la zone **Vie associative**.
+- La direction et la comptabilité peuvent accorder à plusieurs salariés ou responsables l'accès au répertoire complet et au suivi des heures depuis **Délégations → Gestion des bénévoles**.
+- Le bouton **Exporter en Excel** télécharge les fiches visibles dans le répertoire et leur total d'heures pour l'année affichée. Le fichier est modifiable dans Excel.
 
 ### Stagiaires
 - Fiche des stagiaires accueillis (etudes, lieu d'etudes, tuteur dans la structure, periode)
