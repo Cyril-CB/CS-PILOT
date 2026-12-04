@@ -99,24 +99,23 @@ puis les produits dans deux tableaux distincts. Chaque famille de comptes à deu
 chiffres porte son sous-total (« Sous-total 60xxxx », « Sous-total 61xxxx »…) et
 chaque section se termine par son total.
 
-Pour le **PDF du budget initial**, les cinq colonnes chiffrées sont désormais :
-**N-2 (réalisé)**, **N-1 initial**, **N-1 actualisé**, **Initial N** et
-**Différence initial N − initial N-1**. Les années figurent dans les en-têtes :
-pour 2027, le réalisé est celui de 2025 et les deux budgets précédents ceux de
-2026. Les budgets reprennent uniquement les montants définitifs enregistrés,
-jamais les propositions temporaires. Un compte présent seulement dans un budget
-N-1 reste visible dans le PDF. Les valeurs absentes sont remplacées par **0.00**
-pour cette édition : un compte utilisé les années précédentes mais plus utilisé
-dans l'exercice ne masque ni les sous-totaux, ni les totaux, ni le résultat.
-En global, ce remplacement s'applique avant l'addition des secteurs pour
-conserver tous les montants renseignés. La différence soustrait les deux
-initiaux ainsi présentés. La validation du budget reste gérée dans l'application ;
-aucun zéro n'est enregistré en base par l'export.
+Le **PDF du budget initial global** présente trois colonnes chiffrées. Pour le
+budget initial 2027, elles indiquent le **réalisé 2025**, le **budget actualisé
+2026** et le **budget initial 2027**. Les années sont indiquées dans les
+en-têtes.
 
-Cette présentation concerne seulement les PDF de l'initial, global et par
-secteur. L'écran, les saisies et calculs, ainsi que les PDF de l'actualisé
-conservent leur fonctionnement. L'actualisé présente N-2, N-1, budget initial,
-actualisé et écart.
+Le **PDF du budget initial par secteur** présente le réalisé N-2, le budget
+initial N-1, le budget actualisé N-1, le budget initial N et la différence
+entre les deux budgets initiaux.
+
+Les PDF de l'initial reprennent les montants définitifs enregistrés. Un compte
+présent seulement dans un budget N-1 reste visible. Une valeur absente contribue
+pour **0.00** aux sous-totaux, aux totaux et au résultat. Dans le PDF global, ce
+remplacement intervient avant l'addition des secteurs. L'export est en lecture
+seule.
+
+Le **PDF du budget actualisé** présente N-2, N-1, le budget initial de l'exercice,
+le budget actualisé de l'exercice et l'écart entre ces deux budgets.
 
 Les sous-totaux ne sont pas libellés par un intitulé comptable : le plan
 comptable du centre ne contient pas nécessairement les comptes à deux chiffres,

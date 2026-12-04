@@ -1615,10 +1615,11 @@ def _comparatifs_pdf_initial(conn, annee, secteur_id, global_mode, rows):
 
     for compte, r in lignes.items():
         r['pdf_n2'] = r['N-2'] or 0
-        r['pdf_initial_n1'] = historiques['initial'].get(compte, 0)
         r['pdf_actualise_n1'] = historiques['actualise'].get(compte, 0)
         r['pdf_initial_n'] = initiaux_n.get(compte, 0) if global_mode else (r['def'] or 0)
-        r['pdf_ecart'] = round(r['pdf_initial_n'] - r['pdf_initial_n1'], 2)
+        if not global_mode:
+            r['pdf_initial_n1'] = historiques['initial'].get(compte, 0)
+            r['pdf_ecart'] = round(r['pdf_initial_n'] - r['pdf_initial_n1'], 2)
     return sorted(lignes.values(), key=lambda r: r['compte_num'])
 
 
@@ -1670,8 +1671,6 @@ def api_budget_previsionnel_export_pdf():
         if not actualise:
             data['rows'] = _comparatifs_pdf_initial(
                 conn, annee, secteur_id, global_mode, data['rows'])
-        colonnes_initial = ('pdf_n2', 'pdf_initial_n1', 'pdf_actualise_n1',
-                            'pdf_initial_n', 'pdf_ecart')
         libelle_type = 'Actualisé' if actualise else 'Initial'
         titre = f"Budget {'global' if global_mode else 'secteur'} - {libelle_type} - {annee}"
         if secteur_id and not global_mode:
@@ -1694,7 +1693,14 @@ def api_budget_previsionnel_export_pdf():
             # que de rogner le libellé du compte.
             headers = ['Compte', 'Libellé', 'N-2', 'N-1', 'Initial N', 'Actualisé N', 'Écart']
             largeurs = [2 * cm, 6.3 * cm, 2 * cm, 2 * cm, 2.2 * cm, 2.2 * cm, 2.2 * cm]
+        elif global_mode:
+            colonnes_initial = ('pdf_n2', 'pdf_actualise_n1', 'pdf_initial_n')
+            headers = ['Compte', 'Libellé', f'N-2\n{annee - 2}',
+                       f'N-1 actualisé\n{annee - 1}', f'Initial N\n{annee}']
+            largeurs = [2 * cm, 7.5 * cm, 3 * cm, 3 * cm, 3 * cm]
         else:
+            colonnes_initial = ('pdf_n2', 'pdf_initial_n1', 'pdf_actualise_n1',
+                                'pdf_initial_n', 'pdf_ecart')
             headers = ['Compte', 'Libellé', f'N-2\n{annee - 2}',
                        f'N-1 initial\n{annee - 1}', f'N-1 actualisé\n{annee - 1}',
                        f'Initial N\n{annee}', 'Différence\ninitial N - N-1']

@@ -47,26 +47,37 @@ def test_pdf_initial_comparatifs_et_aucune_mutation(db, admin_client, sample_use
     ecran_avant = admin_client.get(api).get_json()
     r = admin_client.get(f'/api/budget-previsionnel/export-pdf?type_budget=initial&annee=2027&{scope}')
     assert r.status_code == 200 and r.mimetype == 'application/pdf'
-    assert lignes_pdf(r.data)[0][2:] == [
-        'N-2\n2025', 'N-1 initial\n2026', 'N-1 actualisé\n2026',
-        'Initial N\n2027', 'Différence\ninitial N - N-1',
-    ]
-    assert montants(r.data, '606000') == ['123.00', '200.00', '250.00', '300.00', '+100.00']
-    assert montants(r.data, '706000') == ['0.00', '500.00', '450.00', '400.00', '-100.00']
-    assert montants(r.data, '611000') == ['0.00', '0.00', '0.00', '0.00', '+0.00']
-    assert montants(r.data, '612000') == ['0.00', '0.00', '75.00', '100.00', '+100.00']
-    assert montants(r.data, '613000') == ['0.00', '40.00', '0.00', '0.00', '-40.00']
-    assert montants(r.data, '614000') == ['0.00', '0.00', '60.00', '0.00', '+0.00']
-    assert montants(r.data, '615000') == ['0.00', '0.00', '0.00', '0.00', '+0.00']
-    assert montants(r.data, 'Sous-total 60xxxx') == ['123.00', '200.00', '250.00', '300.00', '+100.00']
-    assert montants(r.data, 'TOTAL CHARGES') == ['123.00', '240.00', '385.00', '400.00', '+160.00']
-    assert montants(r.data, 'TOTAL PRODUITS') == ['0.00', '500.00', '450.00', '400.00', '-100.00']
+    lignes = lignes_pdf(r.data)
+    if global_mode:
+        colonnes = ['N-2\n2025', 'N-1 actualisé\n2026', 'Initial N\n2027']
+    else:
+        colonnes = ['N-2\n2025', 'N-1 initial\n2026', 'N-1 actualisé\n2026',
+                    'Initial N\n2027', 'Différence\ninitial N - N-1']
+    assert [ligne[2:] for ligne in lignes if ligne[0] == 'Compte'] == [colonnes, colonnes]
+    montants_attendus = {
+        '606000': ['123.00', '200.00', '250.00', '300.00', '+100.00'],
+        '706000': ['0.00', '500.00', '450.00', '400.00', '-100.00'],
+        '611000': ['0.00', '0.00', '0.00', '0.00', '+0.00'],
+        '612000': ['0.00', '0.00', '75.00', '100.00', '+100.00'],
+        '613000': ['0.00', '40.00', '0.00', '0.00', '-40.00'],
+        '614000': ['0.00', '0.00', '60.00', '0.00', '+0.00'],
+        '615000': ['0.00', '0.00', '0.00', '0.00', '+0.00'],
+        'Sous-total 60xxxx': ['123.00', '200.00', '250.00', '300.00', '+100.00'],
+        'Sous-total 61xxxx': ['0.00', '40.00', '135.00', '100.00', '+60.00'],
+        'Sous-total 70xxxx': ['0.00', '500.00', '450.00', '400.00', '-100.00'],
+        'TOTAL CHARGES': ['123.00', '240.00', '385.00', '400.00', '+160.00'],
+        'TOTAL PRODUITS': ['0.00', '500.00', '450.00', '400.00', '-100.00'],
+    }
+    montants_par_ligne = {ligne[0]: ligne[2:] for ligne in lignes}
+    for libelle, valeurs in montants_attendus.items():
+        attendu = [valeurs[0], valeurs[2], valeurs[3]] if global_mode else valeurs
+        assert montants_par_ligne[libelle] == attendu
     assert admin_client.get(api).get_json() == ecran_avant
     assert list(db.iterdump()) == avant
 
 
 @pytest.mark.parametrize('valeur_autre', [None, 0, 50])
-def test_pdf_initial_global_additionne_les_montants_et_remplace_les_absences_par_zero(db, admin_client, sample_users, valeur_autre):
+def test_pdf_initial_global_additionne_les_montants_et_remplace_les_absences_par_zero(db, comptable_client, sample_users, valeur_autre):
     sid = sample_users['secteur_id']
     autre = db.execute("INSERT INTO secteurs (nom) VALUES ('Autre secteur PDF')").lastrowid
     for secteur, valeur in [(sid, 100), (autre, valeur_autre)]:
@@ -75,12 +86,11 @@ def test_pdf_initial_global_additionne_les_montants_et_remplace_les_absences_par
                    valeur * 2 if annee == 2027 and valeur is not None else valeur)
     db.commit()
     url = '/api/budget-previsionnel/export-pdf?type_budget=initial&annee=2027&'
-    secteur_pdf = admin_client.get(url + f'secteur_id={sid}').data
+    secteur_pdf = comptable_client.get(url + f'secteur_id={sid}').data
     assert montants(secteur_pdf, '606000') == ['0.00', '100.00', '100.00', '200.00', '+100.00']
-    global_pdf = admin_client.get(url + 'global=1').data
+    global_pdf = comptable_client.get(url + 'global=1').data
     total_n1 = 100 + (valeur_autre or 0)
-    attendu = ['0.00', f'{total_n1:.2f}', f'{total_n1:.2f}',
-               f'{total_n1 * 2:.2f}', f'{total_n1:+.2f}']
+    attendu = ['0.00', f'{total_n1:.2f}', f'{total_n1 * 2:.2f}']
     assert montants(global_pdf, '606000') == attendu
     assert montants(global_pdf, 'TOTAL CHARGES') == attendu
 
@@ -99,3 +109,9 @@ def test_pdf_initial_responsable_limite_a_son_secteur(db, resp_client, sample_us
     assert r.status_code == 200
     assert montants(r.data, '606000') == ['0.00', '100.00', '100.00', '100.00', '+0.00']
     assert resp_client.get(url + 'global=1').status_code == 403
+
+
+def test_pdf_initial_global_refuse_annee_invalide(admin_client):
+    response = admin_client.get('/api/budget-previsionnel/export-pdf?type_budget=initial&annee=invalide&global=1')
+    assert response.status_code == 400
+    assert response.get_json() == {'error': 'Année requise'}
