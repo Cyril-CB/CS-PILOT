@@ -321,17 +321,22 @@ def _signer(db, user_id, mois, annee, colonne, quand='2026-08-10 09:00:00'):
 
 def _journaliser_modification(db, user_id, mois, annee, quand):
     """Trace une modification de la fiche, comme le fait la saisie d'heures."""
+    jour = date(annee, mois, 15)
+    if jour.weekday() == 6:
+        # La fiche ne contient pas les dimanches.
+        jour += timedelta(days=1)
+    date_concernee = jour.isoformat()
     db.execute(
         """INSERT INTO historique_modifications
            (user_id_modifie, date_concernee, modifie_par, action, date_modification)
            VALUES (?, ?, ?, 'modification', ?)""",
-        (user_id, f'{annee}-{mois:02d}-15', user_id, quand)
+        (user_id, date_concernee, user_id, quand)
     )
     # Une annotation de journée modifie matériellement la fiche sans changer
     # le solde reporté aux autres mois. L'horloge n'est plus l'autorité.
     db.execute("INSERT INTO heures_reelles (user_id, date, commentaire, declaration_conforme) "
                "VALUES (?, ?, ?, 1) ON CONFLICT(user_id, date) DO UPDATE SET commentaire=excluded.commentaire",
-               (user_id, f'{annee}-{mois:02d}-15', 'Modification ' + quand))
+               (user_id, date_concernee, 'Modification ' + quand))
     db.commit()
 
 

@@ -2228,7 +2228,10 @@ def test_export_pdf_resultat_selon_type_budget(db, admin_client, sample_users, t
         assert texte.count(b' : \\300 compl\\351ter') == 2
         assert b'150.00' not in texte
     else:
-        assert _cellules_pdf_apres(response.data, 'TOTAL CHARGES', 5)[3] == '100.00'
+        total_charges = ['0.00', '0.00', '100.00'] if global_mode else [
+            '0.00', '0.00', '0.00', '100.00', '+100.00',
+        ]
+        assert _cellules_pdf_apres(response.data, 'TOTAL CHARGES', 5) == total_charges
         assert b'150.00' in texte
 
     _post_budget(admin_client, '/api/budget-previsionnel/save-line', json={
