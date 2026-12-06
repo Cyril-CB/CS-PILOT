@@ -129,6 +129,7 @@ ALL_MIGRATION_VERSIONS = [
     ('0086', 'Assistant : rendez-vous et tâches préparés'),
     ('0087', 'Activité et disponibilités des bénévoles'),
     ('0088', 'Retrait des enveloppes budgétaires manuelles'),
+    ('0089', 'Raccordements et justificatifs du suivi budgétaire'),
 ]
 
 # Types de subvention par defaut (migration 0052)
@@ -2075,7 +2076,9 @@ def _initialiser_schema(conn, neuve):
     from schema_budget_initial import creer_schema as creer_schema_budget_initial
     creer_schema_budget_initial(conn)
     from schema_budget_suivi import creer_schema as creer_schema_budget_suivi
+    from schema_budget_suivi import creer_schema_sources
     creer_schema_budget_suivi(conn)
+    creer_schema_sources(conn)
     from schema_sites_approvisionnement import creer_schema as creer_schema_sites_approvisionnement
     creer_schema_sites_approvisionnement(conn)
     from schema_messages_direction import creer_schema as creer_schema_messages_direction

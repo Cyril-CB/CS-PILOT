@@ -10,9 +10,13 @@ import json
 import sqlite3
 import unicodedata
 from datetime import datetime
-from flask import (Blueprint, render_template, request, redirect,
+from flask import (Blueprint, abort, render_template, request, redirect,
                    url_for, session, flash, jsonify, send_file)
+from budget_suivi import SuiviRefuse, derniers, historiques, montant, montant_prevu, reference_suivi
+from budget_suivi_sources import (actualiser_subvention, detacher_subvention, lien_subvention,
+                                  rattacher_subvention)
 from database import get_db, DATA_DIR
+from sessions_securite import verifier_action
 from utils import login_required, aujourd_hui
 
 subventions_bp = Blueprint('subventions_bp', __name__)
@@ -70,6 +74,24 @@ DEFAULT_SOUS_ELEMENTS = [
     'Envoyer le bilan qualitatif',
     'Envoyer le bilan financier',
 ]
+
+# Le champ reçu sélectionne une requête. Seules les colonnes déclarées ici
+# entrent dans le SQL, et les valeurs sont transmises comme paramètres.
+_REQUETES_MODIFICATION_SUBVENTION = {
+    colonne: f'UPDATE subventions SET {colonne} = ?, updated_at = ? WHERE id = ?'
+    for colonne in (
+        'nom', 'groupe', 'type_id', 'assignee_1_id', 'assignee_2_id',
+        'date_echeance', 'montant_demande', 'montant_accorde',
+        'date_notification', 'analytique_id', 'contact_email',
+        'compte_comptable', 'annee_action',
+        'compte_comptable_1_id', 'compte_comptable_2_id',
+        'benevoles_ids', 'action_budget_id',
+    )
+}
+_REQUETES_MODIFICATION_SOUS_ELEMENT = {
+    colonne: f'UPDATE subventions_sous_elements SET {colonne} = ? WHERE id = ?'
+    for colonne in ('nom', 'assignee_id', 'statut', 'date_echeance')
+}
 
 
 def _peut_voir():
@@ -294,8 +316,13 @@ def gestion_subventions():
 
         sub_ids = [s['id'] for s in subventions_data]
         sous_elements = {}
+        budgets_lies = {}
         if sub_ids:
             placeholders = ','.join('?' * len(sub_ids))
+            if not is_responsable:
+                budgets_lies = {l['subvention_id']: l['annee'] for l in conn.execute(
+                    f'SELECT subvention_id, annee FROM budget_suivi_subventions WHERE subvention_id IN ({placeholders})',
+                    sub_ids)}
             rows = conn.execute(
                 f'SELECT * FROM subventions_sous_elements WHERE subvention_id IN ({placeholders}) ORDER BY ordre, id',
                 sub_ids
@@ -349,6 +376,7 @@ def gestion_subventions():
         'subventions.html',
         groupes=groupes_data,
         sous_elements=sous_elements,
+        budgets_lies=budgets_lies,
         users=users,
         users_map=users_map,
         actions_budget=actions_budget,
@@ -365,6 +393,78 @@ def gestion_subventions():
 
 
 # ── API : Subventions CRUD ──
+
+@subventions_bp.route('/subventions/<int:sub_id>/budget', methods=['GET', 'POST'])
+@login_required
+def budget_subvention(sub_id):
+    if session.get('profil') not in ('directeur', 'comptable'):
+        abort(403)
+    conn = get_db()
+    erreur = None
+    try:
+        conn.execute('BEGIN IMMEDIATE' if request.method == 'POST' else 'BEGIN')
+        subvention = conn.execute('SELECT * FROM subventions WHERE id=?', (sub_id,)).fetchone()
+        if subvention is None:
+            abort(404)
+        liaison = lien_subvention(conn, sub_id)
+        exercices = [r['annee'] for r in conn.execute('SELECT annee FROM budget_suivis ORDER BY annee DESC')]
+        annee_dossier = subvention['annee_action'] or ''
+        annee_defaut = next((a for a in exercices if str(a) == annee_dossier), exercices[0] if exercices else None)
+        annee = request.values.get('annee', type=int)
+        if request.method == 'POST':
+            refus = verifier_action(conn)
+            if refus is not None:
+                return refus
+            if session.get('profil') not in ('directeur', 'comptable'):
+                abort(403)
+            try:
+                if annee not in exercices:
+                    raise SuiviRefuse('Choisissez un exercice doté d’un budget figé.')
+                revision = request.form.get('revision', type=int)
+                action = request.form.get('action')
+                if action == 'rattacher':
+                    rattacher_subvention(conn, subvention, annee, revision, session['user_id'], request.form)
+                    flash('Subvention rattachée au suivi budgétaire.', 'success')
+                elif action == 'detacher':
+                    if request.form.get('confirme') != 'oui':
+                        raise SuiviRefuse('Confirmez le retrait du rattachement.')
+                    detacher_subvention(conn, sub_id, annee, revision, session['user_id'])
+                    flash('Rattachement retiré. Son historique est conservé dans le suivi.', 'success')
+                else:
+                    raise SuiviRefuse('Action inconnue.')
+                conn.commit()
+                return redirect(url_for('.budget_subvention', sub_id=sub_id, annee=annee))
+            except SuiviRefuse as exc:
+                conn.rollback()
+                conn.execute('BEGIN')
+                liaison = lien_subvention(conn, sub_id)
+                erreur = str(exc)
+        annee = liaison['annee'] if liaison else (annee if annee in exercices else annee_defaut)
+        ref = reference_suivi(conn, annee) if annee else None
+        contenu = json.loads(ref['donnees']) if ref else {'lignes': [], 'elements': [], 'secteurs': {}}
+        base = {l['id']: l for l in contenu['lignes'] + contenu['elements']}
+        rattachement = None
+        if liaison:
+            courant = derniers(historiques(conn, annee)).get(liaison['element_id'])
+            if courant is None:
+                erreur = 'Le lien budgétaire de cette subvention doit être vérifié.'
+            else:
+                imputation = courant['donnees']
+                rattachement = {**imputation, 'prevu': montant_prevu(imputation, base),
+                                'secteur': contenu['secteurs'][imputation['secteur_id']]}
+        comptes = conn.execute("""SELECT compte_num, libelle FROM plan_comptable_general
+            WHERE compte_num LIKE '7%' ORDER BY compte_num""").fetchall()
+        return render_template('budget_subvention.html', subvention=subvention, exercices=exercices,
+                               annee=annee, ref=ref, rattachement=rattachement, erreur=erreur,
+                               secteurs=contenu['secteurs'], comptes=comptes,
+                               lignes=[l for l in base.values() if l['compte'].startswith('7')
+                                       and montant(l['montant']) >= 0]), (409 if erreur else 200)
+    except sqlite3.Error:
+        conn.rollback()
+        return 'Le rattachement budgétaire est indisponible. Rechargez la page.', 503
+    finally:
+        conn.close()
+
 
 @subventions_bp.route('/api/subventions/ajouter', methods=['POST'])
 @login_required
@@ -449,17 +549,9 @@ def api_modifier_subvention(sub_id):
     field = data.get('field')
     value = data.get('value')
 
-    allowed_fields = {
-        'nom', 'groupe', 'type_id', 'assignee_1_id', 'assignee_2_id',
-        'date_echeance', 'montant_demande', 'montant_accorde',
-        'date_notification', 'analytique_id', 'contact_email',
-        'compte_comptable', 'annee_action',
-        'compte_comptable_1_id', 'compte_comptable_2_id',
-        'benevoles_ids', 'action_budget_id',
-    }
-
-    if field not in allowed_fields:
-        return jsonify({'ok': False, 'error': f'Champ non autorisé: {field}'}), 400
+    requete = _REQUETES_MODIFICATION_SUBVENTION.get(field) if isinstance(field, str) else None
+    if requete is None:
+        return jsonify({'ok': False, 'error': 'Champ non autorisé'}), 400
 
     if field == 'groupe' and value not in STATUTS_MAP:
         return jsonify({'ok': False, 'error': 'Statut invalide'}), 400
@@ -476,9 +568,29 @@ def api_modifier_subvention(sub_id):
 
     conn = get_db()
     try:
+        conn.execute('BEGIN IMMEDIATE')
         refus = _refus_acces_subvention(conn, sub_id)
         if refus:
             return refus
+
+        liaison = lien_subvention(conn, sub_id) if field in ('nom', 'groupe', 'montant_accorde', 'date_notification') else None
+        if liaison:
+            refus = verifier_action(conn)
+            if refus is not None:
+                return refus
+            if not _peut_modifier():
+                return jsonify({'ok': False, 'error': 'Non autorisé'}), 403
+            refus = _refus_acces_subvention(conn, sub_id)
+            if refus:
+                return refus
+            if field == 'montant_accorde':
+                try:
+                    accorde = montant(data.get('value'))
+                except SuiviRefuse:
+                    return jsonify({'ok': False, 'error': 'Montant invalide ou hors limites.'}), 409
+                if accorde is not None and accorde < 0:
+                    return jsonify({'ok': False, 'error': 'Indiquez un montant accordé positif ou nul.'}), 409
+                value = float(accorde or 0)
 
         # Coherence avec la creation : refuser un type inexistant plutot que de
         # laisser une reference orpheline (les FK ne sont pas activees).
@@ -492,19 +604,23 @@ def api_modifier_subvention(sub_id):
         infos_notif = None
         if field in ('assignee_1_id', 'assignee_2_id') and value:
             avant = conn.execute(
-                f'SELECT {field} AS ancien, nom, annee_action FROM subventions WHERE id = ?',
+                'SELECT assignee_1_id, assignee_2_id, nom, annee_action FROM subventions WHERE id = ?',
                 (sub_id,)
             ).fetchone()
-            if avant and value != avant['ancien']:
+            if avant and value != avant[field]:
                 infos_notif = (avant['nom'], avant['annee_action'])
-        conn.execute(
-            f'UPDATE subventions SET {field} = ?, updated_at = ? WHERE id = ?',
-            (value, datetime.now().isoformat(), sub_id)
-        )
+        conn.execute(requete, (value, datetime.now().isoformat(), sub_id))
+        if liaison:
+            actualiser_subvention(conn, sub_id, liaison, session['user_id'])
         conn.commit()
         if infos_notif:
             _notifier_attribution(conn, value, infos_notif[0], infos_notif[1])
         return jsonify({'ok': True})
+    except SuiviRefuse:
+        conn.rollback()
+        return jsonify({'ok': False, 'error': (
+            'La modification a été annulée. Vérifiez le rattachement au suivi budgétaire.'
+        )}), 409
     finally:
         conn.close()
 
@@ -517,10 +633,13 @@ def api_supprimer_subvention(sub_id):
 
     conn = get_db()
     try:
+        conn.execute('BEGIN IMMEDIATE')
         refus = _refus_acces_subvention(conn, sub_id)
         if refus:
             return refus
 
+        if lien_subvention(conn, sub_id):
+            return jsonify({'ok': False, 'error': 'Détachez d’abord cette subvention du suivi budgétaire.'}), 409
         conn.execute('DELETE FROM subventions_sous_elements WHERE subvention_id = ?', (sub_id,))
         sub = conn.execute('SELECT justificatif_path FROM subventions WHERE id = ?', (sub_id,)).fetchone()
         if sub and sub['justificatif_path']:
@@ -684,9 +803,9 @@ def api_modifier_sous_element(se_id):
     field = data.get('field')
     value = data.get('value')
 
-    allowed_fields = {'nom', 'assignee_id', 'statut', 'date_echeance'}
-    if field not in allowed_fields:
-        return jsonify({'ok': False, 'error': f'Champ non autorisé: {field}'}), 400
+    requete = _REQUETES_MODIFICATION_SOUS_ELEMENT.get(field) if isinstance(field, str) else None
+    if requete is None:
+        return jsonify({'ok': False, 'error': 'Champ non autorisé'}), 400
 
     if field == 'assignee_id':
         value = int(value) if value else None
@@ -711,10 +830,7 @@ def api_modifier_sous_element(se_id):
             ).fetchone()
             if avant and value != avant['ancien']:
                 infos_notif = (avant['sub_nom'], avant['annee'], avant['se_nom'])
-        conn.execute(
-            f'UPDATE subventions_sous_elements SET {field} = ? WHERE id = ?',
-            (value, se_id)
-        )
+        conn.execute(requete, (value, se_id))
         conn.commit()
         if infos_notif:
             _notifier_attribution(conn, value, infos_notif[0], infos_notif[1], infos_notif[2])

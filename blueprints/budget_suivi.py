@@ -1,19 +1,44 @@
-"""Parcours initial → gel confirmé → suivi ; aucun connecteur actif."""
+"""Parcours du gel annuel, des ajustements et des arrêtés budgétaires."""
+import io
 import json
 import sqlite3
 import uuid
 from datetime import date, datetime, timezone
 
-from flask import Blueprint, abort, flash, redirect, render_template, request, session, url_for, Response
+from flask import Blueprint, abort, flash, redirect, render_template, request, send_file, session, url_for, Response
+from werkzeug.utils import secure_filename
 from database import get_db
-from utils import login_required
+from utils import NOMS_MOIS, login_required
 from sessions_securite import verifier_action
 from budget_initial import InitialRefuse
 from budget_calculs import BudgetRefuse
-from budget_suivi import (SuiviRefuse, ajuster, changer_reference, encoder, figer,
-                         pdf_suivi, suivi, verifier_initial)
+from budget_suivi import (SuiviRefuse, ajuster, changer_reference, comptes_factures, derniers,
+                         encoder, figer, historiques, pdf_suivi, reference_suivi,
+                         suivi, verifier_initial)
+from budget_suivi_mensuel import (configurer_factures, confirmer_arrete, dernier_arrete,
+                                  montant_arrete, preparer_arrete, projection_restante,
+                                  signaux_factures, ventilations)
+from budget_suivi_sources import CHAMPS_PSU, contextes_ps, enregistrer_reel_ps
 
 budget_suivi_bp = Blueprint('budget_suivi_bp', __name__)
+MAX_JUSTIFICATIF = 5 * 1024 * 1024
+
+
+def _ajouter_justificatif(conn, fichier):
+    if not fichier or not fichier.filename:
+        return None
+    nom = secure_filename(fichier.filename)[:240]
+    contenu = fichier.stream.read(MAX_JUSTIFICATIF + 1)
+    if len(contenu) > MAX_JUSTIFICATIF:
+        raise SuiviRefuse('Le justificatif doit faire au maximum 5 Mo.')
+    if not fichier.filename.lower().endswith('.pdf') or not contenu.startswith(b'%PDF-'):
+        raise SuiviRefuse('Sélectionnez un justificatif PDF.')
+    if not nom.lower().endswith('.pdf'):
+        nom = 'justificatif.pdf'
+    ident = str(uuid.uuid4())
+    conn.execute('INSERT INTO budget_suivi_justificatifs (id,nom,pdf) VALUES (?,?,?)',
+                 (ident, nom, contenu))
+    return ident
 
 
 def _annee():
@@ -110,7 +135,8 @@ def direct():
                 action = request.form.get('action')
                 if action == 'ajuster':
                     ajuster(conn, annee, revision, session['user_id'], request.form.to_dict(),
-                            ident=request.form.get('element_id') or None)
+                            ident=request.form.get('element_id') or None,
+                            justificatif_id=_ajouter_justificatif(conn, request.files.get('pdf_justificatif')))
                 elif action == 'annuler':
                     ajuster(conn, annee, revision, session['user_id'], {},
                             ident=request.form.get('element_id'), annuler=True)
@@ -157,6 +183,157 @@ def direct():
     except sqlite3.Error:
         conn.rollback()
         return 'Enregistrement indisponible. Rechargez avant de réessayer.', 503
+    finally:
+        conn.close()
+
+
+@budget_suivi_bp.route('/budget/suivi/mensuel', methods=['GET', 'POST'])
+@login_required
+def mensuel():
+    annee = _annee()
+    conn = get_db()
+    erreur, status = None, 200
+    try:
+        conn.execute('BEGIN IMMEDIATE' if request.method == 'POST' else 'BEGIN')
+        sid = _perimetre(conn)
+        if request.method == 'POST':
+            if not _gestion():
+                abort(403)
+            refus = verifier_action(conn)
+            if refus is not None:
+                return refus
+            if not _gestion():
+                abort(403)
+            try:
+                ref = reference_suivi(conn, annee)
+                revision = request.form.get('revision', type=int)
+                action = request.form.get('action')
+                if action == 'comptes':
+                    configurer_factures(conn, ref, revision, sid, request.form.getlist('compte_suivi'),
+                                        session['user_id'])
+                    flash('Comptes suivis enregistrés.', 'success')
+                elif action == 'arrete' and sid is None:
+                    confirmer_arrete(conn, ref, revision, request.form.get('mois', type=int),
+                                     request.form.get('empreinte'), request.form, session['user_id'])
+                    flash('Arrêté mensuel confirmé.', 'success')
+                else:
+                    raise SuiviRefuse('Confirmez l’arrêté depuis la vue de tous les secteurs.')
+                conn.commit()
+                return redirect(url_for('.mensuel', annee=annee, secteur_id=sid))
+            except SuiviRefuse as exc:
+                conn.rollback()
+                conn.execute('BEGIN')
+                erreur, status = str(exc), 409
+
+        data, config, apercu = None, [], None
+        revision_arrete = request.args.get('arrete', type=int)
+        evenements = historiques(conn, annee)
+        arretes = [e for e in reversed(evenements) if e['donnees']['operation'] == 'arrete']
+        try:
+            data = suivi(conn, annee, sid, confidentiel=_gestion(), revision_arrete=revision_arrete)
+        except SuiviRefuse as exc:
+            erreur = str(exc)
+        if data and _gestion() and revision_arrete is None:
+            ref = reference_suivi(conn, annee)
+            arrete = dernier_arrete(evenements)
+            actifs = comptes_factures(evenements)
+            repartitions = ventilations(json.loads(ref['donnees']))
+            mois_clos = arrete['mois'] if arrete else 0
+            visibles = {l['id'] for l in data['lignes']}
+            signaux = signaux_factures(conn, ref, actifs & visibles, mois_clos)
+            config = [{**l, 'actif': l['id'] in actifs, 'signal': signaux.get(l['id'])}
+                      for l in data['lignes'] if l['id'] in repartitions]
+            numero = (request.args.get('mois_a_preparer', type=int)
+                      or request.form.get('mois', type=int))
+            if numero and sid is None:
+                try:
+                    if numero < mois_clos:
+                        raise SuiviRefuse('Choisissez le mois déjà arrêté ou un mois suivant.')
+                    apercu = preparer_arrete(conn, ref, numero)
+                    for l in config:
+                        l['reste_initial'] = sum(repartitions[l['id']][numero:])
+                        l['reel'] = montant_arrete(apercu, l['id'], l['secteur_id'], l['compte'])
+                        ancien = next((d for d in data['details'] if d['initial_id'] == l['id']
+                                       and d['source_type'] == 'facture' and not d['annule']), None)
+                        l['reste_projete'] = sum(projection_restante(
+                            repartitions[l['id']], ancien, ref['id'], numero))
+                        l['explication'] = ancien['note'] if ancien and l['reste_projete'] != l['reste_initial'] else ''
+                except SuiviRefuse as exc:
+                    erreur = str(exc)
+        return render_template('budget_suivi_mensuel.html', annee=annee, data=data, erreur=erreur,
+                               gestion=_gestion(), mois_noms=NOMS_MOIS, config=config, apercu=apercu,
+                               arretes=arretes, revision_arrete=revision_arrete), status
+    except sqlite3.Error:
+        conn.rollback()
+        return 'L’arrêté budgétaire est indisponible. Rechargez la page.', 503
+    finally:
+        conn.close()
+
+
+@budget_suivi_bp.route('/budget/suivi/creches', methods=['GET', 'POST'])
+@login_required
+def creches():
+    if not _gestion():
+        abort(403)
+    annee = _annee()
+    conn = get_db()
+    erreur, status = None, 200
+    try:
+        conn.execute('BEGIN IMMEDIATE' if request.method == 'POST' else 'BEGIN')
+        sid = _perimetre(conn)
+        ref, contextes = None, {}
+        try:
+            ref = reference_suivi(conn, annee)
+            contextes = {ident: c for ident, c in contextes_ps(json.loads(ref['donnees'])).items()
+                         if sid is None or c['ligne']['secteur_id'] == sid}
+        except SuiviRefuse as exc:
+            erreur = str(exc)
+        ident = request.values.get('compte_ps', '') or next(iter(contextes), '')
+        if request.method == 'POST':
+            refus = verifier_action(conn)
+            if refus is not None:
+                return refus
+            if not _gestion():
+                abort(403)
+            try:
+                if ident not in contextes:
+                    raise SuiviRefuse('Choisissez un compte PSU rattaché à ce secteur et à cet exercice.')
+                enregistrer_reel_ps(conn, ref, request.form.get('revision', type=int), ident,
+                                     request.form, session['user_id'])
+                conn.commit()
+                flash('Projection PSU du suivi mise à jour.', 'success')
+                return redirect(url_for('.creches', annee=annee, secteur_id=sid, compte_ps=ident))
+            except SuiviRefuse as exc:
+                conn.rollback()
+                conn.execute('BEGIN')
+                erreur, status = str(exc), 409
+        precedent = next((e['donnees'] for e in derniers(historiques(conn, annee)).values()
+                          if e['donnees']['source_type'] == 'ps' and e['donnees']['source_id'] == ident
+                          and not e['donnees']['annule']), None)
+        return render_template('budget_suivi_creches.html', ref=ref, annee=annee, secteur_id=sid,
+                               contextes=contextes, compte_ps=ident, contexte=contextes.get(ident),
+                               precedent=precedent, erreur=erreur, mois_noms=NOMS_MOIS, champs=CHAMPS_PSU), status
+    except sqlite3.Error:
+        conn.rollback()
+        return 'Le suivi PSU est indisponible. Rechargez la page.', 503
+    finally:
+        conn.close()
+
+
+@budget_suivi_bp.route('/budget/justificatifs/<uuid:ident>')
+@login_required
+def justificatif(ident):
+    if not _gestion():
+        abort(403)
+    conn = get_db()
+    try:
+        row = conn.execute('SELECT nom,pdf FROM budget_suivi_justificatifs WHERE id=?', (str(ident),)).fetchone()
+        if row is None:
+            abort(404)
+        reponse = send_file(io.BytesIO(row['pdf']), mimetype='application/pdf',
+                            as_attachment=True, download_name=row['nom'])
+        reponse.headers['Cache-Control'] = 'private, no-store'
+        return reponse
     finally:
         conn.close()
 

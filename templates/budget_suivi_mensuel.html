@@ -1,0 +1,185 @@
+{% extends 'base.html' %}
+{% block title %}État mensuel du budget - CS-PILOT{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/budget_initial.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/budget_suivi.css') }}">
+<div id="initial-app">
+    {% set secteur_id = data.secteur_id if data else none %}
+    <div class="page-header">
+        <h1>État mensuel · {{ annee }}</h1>
+        <a class="btn btn-secondary" href="{{ url_for('.direct', annee=annee, secteur_id=secteur_id) }}">Retour au suivi en direct</a>
+    </div>
+    {% if erreur %}<p role="alert">{{ erreur }}</p>{% endif %}
+    {% if data %}
+    {% macro valeur(montant) -%}
+        {{ montant ~ ' €' if montant is not none else 'À vérifier' }}
+    {%- endmacro %}
+    {% macro formulaire(action) %}
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="annee" value="{{ annee }}">
+        <input type="hidden" name="secteur_id" value="{{ secteur_id or '' }}">
+        <input type="hidden" name="revision" value="{{ data.revision }}">
+        <input type="hidden" name="action" value="{{ action }}">
+    {% endmacro %}
+
+    {% set etat = data.mensuel %}
+    {% set mois_clos = etat.mois if etat else 0 %}
+    {% if arretes %}
+    <form method="get" class="bi-toolbar form-group bs-filtres">
+        <input type="hidden" name="annee" value="{{ annee }}">
+        <input type="hidden" name="secteur_id" value="{{ secteur_id or '' }}">
+        <label for="arrete">État à consulter</label>
+        <select id="arrete" name="arrete">
+            <option value="">État courant</option>
+            {% for archive in arretes %}
+            <option value="{{ archive.revision }}" {% if archive.revision == revision_arrete %}selected{% endif %}>
+                Fin {{ mois_noms[archive.donnees.mois]|lower }} · révision {{ archive.revision }} · {{ archive.date }}
+            </option>
+            {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-secondary">Afficher l’état</button>
+    </form>
+    {% endif %}
+    <section class="proposition-carte bi-card" aria-labelledby="titre-etat">
+        <h2 id="titre-etat">{{ 'Arrêté à fin ' ~ mois_noms[mois_clos]|lower if etat else 'Dernier arrêté' }}</h2>
+        {% if etat %}
+        {% if etat.reference_a_revoir %}
+        <p role="alert">La référence figée a changé depuis cet arrêté. Confirmez à nouveau l’arrêté pour recalculer la projection des comptes suivis.</p>
+        {% endif %}
+        {% if etat.nb_a_verifier or etat.secteurs_sans_codes %}
+        <p role="alert">
+            {% if etat.nb_a_verifier %}{{ etat.nb_a_verifier }} écriture(s) BI à rapprocher.{% endif %}
+            {% if etat.secteurs_sans_codes %}Vérifiez l’imputation analytique des secteurs sans codes.{% endif %}
+        </p>
+        {% if etat.anomalies %}
+        <ul>
+            {% for a in etat.anomalies %}
+            <li>Compte {{ a.compte }} · {{ a.nb }} écriture(s) · {{ 'plusieurs secteurs possibles' if a.secteurs else 'secteur introuvable' }}</li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+        {% endif %}
+        {% if etat.nb_hors_budget %}
+        <p>{{ etat.nb_hors_budget }} compte(s) réalisé(s) sans projection. Vérifiez le compte et ajoutez un ajustement si nécessaire.</p>
+        {% endif %}
+        {% if etat.projection_provisoire %}
+        <p>La projection comprend des montants encore à compléter.</p>
+        {% endif %}
+        <dl class="bi-grid bs-totaux" aria-label="Résultat du périmètre">
+            <div><dt>Initial figé</dt><dd>{{ valeur(etat.totaux.initial) }}</dd></div>
+            <div><dt>Réalisé BI à date</dt><dd>{{ valeur(etat.totaux.reel) }}</dd></div>
+            <div><dt>Reste prévu</dt><dd>{{ valeur(etat.totaux.restant) }}</dd></div>
+            <div><dt>Projection annuelle</dt><dd>{{ valeur(etat.totaux.annuel) }}</dd></div>
+            <div><dt>Écart sur le résultat</dt><dd>{{ valeur(etat.totaux.ecart) }}</dd></div>
+        </dl>
+        <div class="bi-scroll" tabindex="0" role="region" aria-label="Montants à la date d’arrêté">
+            <table class="bs-controle bs-montants">
+                <thead><tr>
+                    <th scope="col">Secteur</th><th scope="col">Compte</th><th scope="col">Initial figé</th>
+                    <th scope="col">Réalisé BI à date</th><th scope="col">Reste prévu</th>
+                    <th scope="col">Projection annuelle</th><th scope="col">Écart sur le résultat</th>
+                </tr></thead>
+                <tbody>
+                    {% for l in etat.lignes %}
+                    <tr>
+                        <td>{{ l.secteur }}</td>
+                        <td>{{ l.compte }}{% if l.libelle %} · {{ l.libelle }}{% endif %}
+                            {% if l.provisoire %}<small class="bs-sous-valeur">À vérifier</small>{% endif %}
+                        </td>
+                        <td>{{ valeur(l.initial) }}</td><td>{{ valeur(l.reel) }}</td><td>{{ valeur(l.restant) }}</td>
+                        <td>{{ valeur(l.annuel) }}</td><td>{{ valeur(l.ecart) }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p>Le réalisé et le reste prévu seront disponibles après confirmation d’un arrêté BI.</p>
+        {% endif %}
+    </section>
+
+    {% if gestion and revision_arrete is none %}
+    <section class="proposition-carte bi-card">
+        <h2>Comptes suivis par les factures</h2>
+        <p>Sélectionnez les comptes à projeter à partir du réalisé arrêté et des mois restants de la ventilation figée.</p>
+        {% if config %}
+        <form method="post" action="{{ url_for('.mensuel') }}">
+            {{ formulaire('comptes') }}
+            {% for l in config %}
+            <div class="bs-choix">
+                <label for="compte-suivi-{{ loop.index }}"><input id="compte-suivi-{{ loop.index }}" type="checkbox"
+                    name="compte_suivi" value="{{ l.id }}" {% if l.actif %}checked{% endif %}>
+                    {{ l.secteur }} · {{ l.compte }} · {{ l.libelle }}
+                </label>
+                {% if l.signal %}
+                <small class="bs-sous-valeur">{{ l.signal.nb }} facture(s) aux écritures validées après l’arrêté · {{ valeur(l.signal.montant) }} à rapprocher</small>
+                {% endif %}
+            </div>
+            {% endfor %}
+            <button type="submit" class="btn btn-secondary">Enregistrer les comptes suivis</button>
+        </form>
+        {% else %}
+        <p>Aucun compte de charges ne dispose de douze mois rapprochés du montant figé.</p>
+        <a class="btn btn-secondary" href="{{ url_for('budget_initial_bp.construction', annee=annee) }}">Consulter la construction de l’initial</a>
+        {% endif %}
+    </section>
+
+    <section class="proposition-carte bi-card">
+        <h2>Confirmer un arrêté BI</h2>
+        {% if secteur_id %}
+        <p>L’arrêté porte sur l’ensemble de l’exercice.</p>
+        <a class="btn btn-secondary" href="{{ url_for('.mensuel', annee=annee) }}">Ouvrir la vue de tous les secteurs</a>
+        {% else %}
+        <form method="get" class="bi-toolbar form-group bs-filtres">
+            <input type="hidden" name="annee" value="{{ annee }}">
+            <label for="mois_a_preparer">Mois à arrêter</label>
+            <select id="mois_a_preparer" name="mois_a_preparer">
+                {% for numero in range(mois_clos or 1, 13) %}
+                <option value="{{ numero }}" {% if apercu and apercu.mois == numero %}selected{% endif %}>{{ mois_noms[numero] }}</option>
+                {% endfor %}
+            </select>
+            <button type="submit" class="btn btn-secondary">Préparer l’arrêté</button>
+        </form>
+        {% if apercu %}
+        <form method="post" action="{{ url_for('.mensuel') }}">
+            {{ formulaire('arrete') }}
+            <input type="hidden" name="mois" value="{{ apercu.mois }}">
+            <input type="hidden" name="empreinte" value="{{ apercu.empreinte }}">
+            <p>{{ apercu.nb_ecritures }} écriture(s) BI jusqu’à fin {{ mois_noms[apercu.mois]|lower }}.</p>
+            {% if apercu.a_verifier or apercu.secteurs_sans_codes %}
+            <p role="alert">Certaines imputations sont à vérifier. Les réalisés concernés seront signalés dans l’état.</p>
+            {% endif %}
+            {% for l in config if l.actif %}
+            <fieldset>
+                <legend>{{ l.secteur }} · {{ l.compte }} · {{ l.libelle }}</legend>
+                <p>Réalisé BI {{ valeur(l.reel) }} · reste de l’initial {{ valeur(l.reste_initial) }} · reste de la projection {{ valeur(l.reste_projete) }}</p>
+                {% if apercu.mois < 12 %}
+                <div class="bi-grid">
+                    <div class="form-group">
+                        <label for="reste-{{ loop.index }}">Nouveau reste prévu (€), facultatif</label>
+                        <input id="reste-{{ loop.index }}" type="text" inputmode="decimal" name="reste_{{ l.id }}"
+                               value="{{ request.form.get('reste_' ~ l.id, '') }}">
+                    </div>
+                    <div class="form-group">
+                        <label for="explication-{{ loop.index }}">Hypothèse de projection</label>
+                        <input id="explication-{{ loop.index }}" type="text" name="explication_{{ l.id }}" maxlength="4000"
+                               value="{{ request.form.get('explication_' ~ l.id, l.explication) }}">
+                    </div>
+                </div>
+                {% if l.reste_projete != l.reste_initial %}
+                <label><input type="checkbox" name="initial_{{ l.id }}" value="oui"> Reprendre les mois restants de l’initial</label>
+                {% endif %}
+                {% endif %}
+            </fieldset>
+            {% endfor %}
+            <label class="bs-confirmation"><input type="checkbox" name="confirme" value="oui" required>
+                J’ai vérifié que les imports BI couvrent la période de l’arrêté.</label>
+            <button type="submit" class="btn btn-primary">Confirmer l’arrêté à fin {{ mois_noms[apercu.mois]|lower }}</button>
+        </form>
+        {% endif %}
+        {% endif %}
+    </section>
+    {% endif %}
+    {% endif %}
+</div>
+{% endblock %}

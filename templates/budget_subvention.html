@@ -1,0 +1,91 @@
+{% extends 'base.html' %}
+{% block title %}Rattachement budgétaire de la subvention - CS-PILOT{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/budget_initial.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/budget_suivi.css') }}">
+<div id="initial-app">
+    <div class="page-header">
+        <h1>Suivi budgétaire de la subvention</h1>
+        <a class="btn btn-secondary" href="{{ url_for('subventions_bp.gestion_subventions', annee=subvention.annee_action or 'toutes') }}">Revenir aux subventions</a>
+    </div>
+    {% if erreur %}<p role="alert">{{ erreur }}</p>{% endif %}
+    <section class="proposition-carte bi-card">
+        <h2>{{ subvention.nom }}</h2>
+        {% if not exercices %}
+        <p>Figez l’initial de l’exercice avant de rattacher cette subvention.</p>
+        <a class="btn btn-secondary" href="{{ url_for('budget_suivi_bp.gel', annee=subvention.annee_action if subvention.annee_action and subvention.annee_action.isdigit() else none) }}">Vérifier et figer l’initial</a>
+        {% elif rattachement %}
+        <p>Exercice {{ annee }} · {{ rattachement.secteur }} · compte {{ rattachement.compte }} · part prévue {{ rattachement.prevu }} €</p>
+        <p>Les décisions et les montants accordés saisis dans ce dossier alimentent le suivi.</p>
+        <a class="btn btn-secondary" href="{{ url_for('budget_suivi_bp.direct', annee=annee, secteur_id=rattachement.secteur_id) }}">Voir le suivi en direct</a>
+        <form method="post" action="{{ url_for('.budget_subvention', sub_id=subvention.id) }}" class="bi-toolbar">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="detacher">
+            <input type="hidden" name="annee" value="{{ annee }}">
+            <input type="hidden" name="revision" value="{{ ref.revision }}">
+            <label><input type="checkbox" name="confirme" value="oui" required> Retirer l’impact du dossier du suivi actuel</label>
+            <button type="submit" class="btn btn-secondary">Détacher du suivi</button>
+        </form>
+        {% else %}
+        <form method="get" class="bi-toolbar form-group bs-filtres">
+            <label for="annee">Exercice figé</label>
+            <select id="annee" name="annee">
+                {% for exercice in exercices %}
+                <option value="{{ exercice }}" {% if exercice == annee %}selected{% endif %}>{{ exercice }}</option>
+                {% endfor %}
+            </select>
+            <button type="submit" class="btn btn-secondary">Ouvrir l’exercice</button>
+        </form>
+        <form method="post" action="{{ url_for('.budget_subvention', sub_id=subvention.id) }}" data-subvention-suivi>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="rattacher">
+            <input type="hidden" name="annee" value="{{ annee }}">
+            <input type="hidden" name="revision" value="{{ ref.revision }}">
+            <div class="form-group">
+                <label for="initial_id">Recette prévue pour {{ annee }}</label>
+                <select id="initial_id" name="initial_id" required>
+                    <option value="">Choisir une recette figée</option>
+                    {% for ligne in lignes %}
+                    <option value="{{ ligne.id }}" data-part="{{ 'non' if ligne.parent_id is defined else 'oui' }}"
+                            {% if request.form.get('initial_id') == ligne.id %}selected{% endif %}>
+                        {{ ligne.secteur }} · {{ ligne.compte }} · {{ ligne.libelle }} · {{ ligne.montant }} €
+                    </option>
+                    {% endfor %}
+                    <option value="nouveau" {% if request.form.get('initial_id') == 'nouveau' %}selected{% endif %}>Subvention imprévue dans l’initial</option>
+                </select>
+            </div>
+            <div class="form-group" data-part-initiale>
+                <label for="part_initiale">Part prévue de ce dossier (€)</label>
+                <input id="part_initiale" name="part_initiale" type="text" inputmode="decimal"
+                       value="{{ request.form.get('part_initiale', '') }}">
+                <p>À renseigner si plusieurs dossiers partagent le même compte. Un champ vide rattache toute la ligne choisie.</p>
+            </div>
+            <div class="bi-grid" data-nouvelle-recette>
+                <div class="form-group">
+                    <label for="secteur_id">Secteur de la recette imprévue</label>
+                    <select id="secteur_id" name="secteur_id">
+                        <option value="">Choisir</option>
+                        {% for id, nom in secteurs.items() %}
+                        <option value="{{ id }}" {% if request.form.get('secteur_id') == id %}selected{% endif %}>{{ nom }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="compte">Compte général de la recette imprévue</label>
+                    <select id="compte" name="compte">
+                        <option value="">Choisir</option>
+                        {% for compte in comptes %}
+                        <option value="{{ compte.compte_num }}" {% if request.form.get('compte') == compte.compte_num %}selected{% endif %}>
+                            {{ compte.compte_num }} · {{ compte.libelle }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary">Rattacher au suivi</button>
+        </form>
+        {% endif %}
+    </section>
+</div>
+<script src="{{ url_for('static', filename='js/budget_suivi.js') }}" defer></script>
+{% endblock %}
