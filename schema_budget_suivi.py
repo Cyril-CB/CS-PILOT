@@ -28,3 +28,18 @@ def creer_schema(conn):
             conn.execute(f'''CREATE TRIGGER IF NOT EXISTS {table}_sans_{operation.lower()}
                 BEFORE {operation} ON {table} BEGIN
                 SELECT RAISE(ABORT, 'Archive budgétaire immuable'); END''')
+
+
+def creer_schema_sources(conn):
+    conn.execute('''CREATE TABLE IF NOT EXISTS budget_suivi_subventions (
+        subvention_id INTEGER PRIMARY KEY REFERENCES subventions(id),
+        annee INTEGER NOT NULL REFERENCES budget_suivis(annee),
+        element_id TEXT NOT NULL UNIQUE
+    )''')
+    conn.execute('''CREATE TABLE IF NOT EXISTS budget_suivi_justificatifs (
+        id TEXT PRIMARY KEY, nom TEXT NOT NULL, pdf BLOB NOT NULL
+    )''')
+    for operation in ('UPDATE', 'DELETE'):
+        conn.execute(f'''CREATE TRIGGER IF NOT EXISTS budget_justificatif_sans_{operation.lower()}
+            BEFORE {operation} ON budget_suivi_justificatifs BEGIN
+            SELECT RAISE(ABORT, 'Justificatif budgétaire immuable'); END''')

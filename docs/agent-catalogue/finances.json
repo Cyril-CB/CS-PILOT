@@ -1581,63 +1581,88 @@
     },
     {
       "id": "finances.budget_suivi",
-      "title": "Gel annuel et suivi en direct du budget (lot 2)",
+      "title": "Gel annuel, suivi en direct et arrêtés mensuels",
       "purpose": "Conserver une référence indépendante et immuable, expliquer les écarts et produire des instantanés reproductibles.",
       "example_requests": [
         "Figer l’initial annuel",
         "Suivre les écarts budgétaires",
-        "Créer un instantané pour le CA"
+        "Créer un instantané pour le CA",
+        "Revoir le dernier arrêté BI",
+        "Projeter le gaz après janvier",
+        "Actualiser la PSU d’une crèche"
       ],
       "capabilities": [
         "Vérification exhaustive des secteurs/comptes, définitifs manquants, calculs à actualiser et divergences proposition/retenu.",
         "Gel confirmé, indépendant, versionné, auteur/date, hypothèses et ventilations détaillées conservées ; changement de référence explicite et historisé.",
-        "Ajustements annuels charge/recette, période, état et lien facultatif compte ou détail initial ; historique append-only, révision remplaçant l’impact, annulation tracée.",
+        "Ajustements annuels charge/recette, montant figé affiché, commentaire et PDF justificatif, annulation et révisions historisées.",
         "Consolidation, filtres exercice/secteur, détail des variations et synthèse par rubrique ; incomplets signalés et sources non connectées distinctes.",
         "Instantanés datés et octets PDF synthèse/détail archivés, réservés à direction/comptabilité ; création idempotente par exercice/gel/périmètre/révision, y compris pour les requêtes concurrentes, sans régénération des PDF existants.",
-        "Préparation des identifiants et remplacement futur du manuel par source stable, sans connecteur actif.",
+        "Subventions rattachées par exercice, compte et secteur. La part prévue peut être individualisée au sein d’un compte. Acceptation et refus révisent le même écart.",
+        "Arrêtés BI validés avec état courant et historique, réalisé à date, reste prévu, projection annuelle et impact par compte et secteur. Les ambiguïtés analytiques sont signalées.",
+        "Comptes de factures sélectionnés parmi les charges dont les douze mois figés concordent. Projection à partir du BI arrêté et des mois futurs ; signaux des factures validées après arrêté.",
+        "Crèches : saisie des mois vérifiés et projection des composantes PSU et bonus à partir de la simulation EAJE initiale figée.",
         "Accès au suivi depuis Financier et depuis Mon budget sur le tableau de bord responsable."
       ],
       "entry_points": [
         "budget_suivi_bp.gel",
         "budget_suivi_bp.direct",
         "budget_suivi_bp.pdf",
-        "budget_bp.mon_budget"
+        "budget_bp.mon_budget",
+        "budget_suivi_bp.mensuel",
+        "budget_suivi_bp.creches",
+        "budget_suivi_bp.justificatif",
+        "subventions_bp.budget_subvention"
       ],
       "implementation": {
         "route_files": [
           "blueprints/budget_suivi.py",
-          "blueprints/budget.py"
+          "blueprints/budget.py",
+          "blueprints/subventions.py"
         ],
         "service_files": [
           "budget_suivi.py",
           "schema_budget_suivi.py",
           "migrations/0078_budget_gel_suivi.py",
           "navigation.py",
-          "static/css/budget_suivi.css"
+          "static/css/budget_suivi.css",
+          "budget_suivi_mensuel.py",
+          "budget_suivi_sources.py",
+          "migrations/0089_suivi_budget_sources.py",
+          "static/js/budget_suivi.js"
         ],
         "templates": [
           "templates/budget_gel.html",
           "templates/budget_suivi.html",
-          "templates/base.html"
+          "templates/base.html",
+          "templates/budget_suivi_mensuel.html",
+          "templates/budget_suivi_creches.html",
+          "templates/budget_subvention.html"
         ],
         "tables": [
           "budget_gels",
           "budget_suivis",
           "budget_evenements",
-          "budget_instantanes"
+          "budget_instantanes",
+          "budget_suivi_subventions",
+          "budget_suivi_justificatifs",
+          "subventions",
+          "bilan_fec_donnees",
+          "factures",
+          "ecritures_comptables"
         ],
         "tests": [
           "tests/test_budget_suivi.py",
           "tests/budget_suivi_live_checks.cjs",
           "tests/budget_suivi_live_server.py",
-          "tests/test_budget.py"
+          "tests/test_budget.py",
+          "tests/test_budget_suivi_sources.py"
         ],
         "docs": [
           "docs/budget-suivi.md"
         ]
       },
       "access": {
-        "summary": "Direction/comptabilité : lecture/écriture consolidée et PDF. Responsables : lecture de leur seul secteur, sans texte libre ni données nominatives. Autres profils refusés.",
+        "summary": "Direction/comptabilité : rattachements, arrêtés, relevés PSU, ajustements et PDF. Responsable : lecture du suivi et des états mensuels de son seul secteur, sans notes ni PDF ; ses droits sur les dossiers de subvention restent ceux du module source.",
         "scope": "Exercice annuel complet pour le gel, secteur pour le suivi responsable.",
         "conditions": [
           "Authentification, CSRF sur mutations, session revérifiée sous verrou.",
@@ -1646,7 +1671,8 @@
         "sources": [
           "blueprints/budget_suivi.py",
           "sessions_securite.py",
-          "budget_suivi.py"
+          "budget_suivi.py",
+          "blueprints/subventions.py"
         ]
       },
       "invariants": [
@@ -1654,19 +1680,23 @@
         "Une correction ne déplace pas silencieusement la référence ; anciennes versions et PDF préservés.",
         "Vide reste inconnu ; résultats provisoires signalés. Charge négative, recette positive, différence seulement pour un élément prévu.",
         "Révision technique et verrou transactionnel évitent doubles écritures ; triggers interdisent modification et suppression des archives.",
-        "Un élément prévu ne peut être suivi deux fois ni simultanément au niveau compte et détail."
+        "Un élément prévu est suivi une fois. Les parts explicites de plusieurs subventions peuvent partager un compte si leur cumul reste couvert par le figé. Un compte suivi par les factures se révise à l’arrêté.",
+        "L’arrêté exige confirmation de la couverture BI et empreinte courante. Les factures locales fournissent un signal, tandis que le réalisé provient du BI confirmé."
       ],
       "extension_points": [
-        "UUID d’événement et de ligne initiale, secteur/compte, source_type/source_id/remplace_revision dans les événements ; adaptateurs futurs sous transaction, aucune route de synchronisation."
+        "Réutiliser les identifiants courants de l’exercice, du périmètre et des révisions pour de futures sources métier."
       ],
       "related_features": [
         "finances.budget_initial_detaille",
-        "interface.tableau_bord_responsable"
+        "interface.tableau_bord_responsable",
+        "association.subventions_suivi",
+        "finances.import_bi",
+        "finances.simulation_ps"
       ],
       "limitations": [
-        "Aucune synchronisation subvention/facture/contrat/IJ ; contrôle mensuel des comptes stables seulement documenté.",
+        "Une seule imputation active par dossier. Les raccordements Contrats et IJ restent à définir.",
         "Détails disponibles comme bases d’écart uniquement si leur somme concorde avec le définitif retenu.",
-        "Justificatif : référence textuelle facultative, pas de nouvel upload.",
+        "PDF justificatif de 5 Mo maximum, conservé dans SQLite avec l’historique de ses révisions.",
         "PDF complets réservés à direction/comptabilité ; responsables sans données nominatives."
       ]
     }

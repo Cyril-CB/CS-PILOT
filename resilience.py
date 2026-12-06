@@ -119,6 +119,7 @@ TABLES_REQUISES = {
     '0084': ('assistant_etats', 'assistant_memoires'),
     '0085': ('assistant_documents',),
     '0086': ('assistant_actions',),
+    '0089': ('budget_suivi_subventions', 'budget_suivi_justificatifs'),
 }
 
 TABLES_RETIREES = {

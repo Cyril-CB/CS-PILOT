@@ -20,7 +20,8 @@
         "Filtrer par année d’action N−3 à N+2, année courante par défaut ; toutes permet de retrouver les dossiers hors plage ou sans année.",
         "Notifier par email un nouvel assigné au dossier ou à une étape lorsque l’envoi et le consentement le permettent.",
         "Créer, renommer, colorer et supprimer les types ; endpoint distinct de création du référentiel subventions_analytiques.",
-        "La réception de conventions/notifications peut créer une subvention sous _A classer, après résolution de l’année et des ambiguïtés, avec zéro à deux assignés et échéances justifiées ; les champs existants ne sont pas édités."
+        "La réception de conventions/notifications peut créer une subvention sous _A classer, après résolution de l’année et des ambiguïtés, avec zéro à deux assignés et échéances justifiées ; les champs existants ne sont pas édités.",
+        "Rattacher un dossier à une ligne ou à une part de compte de produits d’un exercice figé, ou à une recette imprévue. La décision et le montant accordé révisent le suivi."
       ],
       "entry_points": [
         "subventions_bp.gestion_subventions",
@@ -33,7 +34,8 @@
         "subventions_bp.api_ajouter_sous_element",
         "subventions_bp.api_modifier_sous_element",
         "subventions_bp.api_supprimer_sous_element",
-        "subventions_bp.api_ajouter_analytique"
+        "subventions_bp.api_ajouter_analytique",
+        "subventions_bp.budget_subvention"
       ],
       "implementation": {
         "route_files": [
@@ -43,10 +45,12 @@
           "email_service.py",
           "utils.py",
           "assistant_documents_metier.py",
-          "assistant_reception.py"
+          "assistant_reception.py",
+          "budget_suivi_sources.py"
         ],
         "templates": [
-          "templates/subventions.html"
+          "templates/subventions.html",
+          "templates/budget_subvention.html"
         ],
         "tables": [
           "subventions",
@@ -55,18 +59,21 @@
           "subventions_analytiques",
           "users",
           "benevoles",
-          "comptabilite_actions"
+          "comptabilite_actions",
+          "budget_suivi_subventions"
         ],
         "tests": [
           "tests/test_subventions.py",
-          "tests/test_assistant_reception.py"
+          "tests/test_assistant_reception.py",
+          "tests/test_budget_suivi_sources.py"
         ],
         "docs": [
-          "README.md"
+          "README.md",
+          "docs/budget-suivi.md"
         ]
       },
       "access": {
-        "summary": "Connexion requise. Direction/comptabilité : lecture et modification globales. Responsable : création autorisée ; lecture, modification et suppression d’un dossier existant uniquement si assigné au parent ou à une de ses étapes (_refus_acces_subvention). Types et création d’analytiques réservés direction/comptabilité.",
+        "summary": "Connexion requise. Direction/comptabilité : lecture et modification globales. Responsable : création autorisée ; lecture, modification et suppression d’un dossier existant uniquement si assigné au parent ou à une de ses étapes (_refus_acces_subvention). Types et création d’analytiques réservés direction/comptabilité. Rattachement au suivi et détachement réservés à direction/comptabilité.",
         "scope": "Association pour direction/comptabilité ; dossiers assignés pour responsable, y compris via une sous-étape. Le périmètre porte sur le dossier entier et toutes ses étapes.",
         "conditions": [
           "Profil directeur, comptable ou responsable ; compte actif et session courante vérifiés globalement.",
@@ -84,7 +91,8 @@
         "Toute action sur une sous-étape doit vérifier le droit sur le dossier parent.",
         "Suppression d’un type : dossiers conservés, type_id remis à NULL.",
         "L’attribution inchangée ou vidée ne déclenche pas de notification ; une erreur email n’annule pas la modification.",
-        "Un responsable peut créer un dossier sans être automatiquement assigné : sa visibilité ultérieure suit les assignations."
+        "Un responsable peut créer un dossier sans être automatiquement assigné : sa visibilité ultérieure suit les assignations.",
+        "Un dossier rattaché doit être détaché avant suppression. Modifier une décision rattachée actualise le suivi dans la même transaction."
       ],
       "extension_points": [
         "Réutiliser _refus_acces_subvention et _refus_acces_sous_element pour toute route supplémentaire.",
@@ -96,7 +104,8 @@
         "association.subventions_documents",
         "finances.budget_previsionnel",
         "finances.plan_analytique",
-        "interface.accueil_flux"
+        "interface.accueil_flux",
+        "finances.budget_suivi"
       ],
       "limitations": [
         "La création d’analytique via api_ajouter_analytique alimente subventions_analytiques ; ce référentiel est distinct des actions comptabilite_actions utilisées pour le lien Budget.",

@@ -97,6 +97,7 @@ classique depuis « Mon espace ».
 ### Gestion budgetaire
 - Budgets prévisionnels initial et actualisé par compte et par secteur
 - Gel de l’initial annuel et suivi en direct des écarts par secteur ou en consolidation
+- Arrêtés mensuels BI, subventions rattachées, projections des factures et de la PSU, ajustements justifiés
 
 ### Gestion des factures et fournisseurs
 - Gestion des factures avec import PDF et extraction IA des informations
@@ -206,6 +207,7 @@ classique depuis « Mon espace ».
 ## Documentation
 
 - **[Budget initial et actualisé](docs/budget-actualise.md)** — arrêté explicite, référence annuelle complète, modes par compte 63/64 et simulateur sans modification des fiches salariés.
+- **[Budget figé et suivi en direct](docs/budget-suivi.md)** — subventions, arrêtés et comptes suivis, crèches et PDF.
 - **[Fiches mensuelles : signatures et réouverture](docs/fiches-mensuelles.md)** — contenu approuvé, corrections après signature, circuit ordonné, confirmation historique et migrations 0065/0067.
 - **[Guide de démarrage rapide](docs/quick-start.md)** — installation, premier lancement, configuration initiale, création des salariés et de leur fiche RH.
 - **[Interface sans menu](docs/interface-sans-menu.md)** — l'accueil en fil d'actions, la barre intelligente, la vue d'ensemble par zones, et comment revenir au menu classique.

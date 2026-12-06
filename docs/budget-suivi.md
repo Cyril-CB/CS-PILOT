@@ -1,4 +1,4 @@
-# Initial figé et suivi en direct — lot 2
+# Initial figé et suivi en direct
 
 ## Parcours
 
@@ -34,9 +34,10 @@ explicitement d’abord. Les instantanés antérieurs restent identiques.
 
 Direction et comptabilité saisissent libellé, charge/recette, compte général,
 secteur, période dans l’exercice, montant annuel, état estimé/confirmé/à compléter.
-Note et référence textuelle du justificatif sont facultatives ; il n’y a pas
-de nouvel espace de téléversement. Pour un élément nouveau, le montant est positif : la nature fixe le
-signe. Un total de remplacement lié à l’initial peut être signé (par exemple
+Un commentaire de justification, une référence textuelle et un justificatif PDF
+de 5 Mo maximum peuvent accompagner la saisie. Choisir une ligne prévue affiche
+son montant figé. Pour un élément nouveau, saisir un montant positif et choisir
+charge ou recette. Un total de remplacement lié à l’initial peut être signé (par exemple
 un remboursement déjà prévu sur un compte de charges). Le calcul utilise Decimal, arrondi au centime à la saisie, HALF_UP.
 
 - Élément non prévu : charge de 300 € → impact −300 € ; recette → +300 €.
@@ -92,65 +93,86 @@ requêtes concurrentes. Une nouvelle révision ou un autre périmètre peut êtr
 archivé séparément ; une demande périmée reste refusée. Les téléchargements
 ultérieurs utilisent ces octets ; ni nouveau calcul ni données courantes ne
 modifient le document. Les PDF indiquent les incomplets et sources non connectées.
-Les archives et PDF détaillés restent réservés à direction/comptabilité car
-ils peuvent contenir des notes confidentielles. Pas d’envoi automatique au CA.
+La direction et la comptabilité peuvent télécharger les archives et les PDF
+justificatifs depuis l’ajustement ou sa révision. Un PDF remplacé reste
+accessible dans l’historique. L’instantané reprend l’état mensuel disponible
+au moment de sa création.
 
-## Contrat des raccordements futurs — non activés
+## Subventions
 
-Aucun connecteur, synchronisation ou création de dossier n’est livré dans ce
-lot. Les sources affichent « Non connectée », y compris lorsqu’aucun ajustement
-n’a été enregistré. Le modèle conserve :
+Dans **Subventions**, ouvrir **Rattacher au suivi** sur le dossier. Pour un
+exercice figé, sélectionner un financement détaillé ou un compte de produits
+et saisir, si nécessaire, la part prévue pour ce dossier. Les parts cumulées
+d’un compte restent dans le montant figé. Pour une subvention imprévue,
+choisir son secteur et son compte général de produits.
 
-- version du gel, compte/secteur et identifiant stable `année:secteur:compte` ;
-- UUID de chaque ligne initiale, détail des ventilations et base détaillée
-  `année:secteur:compte:UUID`, quand le définitif permet cette correspondance ;
-- UUID d’événement, révisions immuables et champs `source_type`, `source_id`,
-  `remplace_revision`, ainsi que le lien facultatif `initial_id`.
+Un dossier en attente conserve le montant figé comme estimation. Une
+subvention acceptée reprend le montant accordé et signale une décision
+incomplète si ce montant manque. Un refus ramène la projection à zéro.
+L’écart est calculé par rapport au montant figé de ce dossier. La notification
+met à jour sa recette projetée. Le réalisé à date provient de l’arrêté BI.
 
-L’adaptateur futur devra vérifier ses propres droits et sa donnée métier puis
-remplacer le manuel via **le même UUID**, sous transaction et révision attendue.
-Le service teste cette transition mais aucune route publique ne l’active. Une
-source ne peut posséder deux UUID, même si le premier a été annulé ; sa prochaine
-révision reprend cet UUID. Une source déjà raccordée reste stable. Une même
-source ne doit pas être importée comme un nouvel élément à chaque synchronisation.
+La direction et la comptabilité gèrent les rattachements. La modification
+d’un dossier par un responsable déjà autorisé actualise aussi son lien.
+Une seule imputation active est possible par dossier. Détacher annule
+l’impact courant et conserve les révisions. Détacher avant de supprimer
+un dossier ou de le rattacher à un autre périmètre.
 
-### Subventions : deux variantes conservées
+## État mensuel et factures
 
-1. Créer ultérieurement les dossiers à partir des éléments détaillés du gel,
-   avec une clé d’idempotence gel/UUID de ligne et les ventilations compte/secteur.
-   Le dossier créé n’est pas une recette nouvelle : seule une différence de
-   montant prévu à encaisser modifie le suivi.
-2. Créer un dossier après le gel, puis rattacher explicitement secteur, compte
-   général et, si pertinent, ligne initiale figée. Si le retenu diverge du détail,
-   demander une correspondance vérifiée plutôt qu’inventer une ventilation.
+Dans **Suivi en direct → État mensuel et factures**, sélectionner les comptes de
+charges à suivre. Ils doivent avoir douze montants dans la construction, dont
+la somme correspond au définitif figé. Préparer l’arrêté de tous les secteurs
+au dernier mois couvert par le BI AIGA, puis **confirmer** après contrôle.
+L’empreinte porte sur les écritures et les correspondances analytiques.
+Un import modifié entre la préparation et la confirmation demande une nouvelle
+préparation. La confirmation conserve l’état du mois et ses révisions.
 
-Aucune de ces variantes ne crée de subvention automatiquement dans le lot 2.
+Le tableau donne, par compte et secteur, l’initial figé, le réalisé BI,
+le reste prévu, la projection annuelle et l’effet sur le résultat. Il
+signale les écritures sans secteur ou ambiguës, les secteurs sans codes et les
+comptes réalisés sans projection. L’état courant intègre les ajustements
+postérieurs. Le sélecteur d’arrêtés restitue l’état à chaque confirmation.
 
-### Factures, contrats et IJ
+Pour les comptes de factures suivis, la projection annuelle reprend le réalisé
+arrêté et les mois futurs de la ventilation figée. Sur 1 200 € annuels, si
+200 € étaient prévus en janvier et que 180 € sont constatés, la projection
+devient 1 180 €. Un nouveau reste prévu peut être saisi à l’arrêté, avec son
+hypothèse. L’écart est réparti sur les mois restants au prorata de leur
+ventilation figée en valeur absolue, à parts égales si elle est entièrement
+nulle. Les mois futurs révisés sont repris au prochain arrêté. La reprise
+explicite de l’initial rétablit leur ventilation figée.
 
-Une facture imprévue sera **marquée dans Factures**, jamais déduite du BI.
-Secteur et compte peuvent être connus au marquage, ou enrichis ultérieurement
-lors de l’assignation puis de la validation de l’écriture. Le futur adaptateur
-conservera sa clé de source dès la détection, avec un état incomplet **sans
-impact comptable** tant que la correspondance est insuffisante. Il enrichira
-ensuite le même UUID ; validation, paiement et import BI ne doivent pas générer
-trois impacts. Le lot actuel exige secteur/compte pour ses ajustements manuels ;
-il n’expose pas de formulaire de facture incomplète ni de synchronisation.
+Les écritures locales validées ou exportées après l’arrêté sont visibles
+comme montants à rapprocher. Seul le BI confirmé alimente le réalisé, même
+si une pièce est aussi connue dans Factures. Pour réviser un compte suivi,
+modifier son reste prévu à l’arrêté. Le suivi refuse un ajustement manuel
+concurrent sur ce compte. Retirer un compte du suivi annule sa projection
+issue des factures et conserve son historique.
 
-Les contrats référenceront leurs identifiants stables et les lignes/postes
-prévus ; seul l’écart par rapport au prévu peut être retenu. Les IJ seront
-alimentées par les montants **réellement reçus**, via BI et comptes configurés,
-avec déduplication de la source. Pas d’IJ estimée déduite automatiquement d’une
-absence, et aucune configuration de compte supposée par ce lot.
+## Crèches, PSU et bonus
 
-### Contrôle mensuel des comptes stables (idée ultérieure)
+Ouvrir **Crèches, PSU et bonus** depuis le suivi. L’exercice doit comporter
+une simulation EAJE figée sur douze mois, dont le total rapproche le compte
+définitif. Cocher les mois vérifiés et saisir les heures facturées, les heures
+réalisées et les participations familiales. Une valeur nulle doit être saisie
+explicitement. Les autres mois reprennent les hypothèses figées.
 
-Pour énergie et autres comptes stables : comparer les mois à une référence
-vérifiée et saisonnalisée (prix, consommation, calendrier), puis réviser la
-**projection annuelle du même élément prévu**. Chaque facture ordinaire ne
-constitue pas une nouvelle dépense budgétaire. Historiser hypothèses, période
-de référence, réalisé et projection restante ; remplacer la révision précédente
-au lieu d’empiler les écarts mensuels. Ce contrôle n’est pas implémenté.
+Le moteur PSU du prévisionnel calcule la projection et ses composantes, dont
+les bonus de mixité et d’attractivité. Chaque enregistrement révise le même
+écart par compte. Décocher tous les mois vérifiés rétablit l’initial pour ce
+compte. Le gel conserve l’initial et ses simulations. Un nouveau gel doit
+comporter des simulations rapprochées pour les comptes déjà suivis. Après
+changement de référence, vérifier les relevés puis recalculer la projection.
+
+## Contrats et IJSS
+
+Les sources Contrats et IJ restent à raccorder. La construction détaillée
+des postes et rémunérations fournit la base figée. Pour le centre, le
+cadrage distingue le versement au salarié avant quatre mois d’ancienneté et
+le versement à l’employeur à partir de quatre mois, avec maintien du salaire
+et subrogation. Le rapprochement des IJSS portera sur les montants réellement
+reçus par le centre.
 
 ## Migration 0078, concurrence et retour arrière
 
@@ -182,10 +204,18 @@ données du suivi en direct utilisent leurs propres tables. Pour retrouver les
 anciennes enveloppes, restaurer une sauvegarde antérieure à la migration
 avec la version correspondante de l’application.
 
+## Migration 0089
+
+La migration crée les tables des liens de subvention et des justificatifs
+PDF. Les liens, les écritures d’écart et leur historique sont transactionnels.
+Les PDF justificatifs sont conservés dans SQLite avec les révisions et
+restaurés avec la sauvegarde. Les gels, instantanés et ajustements existants
+restent consultables. L’ouverture des raccordements est explicite.
+
 ## Recette reproductible
 
 ```bash
-CSPILOT_DATA_DIR=$(mktemp -d) python -m pytest tests/test_budget_suivi.py
+CSPILOT_DATA_DIR=$(mktemp -d) python -m pytest tests/test_budget_suivi.py tests/test_budget_suivi_sources.py
 PYTHON=/chemin/venv/bin/python node tests/budget_suivi_live_checks.cjs
 CSPILOT_DATA_DIR=$(mktemp -d) python -m pytest
 python scripts/validate_feature_catalogue.py

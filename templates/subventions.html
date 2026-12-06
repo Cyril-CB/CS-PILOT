@@ -144,6 +144,11 @@
                                 {% if sub.action_budget_id %}
                                 <a class="sv-budget-lien" href="{{ url_for('bilan_action_bp.bilan_action') }}?action_id={{ sub.action_budget_id }}" title="Voir le bilan de cette action">📊</a>
                                 {% endif %}
+                                {% if not is_responsable %}
+                                <a class="btn btn-secondary btn-sm" href="{{ url_for('subventions_bp.budget_subvention', sub_id=sub.id) }}">
+                                    {{ 'Suivi ' ~ budgets_lies[sub.id] if sub.id in budgets_lies else 'Rattacher au suivi' }}
+                                </a>
+                                {% endif %}
                             </td>
                             {# ── Contact email ── #}
                             <td class="sv-col-text sv-cell-text-edit" onclick="editText(this, {{ sub.id }}, 'contact_email')">

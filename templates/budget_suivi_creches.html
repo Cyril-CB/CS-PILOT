@@ -1,0 +1,86 @@
+{% extends 'base.html' %}
+{% block title %}Crèches et PSU - CS-PILOT{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/budget_initial.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/budget_suivi.css') }}">
+<div id="initial-app">
+    <div class="page-header">
+        <h1>Crèches, PSU et bonus · {{ annee }}</h1>
+        <a class="btn btn-secondary" href="{{ url_for('.direct', annee=annee, secteur_id=secteur_id) }}">Retour au suivi en direct</a>
+    </div>
+    {% if erreur %}<p role="alert">{{ erreur }}</p>{% endif %}
+    {% if ref %}
+    {% if contextes %}
+    <form method="get" class="bi-toolbar form-group bs-filtres">
+        <input type="hidden" name="annee" value="{{ annee }}">
+        <input type="hidden" name="secteur_id" value="{{ secteur_id or '' }}">
+        <label for="compte_ps">Crèche et compte de PSU</label>
+        <select id="compte_ps" name="compte_ps">
+            {% for ident, c in contextes.items() %}
+            <option value="{{ ident }}" {% if ident == compte_ps %}selected{% endif %}>{{ c.ligne.secteur }} · {{ c.ligne.compte }} · {{ c.ligne.libelle }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-secondary">Afficher la crèche</button>
+    </form>
+    {% endif %}
+    {% if contexte and contexte.initial %}
+    {% set reels = precedent.mesures.reels if precedent else {} %}
+    <section class="proposition-carte bi-card">
+        <h2>Projection annuelle</h2>
+        <p>Initial figé <strong>{{ contexte.ligne.montant }} €</strong> · projection <strong>{{ precedent.montant if precedent else contexte.ligne.montant }} €</strong></p>
+        {% if precedent %}
+        {% set calcul = precedent.mesures.calcul %}
+        <p>PSU nette des participations {{ calcul.psu }} € · mixité {{ calcul.bonus_mixite }} € · attractivité {{ calcul.bonus_attractivite }} €</p>
+        <p>Préparation {{ calcul.ps_prepa }} € · journées pédagogiques {{ calcul.journees_peda }} €</p>
+        {% if precedent.mesures.gel_id != ref.id %}
+        <p role="alert">La référence a changé. Vérifiez les relevés puis réenregistrez pour recalculer la projection.</p>
+        {% endif %}
+        {% endif %}
+    </section>
+    <section class="proposition-carte bi-card">
+        <h2>Relevés mensuels</h2>
+        <p>Cochez les mois vérifiés et renseignez les trois valeurs. Pour les autres mois, le calcul reprend la simulation figée.</p>
+        <form method="post" action="{{ url_for('.creches') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="annee" value="{{ annee }}">
+            <input type="hidden" name="secteur_id" value="{{ secteur_id or '' }}">
+            <input type="hidden" name="compte_ps" value="{{ compte_ps }}">
+            <input type="hidden" name="revision" value="{{ ref.revision }}">
+            <div class="bi-scroll" tabindex="0" role="region" aria-label="Relevés de la crèche">
+                <table class="bs-controle">
+                    <thead><tr>
+                        <th scope="col">Mois</th><th scope="col">Heures facturées</th><th scope="col">Heures réalisées</th><th scope="col">Participations familiales (€)</th>
+                    </tr></thead>
+                    <tbody>
+                        {% set cases = request.form.getlist('mois_reel') if request.method == 'POST' else reels.keys() %}
+                        {% set libelles = {'heures_facturees': 'Heures facturées', 'heures_realisees': 'Heures réalisées', 'participation': 'Participations familiales'} %}
+                        {% for initial in contexte.initial.mois %}
+                        {% set numero = loop.index|string %}
+                        {% set mois = mois_noms[loop.index] %}
+                        <tr>
+                            <th scope="row"><label for="ps-reel-{{ numero }}"><input id="ps-reel-{{ numero }}" type="checkbox" name="mois_reel" value="{{ numero }}"
+                                      {% if numero in cases %}checked{% endif %}> {{ mois }}</label></th>
+                            {% for champ in champs %}
+                            {% set nom = champ ~ '_' ~ numero %}
+                            <td>
+                                <input name="{{ nom }}" type="text" inputmode="decimal" aria-label="{{ libelles[champ] }} en {{ mois }}"
+                                       value="{{ request.form.get(nom, reels.get(numero, {}).get(champ, '')) }}">
+                                <small class="bs-sous-valeur">Figé {{ initial[champ] }}</small>
+                            </td>
+                            {% endfor %}
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <button type="submit" class="btn btn-primary">Enregistrer les mois vérifiés</button>
+        </form>
+    </section>
+    {% else %}
+    <section class="proposition-carte bi-card"><p>Pour suivre une crèche, vérifiez que la simulation PSU des douze mois correspond au définitif retenu dans la référence figée.</p>
+        <a class="btn btn-secondary" href="{{ url_for('budget_bp.budget_previsionnel', annee=annee, secteur_id=secteur_id) }}">Consulter le budget prévisionnel</a>
+    </section>
+    {% endif %}
+    {% endif %}
+</div>
+{% endblock %}

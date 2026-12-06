@@ -2,4 +2,20 @@
 .bs-controle { min-width: 760px; }
 .bs-controle th, .bs-controle td { vertical-align: top; }
 #initial-app .bs-filtres select { width: min(100%, 28rem); }
-.bs-historique { white-space: pre-wrap; overflow-wrap: anywhere; }
+#initial-app .bs-sous-valeur { display: block; color: var(--gray-500); }
+#initial-app .bs-choix { margin-bottom: .75rem; }
+#initial-app .bs-confirmation { display: block; margin: 1rem 0; }
+#initial-app .bs-totaux {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+    padding: .875rem;
+    background: var(--gray-50);
+    border-radius: var(--radius-md);
+}
+.bs-totaux dt { font-size: .9rem; color: var(--gray-600); }
+.bs-totaux dd { margin: .25rem 0 0; font-weight: 600; }
+.bs-montants td:nth-child(n+3), .bs-montants th:nth-child(n+3) { text-align: right; }
+.bs-montants td:nth-child(n+3) { white-space: nowrap; }
+.bs-totaux dd, .bs-montants td { font-variant-numeric: tabular-nums; }
+@media (max-width: 600px) {
+    #initial-app .bs-totaux { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+}
