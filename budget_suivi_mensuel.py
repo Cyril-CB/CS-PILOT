@@ -236,17 +236,21 @@ def etat_mensuel(contenu, lignes, details, evenements, gel_id, confidentiel):
         if sid in secteurs and ident not in comptes:
             comptes_hors_budget.add(ident)
             comptes[ident] = {'secteur_id': sid, 'compte': compte, 'libelle': '',
-                              'initial': ZERO, 'variation': ZERO, 'provisoire': True}
+                              'initial': ZERO, 'variation': ZERO, 'provisoire': False}
     for d in details:
         if d['annule']:
             continue
         ident = f"{contenu['annee']}:{d['secteur_id']}:{d['compte']}"
         ligne = comptes.setdefault(ident, {'secteur_id': d['secteur_id'], 'compte': d['compte'],
                                            'libelle': '', 'initial': ZERO, 'variation': ZERO, 'provisoire': False})
-        ligne['variation'] += montant(d['impact']) or ZERO
-        ligne['provisoire'] |= d['impact'] is None or d['etat'] == 'a_completer'
-        if d['impact'] is not None:
+        impact = montant(d['impact'])
+        if impact is None:
+            ligne['variation'] = None
+        else:
+            if ligne['variation'] is not None:
+                ligne['variation'] += impact
             comptes_hors_budget.discard(ident)
+        ligne['provisoire'] |= d['etat'] == 'a_completer'
 
     anomalies = [a for a in arrete['a_verifier']
                  if (confidentiel and not a['secteurs']) or secteurs.intersection(a['secteurs'])]
@@ -256,11 +260,13 @@ def etat_mensuel(contenu, lignes, details, evenements, gel_id, confidentiel):
     for ident, ligne in comptes.items():
         signe = -1 if ligne['compte'].startswith('6') else 1
         reel = montant_arrete(arrete, ident, ligne['secteur_id'], ligne['compte'])
-        annuel = None if ident in comptes_hors_budget else ligne['initial'] + signe * ligne['variation']
         variation = ligne.pop('variation')
+        annuel = (None if variation is None or ident in comptes_hors_budget
+                  else ligne['initial'] + signe * variation)
         ecart = variation if annuel is not None else None
         restant = annuel - reel if annuel is not None and reel is not None else None
         ligne.update(reel=reel, annuel=annuel, restant=restant, ecart=ecart,
+                     provisoire=ligne['provisoire'] or annuel is None,
                      secteur=contenu['secteurs'][ligne['secteur_id']])
         for cle in ('initial', 'reel', 'restant', 'annuel'):
             if totaux[cle] is not None:
@@ -273,4 +279,5 @@ def etat_mensuel(contenu, lignes, details, evenements, gel_id, confidentiel):
             'totaux': totaux, 'nb_a_verifier': nb_a_verifier, 'secteurs_sans_codes': sorted(sans_codes),
             'anomalies': anomalies if confidentiel else [],
             'nb_hors_budget': len(comptes_hors_budget),
+            'projection_provisoire': any(l['annuel'] is not None and l['provisoire'] for l in comptes.values()),
             'reference_a_revoir': arrete['gel_id'] != gel_id}

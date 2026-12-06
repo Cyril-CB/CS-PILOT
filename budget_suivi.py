@@ -443,6 +443,8 @@ def pdf_suivi(data, detail=False):
                        f"· projection annuelle {eur(t['annuel'])} · écart {eur(t['ecart'])}"))
         if mois['reference_a_revoir']:
             story.append(p('L’arrêté demande une nouvelle confirmation depuis le changement de référence.'))
+        if mois.get('projection_provisoire'):
+            story.append(p('La projection comprend des montants encore à compléter.'))
         if mois['nb_a_verifier'] or mois['secteurs_sans_codes'] or mois['nb_hors_budget']:
             story.append(p(f"{mois['nb_a_verifier']} écriture(s) BI à rapprocher · "
                            f"{len(mois['secteurs_sans_codes'])} secteur(s) sans imputation · "

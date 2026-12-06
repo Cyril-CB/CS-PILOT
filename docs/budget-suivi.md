@@ -131,8 +131,11 @@ préparation. La confirmation conserve l’état du mois et ses révisions.
 Le tableau donne, par compte et secteur, l’initial figé, le réalisé BI,
 le reste prévu, la projection annuelle et l’effet sur le résultat. Il
 signale les écritures sans secteur ou ambiguës, les secteurs sans codes et les
-comptes réalisés sans projection. L’état courant intègre les ajustements
-postérieurs. Le sélecteur d’arrêtés restitue l’état à chaque confirmation.
+comptes réalisés sans projection. Si un ajustement actif a un montant inconnu,
+la projection, le reste prévu et l’écart affichent « À vérifier » pour le compte
+et les totaux concernés, y compris dans le PDF. L’état courant intègre les
+ajustements postérieurs. Le sélecteur d’arrêtés restitue l’état à chaque
+confirmation.
 
 Pour les comptes de factures suivis, la projection annuelle reprend le réalisé
 arrêté et les mois futurs de la ventilation figée. Sur 1 200 € annuels, si

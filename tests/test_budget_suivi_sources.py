@@ -8,7 +8,7 @@ import pytest
 from reportlab.pdfgen import canvas
 
 from blueprints.budget import _compute_ps_eaje
-from budget_suivi import historiques, reference_suivi, suivi
+from budget_suivi import SuiviRefuse, historiques, reference_suivi, suivi
 from budget_suivi_mensuel import preparer_arrete
 from tests.conftest import _login
 from tests.test_budget_initial_routes import ligne_secteur, sauver
@@ -72,7 +72,12 @@ def test_la_decision_subvention_remplace_une_part_figee_et_garde_une_seule_sourc
     assert (d['gel_id'], d['details'][0]['id'], d['impact']) == (gel, ident, '1000.00')
     assert modifier(admin_client, dossier, 'montant_accorde', 6000).status_code == 200
     assert suivi(db, ANNEE)['revision'] == d['revision']
-    assert modifier(admin_client, dossier, 'montant_accorde', '-10').status_code == 409
+    reponse = modifier(admin_client, dossier, 'montant_accorde', '-10')
+    assert reponse.status_code == 409
+    assert reponse.get_json()['error'] == 'Indiquez un montant accordé positif ou nul.'
+    reponse = modifier(admin_client, dossier, 'montant_accorde', 'texte')
+    assert reponse.status_code == 409
+    assert reponse.get_json()['error'] == 'Montant invalide ou hors limites.'
     assert modifier(admin_client, dossier, 'groupe', 'refusee').status_code == 200
     d = suivi(db, ANNEE)
     assert d['impact'] == '-5000.00'
@@ -96,6 +101,26 @@ def test_une_subvention_imprevue_sajoute_apres_decision_et_nechange_pas_de_gel(a
     d = suivi(db, ANNEE)
     assert d['gel_id'] == ancien and d['impact'] == '4500.00'
     assert Decimal(d['details'][0]['prevu']) == 0
+
+
+def test_erreur_du_suivi_subvention_annule_la_modification_sans_exposer_exception(
+        admin_client, budget, db, monkeypatch):
+    geler(db)
+    dossier = creer_subvention(db, 'Financement fictif')
+    assert relier(admin_client, db, dossier, f'{ANNEE}:{budget}:706100').status_code == 302
+    revision = reference_suivi(db, ANNEE)['revision']
+
+    def echec_du_suivi(*args):
+        raise SuiviRefuse('Détail interne fictif')
+
+    monkeypatch.setattr('blueprints.subventions.actualiser_subvention', echec_du_suivi)
+    reponse = modifier(admin_client, dossier, 'montant_accorde', 4000)
+    assert reponse.status_code == 409
+    assert reponse.get_json() == {'ok': False, 'error': (
+        'La modification a été annulée. Vérifiez le rattachement au suivi budgétaire.'
+    )}
+    assert db.execute('SELECT montant_accorde FROM subventions WHERE id=?', (dossier,)).fetchone()[0] == 0
+    assert reference_suivi(db, ANNEE)['revision'] == revision
 
 
 def pdf_fictif():
@@ -216,6 +241,45 @@ def test_arrete_signale_un_compte_sans_imputation_et_le_reel_hors_budget(admin_c
     d = suivi(db, ANNEE)['details'][0]
     assert d['etat'] == 'a_completer' and d['montant'] is None
     assert next(l for l in etat['lignes'] if l['compte'] == '706999')['annuel'] is None
+
+
+def test_arrete_et_pdf_conservent_l_inconnu_d_un_ajustement(admin_client, budget, db):
+    db.execute("INSERT INTO budget_prev_config_codes (secteur_id,code_analytique) VALUES (?,'PILOTE')", (budget,))
+    db.commit()
+    geler(db)
+    bi(db, 1, 180)
+    assert admin_client.post(MENSUEL, data=cloture_data(db, 1)).status_code == 302
+
+    initial_id = f'{ANNEE}:{budget}:606100'
+    assert admin_client.post(DIRECT, data={'annee': ANNEE, 'action': 'ajuster', 'revision': 1,
+                                          **saisie(budget, montant='', initial_id=initial_id)}).status_code == 302
+    assert admin_client.post(DIRECT, data={'annee': ANNEE, 'action': 'ajuster', 'revision': 2,
+                                          **saisie(budget, montant=40, etat='a_completer')}).status_code == 302
+    data = suivi(db, ANNEE)
+    etat = data['mensuel']
+    ligne = next(l for l in etat['lignes'] if l['compte'] == '606100')
+    assert (ligne['initial'], ligne['reel']) == ('1200.00', '180.00')
+    assert (etat['totaux']['initial'], etat['totaux']['reel']) == ('800.00', '-180.00')
+    for montants in (ligne, etat['totaux']):
+        assert all(montants[cle] is None for cle in ('annuel', 'restant', 'ecart'))
+    assert admin_client.get(MENSUEL, query_string={'annee': ANNEE}).text.count('À vérifier') >= 6
+
+    assert admin_client.post(DIRECT, data={'annee': ANNEE, 'action': 'instantane',
+                                          'revision': data['revision']}).status_code == 302
+    archive = db.execute('SELECT id FROM budget_instantanes').fetchone()[0]
+    with pdfplumber.open(io.BytesIO(admin_client.get(f'/budget/instantanes/{archive}/synthese.pdf').data)) as pdf:
+        texte = ' '.join(' '.join(p.extract_text().split()) for p in pdf.pages)
+    assert 'reste prévu À vérifier · projection annuelle À vérifier · écart À vérifier' in texte
+
+    assert admin_client.post(DIRECT, data={'annee': ANNEE, 'action': 'annuler',
+                                          'revision': data['revision'],
+                                          'element_id': data['details'][0]['id']}).status_code == 302
+    etat = suivi(db, ANNEE)['mensuel']
+    ligne = next(l for l in etat['lignes'] if l['compte'] == '606100')
+    assert ligne['annuel'] == '1240.00'
+    assert etat['projection_provisoire'] and ligne['provisoire']
+    assert 'La projection comprend des montants encore à compléter.' in admin_client.get(
+        MENSUEL, query_string={'annee': ANNEE}).text
 
 
 def test_compte_non_ventile_ineligible_et_responsable_lecteur(app, admin_client, db, budget):

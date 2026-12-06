@@ -1678,7 +1678,7 @@
       "invariants": [
         "Aucun effet rétroactif des données RH/paramètres sur un gel ; aucune conversion des actualisés.",
         "Une correction ne déplace pas silencieusement la référence ; anciennes versions et PDF préservés.",
-        "Vide reste inconnu ; résultats provisoires signalés. Charge négative, recette positive, différence seulement pour un élément prévu.",
+        "Vide reste inconnu. Dans l’état mensuel et son PDF, un ajustement actif sans montant rend la projection, le reste prévu et l’écart du compte et des totaux concernés indéterminés. Charge négative, recette positive, différence seulement pour un élément prévu.",
         "Révision technique et verrou transactionnel évitent doubles écritures ; triggers interdisent modification et suppression des archives.",
         "Un élément prévu est suivi une fois. Les parts explicites de plusieurs subventions peuvent partager un compte si leur cumul reste couvert par le figé. Un compte suivi par les factures se révise à l’arrêté.",
         "L’arrêté exige confirmation de la couverture BI et empreinte courante. Les factures locales fournissent un signal, tandis que le réalisé provient du BI confirmé."

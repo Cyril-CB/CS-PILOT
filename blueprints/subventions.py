@@ -574,9 +574,12 @@ def api_modifier_subvention(sub_id):
             if refus:
                 return refus
             if field == 'montant_accorde':
-                accorde = montant(data.get('value'))
+                try:
+                    accorde = montant(data.get('value'))
+                except SuiviRefuse:
+                    return jsonify({'ok': False, 'error': 'Montant invalide ou hors limites.'}), 409
                 if accorde is not None and accorde < 0:
-                    raise SuiviRefuse('Indiquez un montant accordé positif ou nul.')
+                    return jsonify({'ok': False, 'error': 'Indiquez un montant accordé positif ou nul.'}), 409
                 value = float(accorde or 0)
 
         # Coherence avec la creation : refuser un type inexistant plutot que de
@@ -606,9 +609,11 @@ def api_modifier_subvention(sub_id):
         if infos_notif:
             _notifier_attribution(conn, value, infos_notif[0], infos_notif[1])
         return jsonify({'ok': True})
-    except SuiviRefuse as exc:
+    except SuiviRefuse:
         conn.rollback()
-        return jsonify({'ok': False, 'error': str(exc)}), 409
+        return jsonify({'ok': False, 'error': (
+            'La modification a été annulée. Vérifiez le rattachement au suivi budgétaire.'
+        )}), 409
     finally:
         conn.close()
 

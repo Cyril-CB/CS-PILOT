@@ -62,6 +62,9 @@
         {% if etat.nb_hors_budget %}
         <p>{{ etat.nb_hors_budget }} compte(s) réalisé(s) sans projection. Vérifiez le compte et ajoutez un ajustement si nécessaire.</p>
         {% endif %}
+        {% if etat.projection_provisoire %}
+        <p>La projection comprend des montants encore à compléter.</p>
+        {% endif %}
         <dl class="bi-grid bs-totaux" aria-label="Résultat du périmètre">
             <div><dt>Initial figé</dt><dd>{{ valeur(etat.totaux.initial) }}</dd></div>
             <div><dt>Réalisé BI à date</dt><dd>{{ valeur(etat.totaux.reel) }}</dd></div>
