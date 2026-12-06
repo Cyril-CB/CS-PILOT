@@ -75,6 +75,24 @@ DEFAULT_SOUS_ELEMENTS = [
     'Envoyer le bilan financier',
 ]
 
+# Le champ reçu sélectionne une requête. Seules les colonnes déclarées ici
+# entrent dans le SQL, et les valeurs sont transmises comme paramètres.
+_REQUETES_MODIFICATION_SUBVENTION = {
+    colonne: f'UPDATE subventions SET {colonne} = ?, updated_at = ? WHERE id = ?'
+    for colonne in (
+        'nom', 'groupe', 'type_id', 'assignee_1_id', 'assignee_2_id',
+        'date_echeance', 'montant_demande', 'montant_accorde',
+        'date_notification', 'analytique_id', 'contact_email',
+        'compte_comptable', 'annee_action',
+        'compte_comptable_1_id', 'compte_comptable_2_id',
+        'benevoles_ids', 'action_budget_id',
+    )
+}
+_REQUETES_MODIFICATION_SOUS_ELEMENT = {
+    colonne: f'UPDATE subventions_sous_elements SET {colonne} = ? WHERE id = ?'
+    for colonne in ('nom', 'assignee_id', 'statut', 'date_echeance')
+}
+
 
 def _peut_voir():
     return session.get('profil') in ('directeur', 'comptable', 'responsable')
@@ -531,17 +549,9 @@ def api_modifier_subvention(sub_id):
     field = data.get('field')
     value = data.get('value')
 
-    allowed_fields = {
-        'nom', 'groupe', 'type_id', 'assignee_1_id', 'assignee_2_id',
-        'date_echeance', 'montant_demande', 'montant_accorde',
-        'date_notification', 'analytique_id', 'contact_email',
-        'compte_comptable', 'annee_action',
-        'compte_comptable_1_id', 'compte_comptable_2_id',
-        'benevoles_ids', 'action_budget_id',
-    }
-
-    if field not in allowed_fields:
-        return jsonify({'ok': False, 'error': f'Champ non autorisé: {field}'}), 400
+    requete = _REQUETES_MODIFICATION_SUBVENTION.get(field) if isinstance(field, str) else None
+    if requete is None:
+        return jsonify({'ok': False, 'error': 'Champ non autorisé'}), 400
 
     if field == 'groupe' and value not in STATUTS_MAP:
         return jsonify({'ok': False, 'error': 'Statut invalide'}), 400
@@ -594,15 +604,12 @@ def api_modifier_subvention(sub_id):
         infos_notif = None
         if field in ('assignee_1_id', 'assignee_2_id') and value:
             avant = conn.execute(
-                f'SELECT {field} AS ancien, nom, annee_action FROM subventions WHERE id = ?',
+                'SELECT assignee_1_id, assignee_2_id, nom, annee_action FROM subventions WHERE id = ?',
                 (sub_id,)
             ).fetchone()
-            if avant and value != avant['ancien']:
+            if avant and value != avant[field]:
                 infos_notif = (avant['nom'], avant['annee_action'])
-        conn.execute(
-            f'UPDATE subventions SET {field} = ?, updated_at = ? WHERE id = ?',
-            (value, datetime.now().isoformat(), sub_id)
-        )
+        conn.execute(requete, (value, datetime.now().isoformat(), sub_id))
         if liaison:
             actualiser_subvention(conn, sub_id, liaison, session['user_id'])
         conn.commit()
@@ -796,9 +803,9 @@ def api_modifier_sous_element(se_id):
     field = data.get('field')
     value = data.get('value')
 
-    allowed_fields = {'nom', 'assignee_id', 'statut', 'date_echeance'}
-    if field not in allowed_fields:
-        return jsonify({'ok': False, 'error': f'Champ non autorisé: {field}'}), 400
+    requete = _REQUETES_MODIFICATION_SOUS_ELEMENT.get(field) if isinstance(field, str) else None
+    if requete is None:
+        return jsonify({'ok': False, 'error': 'Champ non autorisé'}), 400
 
     if field == 'assignee_id':
         value = int(value) if value else None
@@ -823,10 +830,7 @@ def api_modifier_sous_element(se_id):
             ).fetchone()
             if avant and value != avant['ancien']:
                 infos_notif = (avant['sub_nom'], avant['annee'], avant['se_nom'])
-        conn.execute(
-            f'UPDATE subventions_sous_elements SET {field} = ? WHERE id = ?',
-            (value, se_id)
-        )
+        conn.execute(requete, (value, se_id))
         conn.commit()
         if infos_notif:
             _notifier_attribution(conn, value, infos_notif[0], infos_notif[1], infos_notif[2])

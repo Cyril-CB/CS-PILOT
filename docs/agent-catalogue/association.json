@@ -89,6 +89,7 @@
       "invariants": [
         "Ne pas confondre type de financeur (type_id) et avancement (groupe).",
         "Toute action sur une sous-étape doit vérifier le droit sur le dossier parent.",
+        "La modification d’un dossier ou d’une sous-étape sélectionne une requête SQL prédéfinie selon le champ autorisé et transmet la valeur comme paramètre.",
         "Suppression d’un type : dossiers conservés, type_id remis à NULL.",
         "L’attribution inchangée ou vidée ne déclenche pas de notification ; une erreur email n’annule pas la modification.",
         "Un responsable peut créer un dossier sans être automatiquement assigné : sa visibilité ultérieure suit les assignations.",

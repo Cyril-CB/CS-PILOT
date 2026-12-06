@@ -1,5 +1,7 @@
 import io
 
+import pytest
+
 
 class TestTypesSubvention:
     """Catégories de la page subventions par type (créer / supprimer / assigner)."""
@@ -323,15 +325,18 @@ class TestNotificationAttribution:
         monkeypatch.setattr(email_service, 'notifier_subvention_assignee', fake)
         return captures
 
-    def test_attribution_subvention_notifie(self, app, admin_client, db, sample_users, monkeypatch):
+    @pytest.mark.parametrize('champ', ('assignee_1_id', 'assignee_2_id'))
+    def test_attribution_subvention_notifie(self, app, admin_client, db, sample_users, monkeypatch, champ):
         captures = self._capturer(monkeypatch)
         db.execute("INSERT INTO subventions (nom, groupe, annee_action) VALUES ('CLAS','en_cours','2026')")
         sid = db.execute("SELECT id FROM subventions WHERE nom='CLAS'").fetchone()['id']
         db.commit()
 
-        resp = admin_client.post(f'/api/subventions/{sid}/modifier',
-                                 json={'field': 'assignee_1_id', 'value': sample_users['salarie_id']})
+        uid = sample_users['salarie_id']
+        resp = admin_client.post(f'/api/subventions/{sid}/modifier', json={'field': champ, 'value': uid})
         assert resp.status_code == 200
+        dossier = db.execute('SELECT assignee_1_id, assignee_2_id FROM subventions WHERE id = ?', (sid,)).fetchone()
+        assert dossier[champ] == uid
         assert len(captures) == 1
         assert captures[0]['nom'] == 'CLAS'
         assert captures[0]['annee'] == '2026'
@@ -512,6 +517,23 @@ class TestPerimetreResponsableSubventions:
 
     def _pdf(self):
         return {'fichier': (io.BytesIO(b'%PDF-1.4\ntest\n'), 'piece.pdf')}
+
+    def test_modification_limitee_aux_champs_editables(self, app, resp_client, db, sample_users):
+        ids = self._seed(app, db, sample_users)
+        sub_id, se_id = ids['mienne'], ids['se_mienne']
+        routes = (
+            (f'/api/subventions/{sub_id}/modifier', 'id'),
+            (f'/api/subventions/sous-elements/{se_id}/modifier', 'subvention_id'),
+        )
+        for url, champ in routes:
+            for demande in (champ, ['nom']):
+                reponse = resp_client.post(url, json={'field': demande, 'value': 999999})
+                assert reponse.status_code == 400
+                assert reponse.get_json() == {'ok': False, 'error': 'Champ non autorisé'}
+
+        assert db.execute('SELECT nom FROM subventions WHERE id = ?', (sub_id,)).fetchone()['nom'] == 'Mienne'
+        etape = db.execute('SELECT subvention_id FROM subventions_sous_elements WHERE id = ?', (se_id,)).fetchone()
+        assert etape['subvention_id'] == sub_id
 
     def test_responsable_non_assigne_refuse_sur_les_routes_mutantes(
         self, app, resp_client, db, sample_users, monkeypatch, tmp_path
