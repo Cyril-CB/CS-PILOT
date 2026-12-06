@@ -200,12 +200,11 @@ avec **le même SHA-256**. Ne pas envoyer de relance, e-mail ou requête IA rée
 Les tests automatisés réalisent ce parcours avec des données fictives et les
 connexions sortantes interdites.
 
-Le catalogue `resilience.TABLES_REQUISES` couvre les 107 tables du schéma actuel
-(avec `schema_migrations` contrôlée séparément). Un test compare ce catalogue
-au schéma neuf et à chaque étape des migrations : toute future table doit y être
-ajoutée avec sa version d'introduction. Une table attendue absente interdit
-l'export complet et la restauration, même si l'archive est authentique. Une
-ancienne sauvegarde n'est pas tenue de contenir les modules apparus ensuite.
+Le catalogue des tables de `resilience.py` indique leur version d’introduction
+et, le cas échéant, de retrait. Un test le compare au schéma neuf et à chaque
+étape des migrations. Une table attendue absente interdit l’export complet et
+la restauration, même si l’archive est authentique. Le diagnostic d’une
+sauvegarde utilise la version de son schéma.
 
 ## Migrations : états et reprise
 

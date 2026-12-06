@@ -134,8 +134,9 @@ CORPUS = [
     ('directeur', "grand livre", '/plan-comptable-general'),
 
     # ── Financier ────────────────────────────────────────────────────────
-    ('directeur', "budgets", '/gestion_budgets'),
-    ('directeur', "gestion des budgets", '/gestion_budgets'),
+    ('directeur', "budgets", '/budget/suivi'),
+    ('directeur', "gestion des budgets", '/budget/suivi'),
+    ('responsable', "mon budget", '/budget/suivi'),
     ('directeur', "budget prévisionnel", '/budget-previsionnel'),
     ('directeur', "bp", '/budget-previsionnel'),
     ('directeur', "prévisionnel actualisé", '/budget-previsionnel'),

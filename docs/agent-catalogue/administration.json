@@ -262,7 +262,6 @@
       "related_features": [
         "administration.gestion_comptes",
         "association.stagiaires_suivi",
-        "finances.budgets_secteurs",
         "finances.plan_analytique",
         "interface.recherche",
         "rh.dossier_salarie"

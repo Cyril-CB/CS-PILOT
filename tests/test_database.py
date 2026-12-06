@@ -3,7 +3,6 @@ Tests pour le module database.py :
 - Initialisation du schéma (toutes les tables)
 - Vérification qu'aucun compte par défaut n'est créé (setup wizard)
 - Marquage de toutes les migrations comme appliquées
-- Données initiales (postes de dépense)
 - Connexion et row_factory
 - Résolution conditionnelle de DATA_DIR (mode script vs mode frozen)
 """
@@ -32,8 +31,8 @@ class TestInitDb:
         # Tables ajoutées par les migrations, maintenant dans le schéma initial
         'variables_paie_defauts', 'variables_paie', 'contrats',
         'documents_salaries', 'prepa_paie_statut', 'conges_cloture_mensuelle',
-        'postes_alisfa', 'postes_depense', 'postes_depense_secteur_types',
-        'budgets', 'budget_lignes', 'budget_reel_lignes', 'frequentation_creche',
+        'postes_alisfa', 'frequentation_creche',
+        'budget_gels', 'budget_suivis', 'budget_evenements', 'budget_instantanes',
         'budget_prev_config_codes', 'budget_prev_saisies', 'journal_actions',
     ]
 
@@ -94,19 +93,6 @@ class TestInitDb:
         """La migration 0039 doit exister sous forme de fichier."""
         versions = {m['version'] for m in lister_fichiers_migrations()}
         assert '0039' in versions
-
-    def test_postes_depense_initialises(self, app, db):
-        """Les postes de dépense par défaut doivent être créés."""
-        with app.app_context():
-            row = db.execute("SELECT COUNT(*) as nb FROM postes_depense").fetchone()
-            assert row['nb'] == 13  # 13 postes de dépense par défaut
-
-    def test_postes_depense_associations(self, app, db):
-        """Les associations postes/types de secteur doivent être créées."""
-        with app.app_context():
-            row = db.execute("SELECT COUNT(*) as nb FROM postes_depense_secteur_types").fetchone()
-            assert row['nb'] > 0
-
 
 class TestGetDb:
     """Vérifie le comportement de get_db."""

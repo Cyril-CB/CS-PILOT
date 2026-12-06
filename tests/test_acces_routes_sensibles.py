@@ -211,23 +211,14 @@ ROUTES_SENSIBLES = [
                   ('directeur', 'comptable'), '/dashboard'),
 
     # ── Budget (l'option « responsable autorisé » est activée par défaut) ────
-    RouteSensible('gestion_budgets', '/gestion_budgets', 'GET',
-                  ('directeur', 'comptable'), '/dashboard'),
-    RouteSensible('budget_secteur', '/budget_secteur/{secteur_id}', 'GET',
-                  ('directeur', 'comptable', 'responsable'), '/dashboard'),
+    RouteSensible('budget_suivi', '/budget/suivi', 'GET',
+                  ('directeur', 'comptable', 'responsable'), REFUS_403),
     RouteSensible('budget_previsionnel', '/budget-previsionnel', 'GET',
                   ('directeur', 'comptable', 'responsable'), '/dashboard'),
     RouteSensible('budget_previsionnel_export_pdf',
                   '/api/budget-previsionnel/export-pdf'
                   f'?type_budget=initial&annee={ANNEE_REFERENCE}' + '&secteur_id={secteur_id}',
                   'GET', ('directeur', 'comptable', 'responsable'), REFUS_403),
-    # Le contrôle de profil de cette route s'exécute après la validation des
-    # paramètres : on envoie donc un corps complet et un secteur réel.
-    RouteSensible('budget_enregistrer', '/api/budget/save', 'POST',
-                  ('directeur', 'comptable', 'responsable'), REFUS_403,
-                  corps={'secteur_id': '{secteur_id}', 'annee': ANNEE_REFERENCE,
-                         'montant_global': 0, 'lignes': []}),
-
     # ── Subventions et factures (cloisonnement par secteur) ─────────────────
     RouteSensible('subventions', '/subventions', 'GET',
                   ('directeur', 'comptable', 'responsable'), '/dashboard'),

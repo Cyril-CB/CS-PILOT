@@ -277,7 +277,7 @@ def schema(conn):
 
 
 def test_schema_neuf_identique_ancien_migre(tmp_path, monkeypatch):
-    from resilience import TABLES_REQUISES
+    from resilience import tables_requises
     monkeypatch.setattr(database, 'DATABASE', str(tmp_path / 'fresh.db'))
     database.init_db()
     assert migrations.get_statut_complet()['a_jour']
@@ -285,8 +285,9 @@ def test_schema_neuf_identique_ancien_migre(tmp_path, monkeypatch):
         m['version'] for m in migrations.lister_fichiers_migrations()}
     with sqlite3.connect(database.DATABASE) as conn:
         neuf = schema(conn)
-    assert {nom for typ, nom in neuf if typ == 'table'} == {
-        table for tables in TABLES_REQUISES.values() for table in tables} | {'schema_migrations'}
+    assert {nom for typ, nom in neuf if typ == 'table'} == (
+        tables_requises(migrations.get_version_actuelle()) | {'schema_migrations'}
+    )
     monkeypatch.setattr(database, 'DATABASE', str(tmp_path / 'old.db'))
     # Le schéma 0001 constitue la base historique ; toutes les migrations sont
     # exécutées, sans appeler init_db pour masquer d'éventuelles omissions.
@@ -297,10 +298,50 @@ def test_schema_neuf_identique_ancien_migre(tmp_path, monkeypatch):
         with sqlite3.connect(database.DATABASE) as conn:
             presentes = {n for n, in conn.execute(
                 "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")}
-        # Vérifier l'exhaustivité ET la date d'introduction : une ancienne
-        # sauvegarde ne doit pas être obligée d'avoir les futurs modules.
-        requises = {table for v, tables in TABLES_REQUISES.items() if v <= version for table in tables}
+        # Vérifier les tables attendues à cette étape pour les anciennes sauvegardes.
+        requises = tables_requises(version)
         # Le gestionnaire crée ses journaux avant la première migration.
         assert presentes == requises | {'schema_migrations', 'schema_migrations_tentatives'}, version
     with sqlite3.connect(database.DATABASE) as conn:
         assert schema(conn) == neuf
+
+
+def test_retrait_des_enveloppes_preserve_le_previsionnel_et_le_suivi(tmp_path, monkeypatch):
+    from resilience import diagnostiquer
+
+    cle = 'cle-recette-migration-0088'
+    db_path = tmp_path / 'cspilot.db'
+    monkeypatch.setattr(database, 'DATABASE', str(db_path))
+    for fichier in migrations.lister_fichiers_migrations():
+        if fichier['version'] >= '0088':
+            break
+        ok, message = migrations.appliquer_migration(fichier['version'], 'test')
+        assert ok, message
+
+    with sqlite3.connect(db_path) as conn:
+        secteur = conn.execute("INSERT INTO secteurs (nom, type_secteur) VALUES ('Test', 'famille')").lastrowid
+        budget = conn.execute('INSERT INTO budgets (secteur_id, annee, montant_global) VALUES (?, 2026, 1000)',
+                              (secteur,)).lastrowid
+        poste = conn.execute('SELECT MIN(id) FROM postes_depense').fetchone()[0]
+        conn.execute('INSERT INTO budget_lignes (budget_id, poste_depense_id, montant) VALUES (?, ?, 500)',
+                     (budget, poste))
+        conn.execute('INSERT INTO budget_reel_lignes (budget_id, poste_depense_id, montant) VALUES (?, ?, 800)',
+                     (budget, poste))
+        conn.execute("""INSERT INTO budget_prev_saisies (type_budget, annee, secteur_id, compte_num, valeur_def)
+                        VALUES ('initial', 2026, ?, '606100', 1200)""", (secteur,))
+        conn.execute("""INSERT INTO budget_gels (id, annee, version, donnees, empreinte, motif, auteur)
+                        VALUES ('gel-test', 2026, 1, '{}', 'test', 'Test', 1)""")
+        conn.execute("INSERT INTO budget_suivis (annee, gel_id) VALUES (2026, 'gel-test')")
+
+    assert not diagnostiquer(tmp_path, cle)['erreurs']
+    ok, message = migrations.appliquer_migration('0088', 'test')
+    assert ok, message
+    assert not diagnostiquer(tmp_path, cle)['erreurs']
+    with sqlite3.connect(db_path) as conn:
+        tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        assert tables.isdisjoint({'budgets', 'budget_lignes', 'budget_reel_lignes',
+                                  'postes_depense', 'postes_depense_secteur_types'})
+        assert conn.execute('SELECT type_secteur FROM secteurs WHERE id=?', (secteur,)).fetchone() == ('famille',)
+        assert conn.execute('SELECT valeur_def FROM budget_prev_saisies').fetchall() == [(1200,)]
+        assert conn.execute('SELECT id FROM budget_gels').fetchall() == [('gel-test',)]
+        assert conn.execute('SELECT gel_id FROM budget_suivis').fetchall() == [('gel-test',)]

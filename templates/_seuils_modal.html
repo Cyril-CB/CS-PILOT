@@ -1,6 +1,6 @@
 {# Fenêtre « Seuils d'alerte », partagée par le centre de contrôle et l'accueil
-   sans menu. Les seuils décident de ce qui remonte : trésorerie, budget
-   consommé, congés conventionnels à planifier, score de surcharge. Ils
+   sans menu. Les seuils décident de ce qui remonte : trésorerie,
+   congés conventionnels à planifier, score de surcharge. Ils
    alimentent aussi le fil d'actions, d'où leur présence sur l'accueil.
 
    Attend `seuils`. Expose `window.ccOuvrirSeuils()` pour l'ouvrir. #}
@@ -17,8 +17,6 @@
             <div style="display:flex;flex-direction:column;gap:1rem;">
                 <label class="cc-seuil-label">Trésorerie minimum (€)
                     <input type="number" id="ccSeuilTreso" value="{{ seuils.treso|int }}" min="0" step="1000"></label>
-                <label class="cc-seuil-label">Budget consommé (%)
-                    <input type="number" id="ccSeuilBudget" value="{{ seuils.budget|int }}" min="0" max="200"></label>
                 <label class="cc-seuil-label">Solde congés conventionnels (jours)
                     <input type="number" id="ccSeuilConges" value="{{ seuils.conges|int }}" min="0" step="0.5"></label>
                 <label class="cc-seuil-label">Score de surcharge (/100)
@@ -74,7 +72,6 @@
             headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({
                 treso: Number(document.getElementById('ccSeuilTreso').value),
-                budget: Number(document.getElementById('ccSeuilBudget').value),
                 conges: Number(document.getElementById('ccSeuilConges').value),
                 surcharge: Number(document.getElementById('ccSeuilSurcharge').value),
                 digest: document.getElementById('ccSeuilDigest').checked

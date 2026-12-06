@@ -6,7 +6,7 @@ Blueprint dashboard_direction_bp.
 - « Votre prochaine action » : l'élément le plus urgent, remplacé dès qu'il
   est traité ;
 - KPI par exception : seules les valeurs qui franchissent leur seuil
-  (paramétrable) s'affichent — trésorerie, budget consommé, congés
+  (paramétrable) s'affichent — trésorerie, congés
   conventionnels, surcharge ;
 - file « À faire maintenant » actionnable en un clic (factures, demandes,
   relances) ;
@@ -33,7 +33,6 @@ JOURS_SEMAINE = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'D
 # Seuils d'alerte par défaut (modifiables via la fenêtre « Seuils d'alerte »).
 SEUILS_DEFAUT = {
     'treso': 50000.0,      # alerte si la trésorerie passe SOUS ce montant (€)
-    'budget': 80.0,        # alerte si un budget secteur dépasse ce % consommé
     'conges': 5.0,         # alerte à partir de ce solde de congés conventionnels (j)
     'surcharge': 55.0,     # alerte à partir de ce score de surcharge (/100)
 }
@@ -231,28 +230,6 @@ def dashboard_direction():
         fiches_complet = fiches['complet'] or 0
         fiches_total = fiches['total'] or 0
 
-        # ── Budgets de l'année : % consommé par secteur ──
-        budgets = conn.execute('''
-            SELECT s.nom AS secteur_nom, b.montant_global,
-                   COALESCE(SUM(brl.montant), 0) AS montant_reel
-            FROM budgets b
-            JOIN secteurs s ON b.secteur_id = s.id
-            LEFT JOIN budget_reel_lignes brl ON brl.budget_id = b.id
-            WHERE b.annee = ?
-            GROUP BY b.id, s.nom, b.montant_global
-        ''', (annee,)).fetchall()
-        budgets_depasses = []
-        budget_max_pct = 0.0
-        for b in budgets:
-            if not b['montant_global']:
-                continue
-            pct = b['montant_reel'] / b['montant_global'] * 100
-            budget_max_pct = max(budget_max_pct, pct)
-            if pct >= seuils['budget']:
-                budgets_depasses.append({'secteur': b['secteur_nom'], 'pct': round(pct),
-                                         'reel': b['montant_reel'], 'global': b['montant_global']})
-        budgets_depasses.sort(key=lambda b: -b['pct'])
-
         # ── Trésorerie (solde actuel) ──
         solde_treso = None
         try:
@@ -307,16 +284,6 @@ def dashboard_direction():
             'detail': f"seuil fixé à {_fmt_euro(seuils['treso'])}",
             'lien': url_for('tresorerie_bp.tresorerie'), 'lien_texte': 'Ouvrir la trésorerie',
         })
-    if budgets_depasses:
-        pire = budgets_depasses[0]
-        autres = f" (+{len(budgets_depasses) - 1} autre(s))" if len(budgets_depasses) > 1 else ''
-        alertes_seuil.append({
-            'etiquette': 'Budget presque épuisé', 'couleur': '#ba7a2a', 'icone': '💰',
-            'valeur': f"{pire['secteur']} — {pire['pct']} %",
-            'detail': f"{_fmt_euro(pire['reel'])} consommés sur {_fmt_euro(pire['global'])}"
-                      f" (seuil {seuils['budget']:g} %){autres}",
-            'lien': url_for('budget_bp.gestion_budgets'), 'lien_texte': 'Voir les budgets',
-        })
     if conges_hauts['nb'] > 0:
         maxi = f"{conges_hauts['maxi']:g}".replace('.', ',')
         alertes_seuil.append({
@@ -346,9 +313,6 @@ def dashboard_direction():
     ]
     if solde_treso is not None and solde_treso >= seuils['treso']:
         indicateurs_ok.append({'valeur': _fmt_euro(solde_treso), 'libelle': 'Trésorerie'})
-    if budgets and not budgets_depasses:
-        indicateurs_ok.append({'valeur': f"{budget_max_pct:.0f} %",
-                               'libelle': 'Budget le plus consommé'})
     if conges_hauts['nb'] == 0:
         indicateurs_ok.append({'valeur': f"{cc_max:g} j".replace('.', ','),
                                'libelle': 'Congés conv. max'})

@@ -632,51 +632,6 @@ class TestHorlogeUniqueDesSignatures:
 class TestCartesDuFil:
     """Chaque famille se tait quand elle n'a rien à dire."""
 
-    def test_budget_depasse_remonte_dans_le_fil(self, app, db, sample_users):
-        from utils import aujourd_hui
-        annee = aujourd_hui().year
-        with app.app_context():
-            cur = db.execute(
-                "INSERT INTO budgets (secteur_id, annee, montant_global) VALUES (?, ?, 1000)",
-                (sample_users['secteur_id'], annee))
-            budget_id = cur.lastrowid
-            cur = db.execute(
-                "INSERT INTO postes_depense (nom) VALUES ('Fournitures')")
-            poste_id = cur.lastrowid
-            db.execute("INSERT INTO budget_lignes (budget_id, poste_depense_id, periode, montant) "
-                       "VALUES (?, ?, 'annuel', 500)", (budget_id, poste_id))
-            db.execute("INSERT INTO budget_reel_lignes (budget_id, poste_depense_id, periode, montant) "
-                       "VALUES (?, ?, 'annuel', 800)", (budget_id, poste_id))
-            db.commit()
-
-            actions = construire_actions(db, 'directeur', sample_users['directeur_id'])
-
-        budgets = [a for a in actions if a['id'].startswith('budget-')]
-        assert len(budgets) == 1
-        assert 'Budget dépassé' in budgets[0]['titre']
-        assert '300' in budgets[0]['detail']
-        assert budgets[0]['urgence'] == 'retard'
-
-    def test_pas_de_carte_budget_sans_depassement(self, app, db, sample_users):
-        from utils import aujourd_hui
-        annee = aujourd_hui().year
-        with app.app_context():
-            cur = db.execute(
-                "INSERT INTO budgets (secteur_id, annee, montant_global) VALUES (?, ?, 1000)",
-                (sample_users['secteur_id'], annee))
-            budget_id = cur.lastrowid
-            cur = db.execute("INSERT INTO postes_depense (nom) VALUES ('Fournitures')")
-            poste_id = cur.lastrowid
-            db.execute("INSERT INTO budget_lignes (budget_id, poste_depense_id, periode, montant) "
-                       "VALUES (?, ?, 'annuel', 500)", (budget_id, poste_id))
-            db.execute("INSERT INTO budget_reel_lignes (budget_id, poste_depense_id, periode, montant) "
-                       "VALUES (?, ?, 'annuel', 400)", (budget_id, poste_id))
-            db.commit()
-
-            actions = construire_actions(db, 'directeur', sample_users['directeur_id'])
-
-        assert not [a for a in actions if a['id'].startswith('budget-')]
-
     def _deleguer_les_fournitures(self, db, sample_users, user_id):
         from blueprints.delegations import (MISSION_SUIVI_COMMANDES_FOURNITURES,
                                             save_delegation)
@@ -974,58 +929,6 @@ class TestPerimetreEtAgregation:
 
         paie = next(a for a in actions if a['type'] == 'paie')
         assert '1 absence(s) sans justificatif' in paie['detail']
-
-    def test_un_poste_alp_se_juge_sur_le_total_de_ses_periodes(self, app, db,
-                                                               sample_users):
-        """150 dépensés sur une période budgétée 100 ne sont pas un dépassement
-        si le poste, budgété 1000 au total, reste sous enveloppe."""
-        from utils import aujourd_hui
-        annee = aujourd_hui().year
-        with app.app_context():
-            cur = db.execute(
-                "INSERT INTO budgets (secteur_id, annee, montant_global) VALUES (?, ?, 2000)",
-                (sample_users['secteur_id'], annee))
-            budget_id = cur.lastrowid
-            cur = db.execute("INSERT INTO postes_depense (nom) VALUES ('Sorties ALP')")
-            poste_id = cur.lastrowid
-            for periode, prevu, reel in (('mercredis', 100, 150), ('ete', 900, 0)):
-                db.execute("INSERT INTO budget_lignes (budget_id, poste_depense_id, "
-                           "periode, montant) VALUES (?, ?, ?, ?)",
-                           (budget_id, poste_id, periode, prevu))
-                db.execute("INSERT INTO budget_reel_lignes (budget_id, poste_depense_id, "
-                           "periode, montant) VALUES (?, ?, ?, ?)",
-                           (budget_id, poste_id, periode, reel))
-            db.commit()
-
-            actions = construire_actions(db, 'directeur', sample_users['directeur_id'])
-
-        assert not [a for a in actions if a['id'].startswith('budget-')]
-
-    def test_un_poste_alp_reellement_depasse_remonte(self, app, db, sample_users):
-        from utils import aujourd_hui
-        annee = aujourd_hui().year
-        with app.app_context():
-            cur = db.execute(
-                "INSERT INTO budgets (secteur_id, annee, montant_global) VALUES (?, ?, 2000)",
-                (sample_users['secteur_id'], annee))
-            budget_id = cur.lastrowid
-            cur = db.execute("INSERT INTO postes_depense (nom) VALUES ('Sorties ALP')")
-            poste_id = cur.lastrowid
-            for periode, prevu, reel in (('mercredis', 100, 150), ('ete', 900, 1000)):
-                db.execute("INSERT INTO budget_lignes (budget_id, poste_depense_id, "
-                           "periode, montant) VALUES (?, ?, ?, ?)",
-                           (budget_id, poste_id, periode, prevu))
-                db.execute("INSERT INTO budget_reel_lignes (budget_id, poste_depense_id, "
-                           "periode, montant) VALUES (?, ?, ?, ?)",
-                           (budget_id, poste_id, periode, reel))
-            db.commit()
-
-            actions = construire_actions(db, 'directeur', sample_users['directeur_id'])
-
-        budgets = [a for a in actions if a['id'].startswith('budget-')]
-        assert len(budgets) == 1
-        assert '150' in budgets[0]['detail']      # 1150 réels − 1000 prévus
-
 
 class TestSoldesDeCongesEleves:
     """Même forme que les autres familles : deux nommés, puis le total."""

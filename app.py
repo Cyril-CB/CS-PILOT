@@ -283,10 +283,8 @@ def limiter_requete_proposition():
 # ==================== Initialisation des extensions ====================
 # Le jeton CSRF reste valide tant que la session l'est (pas d'expiration au
 # bout d'1h). Evite l'echec des enregistrements AJAX quand une page reste
-# ouverte longtemps (ex: saisie d'un budget secteur avec de nombreuses
-# colonnes), qui se manifestait par une redirection vers /login interpretee
-# a tort comme une "Erreur reseau" cote navigateur. La protection CSRF reste
-# entiere (jeton toujours requis et lie a la session).
+# ouverte longtemps, par exemple pendant la saisie du budget prévisionnel.
+# Le jeton reste requis et lié à la session.
 app.config['WTF_CSRF_TIME_LIMIT'] = None
 csrf.init_app(app)
 limiter.init_app(app)

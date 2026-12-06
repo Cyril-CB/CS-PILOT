@@ -3,7 +3,7 @@ Tests du « Centre de contrôle » (tableau de bord direction v2).
 
 Couvre : accès, blocs principaux, exemples de recherche, seuils d'alerte
 (défauts + enregistrement), prochaine action / file d'actions en un clic,
-KPI par exception (trésorerie, budget, congés conventionnels) et
+KPI par exception (trésorerie, congés conventionnels) et
 suggestions « Aller plus loin ».
 """
 import re
@@ -76,14 +76,14 @@ def test_suggestions_trois_cartes(admin_client):
 def test_seuils_par_defaut_dans_la_fenetre(admin_client):
     html = admin_client.get('/dashboard_direction').get_data(as_text=True)
     assert 'id="ccSeuilTreso" value="50000"' in html
-    assert 'id="ccSeuilBudget" value="80"' in html
+    assert 'ccSeuilBudget' not in html
     assert 'id="ccSeuilConges" value="5"' in html
     assert 'id="ccSeuilSurcharge" value="55"' in html
 
 
 def test_seuils_enregistrement_et_relecture(admin_client):
     r = admin_client.post('/api/dashboard-direction/seuils', json={
-        'treso': 30000, 'budget': 90, 'conges': 10, 'surcharge': 70})
+        'treso': 30000, 'conges': 10, 'surcharge': 70})
     data = r.get_json()
     assert r.status_code == 200 and data['success']
     assert data['seuils']['treso'] == 30000.0
@@ -92,11 +92,22 @@ def test_seuils_enregistrement_et_relecture(admin_client):
     assert 'id="ccSeuilSurcharge" value="70"' in html
 
 
+def test_ancien_seuil_budget_ignore(app, admin_client):
+    from utils import save_setting
+    with app.app_context():
+        save_setting('dashboard_direction_seuils', '{"budget": 80, "conges": 10}')
+
+    r = admin_client.post('/api/dashboard-direction/seuils', json={'budget': 90})
+    assert r.status_code == 200
+    assert 'budget' not in r.get_json()['seuils']
+    assert r.get_json()['seuils']['conges'] == 10
+
+
 def test_seuils_valeur_invalide_refusee(admin_client):
     assert admin_client.post('/api/dashboard-direction/seuils',
                              json={'treso': 'abc'}).status_code == 400
     assert admin_client.post('/api/dashboard-direction/seuils',
-                             json={'budget': -5}).status_code == 400
+                             json={'conges': -5}).status_code == 400
 
 
 def test_seuils_refuses_au_salarie(auth_client):
@@ -426,21 +437,6 @@ def test_dashboard_exclut_les_factures_de_secteur(admin_client, db, sample_users
     assert 'Facture EDF' in html
     assert 'Facture FOURN-SECTEUR' not in html
     assert f'data-facture-id="{fid_sec}"' not in html
-
-
-def test_alerte_budget_presque_epuise(admin_client, db, sample_users):
-    annee = datetime.now().year
-    db.execute("INSERT INTO budgets (secteur_id, annee, montant_global) VALUES (?, ?, 50000)",
-               (sample_users['secteur_id'], annee))
-    bid = db.execute("SELECT id FROM budgets ORDER BY id DESC LIMIT 1").fetchone()['id']
-    db.execute("INSERT INTO postes_depense (nom) VALUES ('Test poste')")
-    pid = db.execute("SELECT id FROM postes_depense ORDER BY id DESC LIMIT 1").fetchone()['id']
-    db.execute("INSERT INTO budget_reel_lignes (budget_id, poste_depense_id, montant) "
-               "VALUES (?, ?, 46500)", (bid, pid))
-    db.commit()
-    html = admin_client.get('/dashboard_direction').get_data(as_text=True)
-    assert 'Budget presque épuisé' in html
-    assert '93' in html                 # 46 500 / 50 000 = 93 %
 
 
 # ──────────────────────────────────────────────────────────────────────────

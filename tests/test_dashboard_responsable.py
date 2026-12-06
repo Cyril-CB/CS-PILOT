@@ -24,7 +24,7 @@ def test_dashboard_responsable_affiche_sections(resp_client):
     assert 'Factures a approuver' in html
     assert 'cup &' in html  # "Demandes récup & congés"
     assert 'Subventions' in html
-    assert 'Budget' in html
+    assert 'Aucun budget defini' not in html
     assert 'Conges de l&#39;equipe' in html or "Conges de l'equipe" in html
 
 
@@ -68,6 +68,7 @@ def test_dashboard_responsable_acces_rapides(resp_client):
     html = response.get_data(as_text=True)
     assert 'Vue ensemble validation' in html
     assert 'Approbation factures' in html
+    assert 'href="/mon_budget"' in html
     assert 'Mon budget' in html
     assert 'Budget previsionnel' in html
 

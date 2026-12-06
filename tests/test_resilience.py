@@ -383,7 +383,7 @@ def test_volume_non_restaurable_refuse_avant_publication(installation, tmp_path,
     assert not (tmp_path / 'volume.cspbackup').exists()
 
 
-@pytest.mark.parametrize('table', ['fiches_evenements', 'cse_membres', 'budgets', 'tresorerie_comptes'])
+@pytest.mark.parametrize('table', ['fiches_evenements', 'cse_membres', 'budget_prev_saisies', 'tresorerie_comptes'])
 def test_table_absente_empeche_faux_succes(installation, tmp_path, table):
     source = installation['source']
     with sqlite3.connect(source / 'cspilot.db') as conn:
@@ -396,7 +396,7 @@ def test_table_absente_empeche_faux_succes(installation, tmp_path, table):
     assert not (tmp_path / 'incomplete.cspbackup').exists()
 
 
-@pytest.mark.parametrize('table', ['cse_membres', 'budgets', 'tresorerie_comptes'])
+@pytest.mark.parametrize('table', ['cse_membres', 'budget_prev_saisies', 'tresorerie_comptes'])
 def test_restauration_refuse_table_absente_meme_archive_authentifiee(sauvegarde, tmp_path, table):
     def retirer_table(fichiers, manifeste):
         # Représente une archive produite par l'ancien contrôle incomplet :

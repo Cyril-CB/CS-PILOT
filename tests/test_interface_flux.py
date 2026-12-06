@@ -44,7 +44,7 @@ def test_carte_du_salarie_ne_contient_aucune_page_de_direction(app):
                  for p in g['pages']}
     for interdit in ('admin_bp.gestion_users', 'factures_bp.liste_factures',
                      'infos_salaries_bp.infos_salaries', 'prepa_paie_bp.prepa_paie',
-                     'tresorerie_bp.tresorerie', 'budget_bp.gestion_budgets'):
+                     'tresorerie_bp.tresorerie', 'budget_suivi_bp.direct'):
         assert interdit not in endpoints
 
 
@@ -61,7 +61,7 @@ def test_carte_du_responsable_respecte_les_options(app):
                  for p in g['pages']}
     assert 'generation_contrats_bp.generation_contrats' not in endpoints
     assert 'budget_bp.budget_previsionnel' not in endpoints
-    assert 'budget_bp.mon_budget' in endpoints
+    assert 'budget_suivi_bp.direct' in endpoints
     assert 'benevoles_bp.gestion_benevoles' in endpoints
 
 
@@ -705,7 +705,7 @@ def test_le_centre_de_controle_partage_le_meme_gabarit(admin_client):
     """Les deux pages règlent exactement les mêmes valeurs."""
     accueil = admin_client.get('/accueil').get_data(as_text=True)
     controle = admin_client.get('/dashboard_direction').get_data(as_text=True)
-    for champ in ('ccSeuilTreso', 'ccSeuilBudget', 'ccSeuilConges',
+    for champ in ('ccSeuilTreso', 'ccSeuilConges',
                   'ccSeuilSurcharge', 'ccSeuilDigest'):
         assert champ in accueil, champ
         assert champ in controle, champ

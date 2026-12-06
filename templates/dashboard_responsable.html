@@ -210,87 +210,49 @@
     </div>
 
     {# ════════════════════════════════════════════════════════════
-       SECTION 3 : FINANCIER (Budget secteur + Subventions)
+       SECTION 3 : SUBVENTIONS
        ════════════════════════════════════════════════════════════ #}
-    <div class="direction-row direction-row-equal">
-        {# Budget du secteur ──────────────── #}
-        <div class="section">
-            <h2>💰 Budget {{ annee }}</h2>
-            {% if budget_secteur %}
-                <div style="display:flex;gap:1.5rem;justify-content:center;margin-bottom:1rem;">
-                    <div class="direction-mini-stat">
-                        <span class="direction-mini-value" style="font-size:1.3rem;">{{ "{:,.0f}".format(budget_secteur.montant_global).replace(",", " ") }} €</span>
-                        <span class="direction-mini-label">budget alloue</span>
-                    </div>
-                    <div class="direction-mini-stat">
-                        <span class="direction-mini-value" style="font-size:1.3rem;color:{% if budget_secteur.montant_global > 0 and budget_secteur.montant_reel / budget_secteur.montant_global > 0.9 %}var(--danger){% else %}var(--primary-dark){% endif %};">
-                            {{ "{:,.0f}".format(budget_secteur.montant_reel).replace(",", " ") }} €
-                        </span>
-                        <span class="direction-mini-label">depense reel</span>
-                    </div>
-                </div>
-                {% if budget_secteur.montant_global > 0 %}
-                <div class="direction-progress-bar-bg" style="height:12px;">
-                    <div class="direction-progress-bar"
-                         style="width: {{ (budget_secteur.montant_reel / budget_secteur.montant_global * 100)|round }}%; background: {% if budget_secteur.montant_reel / budget_secteur.montant_global > 0.9 %}var(--danger){% elif budget_secteur.montant_reel / budget_secteur.montant_global > 0.7 %}var(--warning){% else %}var(--success){% endif %};">
-                    </div>
-                </div>
-                <div style="text-align:right;font-size:0.8rem;color:var(--gray-500);margin-top:0.25rem;">
-                    {{ "%.0f"|format(budget_secteur.montant_reel / budget_secteur.montant_global * 100) }}% consomme
-                    · Reste {{ "{:,.0f}".format(budget_secteur.montant_global - budget_secteur.montant_reel).replace(",", " ") }} €
+    <div class="section">
+        <h2>📋 Subventions</h2>
+        {% set subv_labels = {'nouveau_projet': 'Nouveau', 'en_cours': 'En cours', 'acceptee': 'Acceptee', 'refusee': 'Refusee'} %}
+        {% set subv_badges = {'nouveau_projet': 'badge-info', 'en_cours': 'badge-warning', 'acceptee': 'badge-success', 'refusee': 'badge-danger'} %}
+        {% if subv_pipeline|length > 0 %}
+            <div style="display:flex;flex-wrap:wrap;gap:0.75rem;margin-bottom:1rem;">
+                {% for grp in ['nouveau_projet', 'en_cours', 'acceptee', 'refusee'] %}
+                {% if grp in subv_pipeline %}
+                <div class="dd-subv-pill">
+                    <span class="badge {{ subv_badges[grp] }}">{{ subv_pipeline[grp].nb }}</span>
+                    <span style="font-size:0.8rem;color:var(--gray-700);">{{ subv_labels[grp] }}</span>
                 </div>
                 {% endif %}
-            {% else %}
-                <div class="direction-empty"><p>Aucun budget defini pour {{ annee }}</p></div>
-            {% endif %}
-            <div style="margin-top:0.75rem;text-align:right;">
-                <a href="{{ url_for('budget_bp.mon_budget') }}" class="btn btn-sm btn-secondary">Voir le budget</a>
-            </div>
-        </div>
-
-        {# Subventions ─────────────────────── #}
-        <div class="section">
-            <h2>📋 Subventions</h2>
-            {% set subv_labels = {'nouveau_projet': 'Nouveau', 'en_cours': 'En cours', 'acceptee': 'Acceptee', 'refusee': 'Refusee'} %}
-            {% set subv_badges = {'nouveau_projet': 'badge-info', 'en_cours': 'badge-warning', 'acceptee': 'badge-success', 'refusee': 'badge-danger'} %}
-            {% if subv_pipeline|length > 0 %}
-                <div style="display:flex;flex-wrap:wrap;gap:0.75rem;margin-bottom:1rem;">
-                    {% for grp in ['nouveau_projet', 'en_cours', 'acceptee', 'refusee'] %}
-                    {% if grp in subv_pipeline %}
-                    <div class="dd-subv-pill">
-                        <span class="badge {{ subv_badges[grp] }}">{{ subv_pipeline[grp].nb }}</span>
-                        <span style="font-size:0.8rem;color:var(--gray-700);">{{ subv_labels[grp] }}</span>
-                    </div>
-                    {% endif %}
-                    {% endfor %}
-                </div>
-                {% if total_subv_accorde > 0 or total_subv_demande > 0 %}
-                <div style="display:flex;gap:1.5rem;justify-content:center;margin-bottom:1rem;">
-                    <div class="direction-mini-stat">
-                        <span class="direction-mini-value" style="font-size:1.3rem;">{{ "{:,.0f}".format(total_subv_demande).replace(",", " ") }} €</span>
-                        <span class="direction-mini-label">demande</span>
-                    </div>
-                    <div class="direction-mini-stat">
-                        <span class="direction-mini-value" style="font-size:1.3rem;color:var(--success);">{{ "{:,.0f}".format(total_subv_accorde).replace(",", " ") }} €</span>
-                        <span class="direction-mini-label">accorde</span>
-                    </div>
-                </div>
-                {% endif %}
-                {% if subventions_echeance|length > 0 %}
-                <div style="font-size:0.8rem;color:var(--gray-500);margin-bottom:0.5rem;font-weight:600;">Prochaines echeances :</div>
-                {% for se in subventions_echeance %}
-                <div style="display:flex;justify-content:space-between;align-items:center;padding:0.35rem 0;border-bottom:1px solid var(--gray-100);font-size:0.85rem;">
-                    <span style="color:var(--gray-700);">{{ se.nom }}</span>
-                    <span class="badge {{ subv_badges.get(se.groupe, 'badge-info') }}" style="font-size:0.7rem;">{{ se.date_echeance }}</span>
-                </div>
                 {% endfor %}
-                {% endif %}
-            {% else %}
-                <div class="direction-empty"><p>Aucune subvention assignee</p></div>
-            {% endif %}
-            <div style="margin-top:0.75rem;text-align:right;">
-                <a href="{{ url_for('subventions_bp.gestion_subventions') }}" class="btn btn-sm btn-secondary">Voir les subventions</a>
             </div>
+            {% if total_subv_accorde > 0 or total_subv_demande > 0 %}
+            <div style="display:flex;gap:1.5rem;justify-content:center;margin-bottom:1rem;">
+                <div class="direction-mini-stat">
+                    <span class="direction-mini-value" style="font-size:1.3rem;">{{ "{:,.0f}".format(total_subv_demande).replace(",", " ") }} €</span>
+                    <span class="direction-mini-label">demande</span>
+                </div>
+                <div class="direction-mini-stat">
+                    <span class="direction-mini-value" style="font-size:1.3rem;color:var(--success);">{{ "{:,.0f}".format(total_subv_accorde).replace(",", " ") }} €</span>
+                    <span class="direction-mini-label">accorde</span>
+                </div>
+            </div>
+            {% endif %}
+            {% if subventions_echeance|length > 0 %}
+            <div style="font-size:0.8rem;color:var(--gray-500);margin-bottom:0.5rem;font-weight:600;">Prochaines echeances :</div>
+            {% for se in subventions_echeance %}
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:0.35rem 0;border-bottom:1px solid var(--gray-100);font-size:0.85rem;">
+                <span style="color:var(--gray-700);">{{ se.nom }}</span>
+                <span class="badge {{ subv_badges.get(se.groupe, 'badge-info') }}" style="font-size:0.7rem;">{{ se.date_echeance }}</span>
+            </div>
+            {% endfor %}
+            {% endif %}
+        {% else %}
+            <div class="direction-empty"><p>Aucune subvention assignee</p></div>
+        {% endif %}
+        <div style="margin-top:0.75rem;text-align:right;">
+            <a href="{{ url_for('subventions_bp.gestion_subventions') }}" class="btn btn-sm btn-secondary">Voir les subventions</a>
         </div>
     </div>
 

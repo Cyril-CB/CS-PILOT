@@ -130,8 +130,9 @@ aucun compte conserve son total à zéro.
 
 ## Effacer tous les montants
 
-Dans **Budget secteur**, la direction et la comptabilité disposent du bouton
-**Effacer tous les montants**, pour l’initial comme pour l’actualisé. Enregistrer
+Dans l’onglet **Budget secteur** de **Budget prévisionnel**, la direction et la
+comptabilité disposent du bouton **Effacer tous les montants**, pour l’initial
+comme pour l’actualisé. Enregistrer
 ou annuler d’abord les saisies du tableau et du panneau de paramètres : l’action
 est bloquée tant qu’elles ne sont pas traitées, sans les perdre. La confirmation rappelle le **secteur,
 l’exercice et le type de budget** sélectionnés. Annuler cette confirmation
