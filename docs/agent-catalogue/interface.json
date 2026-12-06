@@ -219,7 +219,7 @@
         "échéances à venir"
       ],
       "capabilities": [
-        "Fil partagé avec les tableaux de bord : congés/récupérations, fiches, approbations, fournitures, budgets dépassés, tâches du jour, préparation paie et, pour le responsable du secteur d'accueil, arrivées de stagiaires du jour et du prochain jour ouvré.",
+        "Fil partagé avec les tableaux de bord : congés/récupérations, fiches, approbations, fournitures, tâches du jour, préparation paie et, pour le responsable du secteur d'accueil, arrivées de stagiaires du jour et du prochain jour ouvré.",
         "Mode étendu direction/comptabilité intégrant seuils, surcharge, soldes de congés et relances.",
         "Horizon RH et échéances : fins de contrat, retours d'absence autorisés, étapes subventions et tâches personnelles jusqu'à 120 jours.",
         "Fragments HTML pour rafraîchir la file sans recharger la page.",
@@ -494,7 +494,7 @@
       "capabilities": [
         "Effectifs et ETP issus des contrats, absences en cours et à venir, fiches et validations.",
         "Demandes de congés/récupérations et actions à traiter, dont les arrivées de stagiaires sur le secteur.",
-        "Factures du secteur, budgets et subventions affectées au responsable.",
+        "Factures du secteur, subventions affectées et raccourci Mon budget vers le suivi en direct du secteur.",
         "Compteurs personnels du responsable.",
         "Annonces de stagiaires acquittables individuellement avec « J’ai lu », y compris la carte groupée : choix personnel persistant, sans effacer les fiches ni masquer les annonces des collègues."
       ],
@@ -523,8 +523,6 @@
           "demandes_conges",
           "demandes_recup",
           "factures",
-          "budgets",
-          "budget_reel_lignes",
           "subventions",
           "stagiaires",
           "stagiaires_creneaux",
@@ -543,7 +541,7 @@
       },
       "access": {
         "summary": "Profil responsable exclusivement ; sans secteur ni rattaché actif, redirection vers dashboard.",
-        "scope": "Équipe RH = secteur et rattachés directs ; factures/budgets du secteur ; subventions selon affectations. Les scopes ne sont pas interchangeables.",
+        "scope": "Équipe RH = secteur et rattachés directs ; factures du secteur ; subventions selon affectations. Les scopes ne sont pas interchangeables.",
         "conditions": [],
         "sources": [
           "blueprints/dashboard_responsable.py",
@@ -559,6 +557,7 @@
       ],
       "related_features": [
         "association.stagiaires_suivi",
+        "finances.budget_suivi",
         "rh.dossier_salarie",
         "temps.equipe_hebdomadaire"
       ],
@@ -640,16 +639,16 @@
     {
       "id": "interface.centre_controle",
       "title": "Centre de contrôle direction et seuils",
-      "purpose": "Fournir une vue transverse des effectifs, validations, budgets et alertes paramétrables.",
+      "purpose": "Fournir une vue transverse des effectifs, validations et alertes paramétrables.",
       "example_requests": [
         "centre de contrôle",
         "régler les seuils d'alerte",
         "quels salariés ont une surcharge"
       ],
       "capabilities": [
-        "Effectif, ETP, absences, anomalies, subventions accordées, validations, budgets dépassés et trésorerie.",
+        "Effectif, ETP, absences, anomalies, subventions accordées, validations et trésorerie.",
         "File étendue de décisions et son fragment HTML rafraîchissable.",
-        "Seuils d'alerte configurables et activation du digest quotidien.",
+        "Seuils d’alerte configurables pour la trésorerie, les congés conventionnels et la surcharge, et activation du digest quotidien.",
         "Accès aux suggestions de modules depuis le tableau."
       ],
       "entry_points": [
@@ -677,8 +676,6 @@
           "anomalies",
           "subventions",
           "validations",
-          "budgets",
-          "budget_reel_lignes",
           "tresorerie_solde_initial",
           "tresorerie_donnees",
           "tresorerie_comptes",

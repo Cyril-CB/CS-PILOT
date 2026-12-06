@@ -49,8 +49,7 @@ REFERENCES = (
 )
 # Catalogue exhaustif des tables persistantes, classées par migration d'ajout.
 # Le test de convergence le compare à init_db ET à chaque étape des migrations.
-# Garder la date d'introduction : une vieille sauvegarde ne requiert pas les
-# futurs modules. Une table ajoutée doit être inscrite ici dans la même PR.
+# Garder les dates d'introduction et de retrait pour les anciennes sauvegardes.
 TABLES_REQUISES = {
     '0001': ('users', 'secteurs', 'heures_reelles', 'planning_theorique', 'validations',
              'app_settings', 'demandes_recup', 'historique_modifications', 'alternance_reference',
@@ -121,6 +120,20 @@ TABLES_REQUISES = {
     '0085': ('assistant_documents',),
     '0086': ('assistant_actions',),
 }
+
+TABLES_RETIREES = {
+    '0088': ('budgets', 'budget_lignes', 'budget_reel_lignes',
+             'postes_depense', 'postes_depense_secteur_types'),
+}
+
+
+def tables_requises(version):
+    """Tables attendues au stade de migration indiqué."""
+    presentes = {table for debut, tables in TABLES_REQUISES.items()
+                 if debut <= version for table in tables}
+    retirees = {table for fin, tables in TABLES_RETIREES.items()
+                if fin <= version for table in tables}
+    return presentes - retirees
 
 
 class ErreurResilience(ValueError):
@@ -282,8 +295,7 @@ def diagnostiquer(data_dir, secret_key=None, *, db_path=None):
                 'en_attente': [v for v in catalogue if etats.get(v) != 'ok'],
                 'inconnues': sorted(set(etats) - set(catalogue)),
             }
-            requises = {table for version, liste in TABLES_REQUISES.items()
-                        if version <= rapport['migrations']['version'] for table in liste}
+            requises = tables_requises(rapport['migrations']['version'])
             rapport['tables_absentes'] = sorted(requises - tables)
             if rapport['tables_absentes']:
                 raise ErreurResilience('Tables métier ou de preuves absentes : installation incomplète.')

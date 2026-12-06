@@ -544,85 +544,6 @@ def _entretien_en_attente(conn, profil, user_id, today):
              'lien': url_for('entretien_bp.liste'), 'lien_texte': 'Préparer la commande', 'urgence': 'normal'} for r in rows]
 
 
-def _budgets_depasses(conn, profil, user_id, secteur_id, today):
-    """Secteurs dont les dépenses réelles ont passé le budget prévu.
-
-    Un dépassement est un fait accompli, pas une échéance : il ne se rattrape
-    pas, il se décide (réaffecter, arbitrer, alerter). D'où le ton « retard ».
-    La comparaison est celle de la page budget — poste par poste, un prévu à
-    zéro n'étant jamais « dépassé » puisqu'il n'a rien prévu.
-
-    Un responsable ne voit que son secteur ; direction et comptabilité voient
-    tout.
-    """
-    if profil == 'responsable':
-        if not secteur_id:
-            return []
-        scope, params = 'AND postes.secteur_id = ?', (secteur_id,)
-    elif profil in ('directeur', 'comptable'):
-        scope, params = '', ()
-    else:
-        return []
-
-    # Un poste ALP est réparti sur plusieurs périodes (mercredis, vacances…) ;
-    # la page budget le juge sur leur **total**, pas période par période. Sans
-    # ce regroupement, 150 dépensés sur une période budgétée 100 crieraient au
-    # dépassement alors que le poste, budgété 1000 au total, est largement
-    # sous enveloppe. On agrège donc avant de comparer — un poste annuel n'a
-    # qu'une ligne, l'agrégation le laisse intact.
-    rows = conn.execute(
-        f'''WITH postes AS (
-                SELECT b.secteur_id,
-                       p.poste_depense_id,
-                       SUM(p.montant) AS prevu,
-                       (SELECT COALESCE(SUM(r.montant), 0)
-                        FROM budget_reel_lignes r
-                        WHERE r.budget_id = p.budget_id
-                          AND r.poste_depense_id = p.poste_depense_id) AS reel
-                FROM budget_lignes p
-                JOIN budgets b ON b.id = p.budget_id
-                WHERE b.annee = ?
-                GROUP BY p.budget_id, p.poste_depense_id
-            )
-            SELECT s.id AS secteur_id, s.nom AS secteur_nom,
-                   COUNT(*) AS nb_postes,
-                   SUM(postes.reel - postes.prevu) AS depassement
-            FROM postes
-            JOIN secteurs s ON s.id = postes.secteur_id
-            WHERE postes.prevu > 0 AND postes.reel > postes.prevu
-              {scope}
-            GROUP BY s.id, s.nom
-            ORDER BY depassement DESC''',
-        (today.year,) + params
-    ).fetchall()
-    if not rows:
-        return []
-
-    actions = []
-    for r in rows[:MAX_CARTES_NOMMEES]:
-        euros = f"{(r['depassement'] or 0):,.0f}".replace(',', ' ')
-        actions.append({
-            'id': f"budget-{r['secteur_id']}-{today.year}",
-            'categorie': 'subvention',
-            'type': 'lien',
-            'icone': '📉',
-            'titre': f"Budget dépassé — {r['secteur_nom']}",
-            'detail': (f"{euros} € au-dessus du prévu sur "
-                       f"{r['nb_postes']} poste{'s' if r['nb_postes'] > 1 else ''}"),
-            'lien': url_for('budget_bp.budget_secteur', secteur_id=r['secteur_id']),
-            'lien_texte': 'Ouvrir le budget',
-            'urgence': 'retard',
-        })
-
-    reste = len(rows) - len(actions)
-    if reste > 0:
-        actions.append(_reste(
-            reste, f"secteur{'s' if reste > 1 else ''} en dépassement",
-            url_for('budget_bp.gestion_budgets'), 'Budgets',
-            'budgets', '📉', 'subvention'))
-    return actions
-
-
 def _taches_du_jour(conn, user_id, today):
     """Tâches que le planificateur a posées aujourd'hui.
 
@@ -1004,7 +925,6 @@ def construire_actions(conn, profil, user_id, secteur_id=None,
         (_preparation_paie, (profil, user_id, secteur_id, today)),
         (_fournitures_en_attente, (profil, user_id, today)),
         (_entretien_en_attente, (profil, user_id, today)),
-        (_budgets_depasses, (profil, user_id, secteur_id, today)),
         (_taches_du_jour, (user_id, today)),
         (_contrats_sans_pdf, (profil, today)),
     ):

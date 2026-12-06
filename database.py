@@ -128,6 +128,7 @@ ALL_MIGRATION_VERSIONS = [
     ('0085', 'Assistant : boîte de réception documentaire'),
     ('0086', 'Assistant : rendez-vous et tâches préparés'),
     ('0087', 'Activité et disponibilités des bénévoles'),
+    ('0088', 'Retrait des enveloppes budgétaires manuelles'),
 ]
 
 # Types de subvention par defaut (migration 0052)
@@ -141,23 +142,6 @@ _TYPES_SUBVENTION_DEFAUT = [
     ('METROPOLE', '#e2445c', 4),
     ('ETAT', '#037f4c', 5),
     ('AUTRES', '#808080', 6),
-]
-
-# Postes de depense par defaut (migration 0012)
-_POSTES_DEPENSE_DEFAUT = [
-    ('Alimentation', ['creche', 'accueil_loisirs', 'famille', 'emploi_formation', 'administratif', 'entretien']),
-    ("Fournitures d'activites", ['creche', 'accueil_loisirs', 'famille', 'emploi_formation', 'administratif']),
-    ('Petit equipement', ['creche', 'accueil_loisirs', 'famille', 'emploi_formation', 'administratif', 'entretien']),
-    ("Petit equipement d'activite", ['creche', 'accueil_loisirs', 'famille', 'emploi_formation', 'administratif']),
-    ('Honoraires', ['creche', 'accueil_loisirs', 'famille', 'emploi_formation', 'administratif', 'entretien']),
-    ('Mission/reception', ['creche', 'accueil_loisirs', 'famille', 'emploi_formation', 'administratif']),
-    ('Restauration', ['creche', 'accueil_loisirs']),
-    ('Couches', ['creche']),
-    ('Reparation', ['creche', 'entretien']),
-    ('Transport', ['famille', 'accueil_loisirs']),
-    ('Sorties', ['famille', 'accueil_loisirs']),
-    ('Fournitures de bureau', ['administratif']),
-    ("Produit d'entretien", ['administratif', 'entretien']),
 ]
 
 
@@ -814,77 +798,6 @@ def _initialiser_schema(conn, neuve):
             created_at TEXT DEFAULT CURRENT_TIMESTAMP,
             updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY (created_by) REFERENCES users(id)
-        )
-    ''')
-
-    # ===== Tables budget (migration 0012) =====
-    cursor.execute('''
-        CREATE TABLE IF NOT EXISTS postes_depense (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            nom TEXT NOT NULL UNIQUE,
-            actif INTEGER DEFAULT 1,
-            created_at TEXT DEFAULT CURRENT_TIMESTAMP
-        )
-    ''')
-
-    cursor.execute('''
-        CREATE TABLE IF NOT EXISTS postes_depense_secteur_types (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            poste_depense_id INTEGER NOT NULL,
-            type_secteur TEXT NOT NULL,
-            FOREIGN KEY (poste_depense_id) REFERENCES postes_depense(id) ON DELETE CASCADE,
-            UNIQUE(poste_depense_id, type_secteur)
-        )
-    ''')
-
-    cursor.execute('''
-        CREATE TABLE IF NOT EXISTS budgets (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            secteur_id INTEGER NOT NULL,
-            annee INTEGER NOT NULL,
-            montant_global REAL NOT NULL DEFAULT 0,
-            cree_par INTEGER,
-            modifie_par INTEGER,
-            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-            updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY (secteur_id) REFERENCES secteurs(id) ON DELETE CASCADE,
-            FOREIGN KEY (cree_par) REFERENCES users(id),
-            FOREIGN KEY (modifie_par) REFERENCES users(id),
-            UNIQUE(secteur_id, annee)
-        )
-    ''')
-
-    cursor.execute('''
-        CREATE TABLE IF NOT EXISTS budget_lignes (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            budget_id INTEGER NOT NULL,
-            poste_depense_id INTEGER NOT NULL,
-            periode TEXT NOT NULL DEFAULT 'annuel',
-            montant REAL NOT NULL DEFAULT 0,
-            modifie_par INTEGER,
-            updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY (budget_id) REFERENCES budgets(id) ON DELETE CASCADE,
-            FOREIGN KEY (poste_depense_id) REFERENCES postes_depense(id) ON DELETE CASCADE,
-            FOREIGN KEY (modifie_par) REFERENCES users(id),
-            UNIQUE(budget_id, poste_depense_id, periode)
-        )
-    ''')
-
-    # ===== Table budget reel (migration 0013) =====
-    cursor.execute('''
-        CREATE TABLE IF NOT EXISTS budget_reel_lignes (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            budget_id INTEGER NOT NULL,
-            poste_depense_id INTEGER NOT NULL,
-            periode TEXT NOT NULL DEFAULT 'annuel',
-            montant REAL NOT NULL DEFAULT 0,
-            commentaire TEXT,
-            modifie_par INTEGER,
-            updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY (budget_id) REFERENCES budgets(id) ON DELETE CASCADE,
-            FOREIGN KEY (poste_depense_id) REFERENCES postes_depense(id) ON DELETE CASCADE,
-            FOREIGN KEY (modifie_par) REFERENCES users(id),
-            UNIQUE(budget_id, poste_depense_id, periode)
         )
     ''')
 
@@ -1892,18 +1805,6 @@ def _initialiser_schema(conn, neuve):
                 "VALUES (?, ?, 'Inclus dans le schema initial', 'systeme', 0, 'ok')",
                 (version, nom)
             )
-
-    # Inserer les postes de depense par defaut (migration 0012) si la table est vide
-    existing_postes = cursor.execute('SELECT COUNT(*) FROM postes_depense').fetchone()[0]
-    if existing_postes == 0:
-        for nom_poste, types in _POSTES_DEPENSE_DEFAUT:
-            cursor.execute('INSERT INTO postes_depense (nom) VALUES (?)', (nom_poste,))
-            poste_id = cursor.lastrowid
-            for type_s in types:
-                cursor.execute(
-                    'INSERT OR IGNORE INTO postes_depense_secteur_types (poste_depense_id, type_secteur) VALUES (?, ?)',
-                    (poste_id, type_s)
-                )
 
     # Inserer les types de secteur par defaut (migration 0027) si la table est vide
     existing_types = cursor.execute('SELECT COUNT(*) FROM types_secteur').fetchone()[0]

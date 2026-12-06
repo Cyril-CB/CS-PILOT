@@ -928,7 +928,6 @@
         "Relier explicitement à un futur bon de commande/fournisseur/facture si ce besoin apparaît : les demandes actuelles n’effectuent pas cet achat."
       ],
       "related_features": [
-        "finances.budgets_secteurs",
         "interface.accueil_flux",
         "administration.sites_physiques",
         "association.produits_entretien"

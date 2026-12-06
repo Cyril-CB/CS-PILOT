@@ -95,8 +95,8 @@ classique depuis « Mon espace ».
 - Trésorerie : import FEC, projection de solde multi-mois, gestion des comptes avec budget N ajustable
 
 ### Gestion budgetaire
-- Budgets previsionnels par secteur avec repartition par postes de depense
-- Suivi des depenses reelles vs. budget par secteur
+- Budgets prévisionnels initial et actualisé par compte et par secteur
+- Gel de l’initial annuel et suivi en direct des écarts par secteur ou en consolidation
 
 ### Gestion des factures et fournisseurs
 - Gestion des factures avec import PDF et extraction IA des informations

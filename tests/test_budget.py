@@ -2,15 +2,13 @@ import importlib.util
 import json
 import os
 from datetime import datetime
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
 from blueprints.budget import (
     _compute_ps_eaje, _compute_ps_alsh_extrasco, _compute_ps_alsh_perisco
 )
-
-TEST_SECTOR_TYPE_HIGH_ORDER = 999
-
 
 def _post_budget(client, url, *, json):
     """Parcours de formulaire : ajouter une ligne si nécessaire, lire sa référence."""
@@ -30,41 +28,26 @@ def _arrete_test(db, sid, annee, mois):
     db.execute("INSERT OR REPLACE INTO budget_parametres (type_budget, annee, secteur_id, mois_arrete) VALUES ('actualise', ?, ?, ?)", (annee, sid, mois))
     db.commit()
 
-def test_gestion_postes_depense_affiche_types_secteur_dynamiques(app, db, admin_client):
-    """Les nouveaux types de secteur doivent être sélectionnables pour les postes de dépense."""
-    with app.app_context():
-        db.execute(
-            'INSERT INTO types_secteur (code, libelle, ordre) VALUES (?, ?, ?)',
-            ('transition_eco', 'Transition écologique', TEST_SECTOR_TYPE_HIGH_ORDER)
-        )
-        db.commit()
 
-    response = admin_client.get('/gestion_postes_depense')
-    html = response.get_data(as_text=True)
-
-    assert response.status_code == 200
-    assert 'Transition écologique' in html
-    assert 'value="transition_eco"' in html
+@pytest.mark.parametrize(('methode', 'chemin'), [
+    ('GET', '/gestion_budgets'),
+    ('GET', '/budget_secteur/1'),
+    ('GET', '/gestion_postes_depense'),
+    ('POST', '/gestion_postes_depense'),
+    ('POST', '/api/budget/save'),
+    ('POST', '/api/budget/save_reel'),
+])
+def test_anciennes_routes_budget_retirees(admin_client, methode, chemin):
+    assert admin_client.open(chemin, method=methode).status_code == 404
 
 
-def test_gestion_budgets_affiche_libelle_type_secteur_dynamique(app, db, admin_client):
-    """Les écrans budget doivent afficher les libellés issus de types_secteur."""
-    with app.app_context():
-        db.execute(
-            'INSERT INTO types_secteur (code, libelle, ordre) VALUES (?, ?, ?)',
-            ('mediation', 'Médiation numérique', TEST_SECTOR_TYPE_HIGH_ORDER)
-        )
-        db.execute(
-            'INSERT INTO secteurs (nom, description, type_secteur) VALUES (?, ?, ?)',
-            ('Secteur Médiation', 'Secteur test', 'mediation')
-        )
-        db.commit()
-
-    response = admin_client.get('/gestion_budgets')
-    html = response.get_data(as_text=True)
-
-    assert response.status_code == 200
-    assert 'Médiation numérique' in html
+def test_mon_budget_ouvre_le_suivi_du_secteur(resp_client, sample_users):
+    reponse = resp_client.get('/mon_budget?secteur_id=999999', follow_redirects=True)
+    assert reponse.status_code == 200
+    assert len(reponse.history) == 1
+    destination = urlsplit(reponse.history[0].location)
+    assert destination.path == '/budget/suivi'
+    assert parse_qs(destination.query) == {'secteur_id': [str(sample_users['secteur_id'])]}
 
 
 def test_budget_previsionnel_page_accessible_directeur(admin_client):
@@ -125,51 +108,6 @@ def test_budget_previsionnel_responsable_sans_onglet_global(resp_client):
 def test_jeton_csrf_sans_expiration(app):
     """Le jeton CSRF ne doit pas expirer (sinon enregistrements AJAX rejetés)."""
     assert app.config.get('WTF_CSRF_TIME_LIMIT') is None
-
-
-def test_responsable_enregistre_budget_de_son_secteur(resp_client, db, sample_users):
-    """Un responsable peut enregistrer les montants du budget de SON secteur."""
-    sid = sample_users['secteur_id']
-    db.execute("INSERT INTO budgets (secteur_id, annee, montant_global) VALUES (?, 2026, 5000)", (sid,))
-    poste_id = db.execute("SELECT id FROM postes_depense ORDER BY id LIMIT 1").fetchone()['id']
-    db.commit()
-
-    resp = resp_client.post('/api/budget/save', json={
-        'secteur_id': sid, 'annee': 2026, 'montant_global': None,
-        'lignes': [{'poste_depense_id': poste_id, 'periode': 'annuel', 'montant': 1000}],
-    })
-    assert resp.status_code == 200
-    assert resp.is_json
-    assert resp.get_json().get('success') is True
-    row = db.execute(
-        "SELECT montant FROM budget_lignes WHERE poste_depense_id = ? AND periode = 'annuel'",
-        (poste_id,)
-    ).fetchone()
-    assert row is not None and abs(row['montant'] - 1000) < 0.001
-
-
-def test_responsable_ne_peut_pas_enregistrer_autre_secteur(resp_client, db):
-    """Un responsable ne peut pas enregistrer le budget d'un autre secteur."""
-    db.execute("INSERT INTO secteurs (nom, type_secteur) VALUES ('Autre secteur','administratif')")
-    autre = db.execute("SELECT id FROM secteurs WHERE nom='Autre secteur'").fetchone()['id']
-    db.execute("INSERT INTO budgets (secteur_id, annee, montant_global) VALUES (?, 2026, 5000)", (autre,))
-    db.commit()
-
-    resp = resp_client.post('/api/budget/save', json={
-        'secteur_id': autre, 'annee': 2026, 'montant_global': None, 'lignes': [],
-    })
-    assert resp.status_code == 403
-
-
-def test_budget_secteur_distingue_session_expiree_de_panne_reseau(resp_client, sample_users):
-    """Le template doit afficher un message clair en cas de réponse non-JSON
-    (session / jeton CSRF expiré) plutôt qu'une simple « Erreur réseau »."""
-    sid = sample_users['secteur_id']
-    resp = resp_client.get(f'/budget_secteur/{sid}?annee=2026')
-    html = resp.get_data(as_text=True)
-    assert resp.status_code == 200
-    assert 'readSaveResponse' in html
-    assert 'Session expirée ou invalide' in html
 
 
 def test_api_budget_previsionnel_initial_calcule_temp(app, db, admin_client, sample_users):

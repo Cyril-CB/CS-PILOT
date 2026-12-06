@@ -3,140 +3,6 @@
   "domain": "finances",
   "features": [
     {
-      "id": "finances.budgets_secteurs",
-      "title": "Enveloppes de dépenses par secteur",
-      "purpose": "Répartir une enveloppe annuelle entre postes de dépense et comparer les montants prévus aux dépenses saisies.",
-      "example_requests": [
-        "Répartir le budget de mon secteur",
-        "Suivre les dépenses des vacances de printemps",
-        "Combien reste-t-il sur notre enveloppe ?"
-      ],
-      "capabilities": [
-        "Vue globale annuelle des secteurs, enveloppes, pourcentages répartis et consommés.",
-        "Budgets par secteur et année ; postes annuels pour les secteurs ordinaires, ventilation mercredis/hiver/printemps/été/Toussaint/Noël pour accueil_loisirs.",
-        "Calcul des jours ouvrés par période à partir des vacances et jours fériés.",
-        "Saisie des dépenses réelles, soldes par poste et alertes de dépassement ; raccourci Mon budget vers son secteur."
-      ],
-      "entry_points": [
-        "budget_bp.gestion_budgets",
-        "budget_bp.budget_secteur",
-        "budget_bp.api_budget_save",
-        "budget_bp.api_budget_save_reel",
-        "budget_bp.mon_budget"
-      ],
-      "implementation": {
-        "route_files": [
-          "blueprints/budget.py"
-        ],
-        "service_files": [],
-        "templates": [
-          "templates/gestion_budgets.html",
-          "templates/budget_secteur.html"
-        ],
-        "tables": [
-          "budgets",
-          "budget_lignes",
-          "budget_reel_lignes",
-          "postes_depense",
-          "postes_depense_secteur_types",
-          "secteurs",
-          "types_secteur",
-          "users",
-          "jours_feries",
-          "periodes_vacances"
-        ],
-        "tests": [
-          "tests/test_budget.py"
-        ],
-        "docs": []
-      },
-      "access": {
-        "summary": "Directeur/comptable : gestion globale, création du budget, modification de l’enveloppe et du réalisé. Responsable : consultation et répartition du budget déjà créé dans son seul secteur, contrôlé en base. Les autres profils sont refusés.",
-        "scope": "Secteur et année ; global réservé à direction/comptabilité.",
-        "conditions": [],
-        "sources": [
-          "blueprints/budget.py",
-          "utils.py",
-          "blueprints/auth.py",
-          "sessions_securite.py"
-        ]
-      },
-      "invariants": [
-        "Le responsable ne peut ni créer une enveloppe ni modifier son montant global ou les dépenses réelles.",
-        "Le serveur refuse un total de lignes soumises supérieur à l’enveloppe avec une tolérance de 0,01 €.",
-        "Les postes proposés sont actifs et rattachés au type de secteur."
-      ],
-      "extension_points": [
-        "Réutiliser budgets/budget_lignes pour des demandes de répartition opérationnelle ; déterminer si le besoin relève plutôt des comptes généraux du budget prévisionnel."
-      ],
-      "related_features": [
-        "administration.secteurs",
-        "association.commandes_fournitures",
-        "finances.budget_previsionnel",
-        "finances.postes_depense"
-      ],
-      "limitations": [
-        "Les dépenses réelles de cette capacité sont saisies dans budget_reel_lignes ; elles ne sont pas automatiquement alimentées par les imports BI, FEC ou les écritures de factures."
-      ]
-    },
-    {
-      "id": "finances.postes_depense",
-      "title": "Référentiel des postes de dépense",
-      "purpose": "Définir les rubriques utilisables dans les enveloppes de dépenses des secteurs.",
-      "example_requests": [
-        "Ajouter un poste sorties aux budgets",
-        "Désactiver un poste de dépense"
-      ],
-      "capabilities": [
-        "Créer, renommer, activer/désactiver et supprimer les postes.",
-        "Associer un poste à un ou plusieurs types de secteur ; libellés des types chargés depuis le référentiel dynamique."
-      ],
-      "entry_points": [
-        "budget_bp.gestion_postes_depense"
-      ],
-      "implementation": {
-        "route_files": [
-          "blueprints/budget.py"
-        ],
-        "service_files": [],
-        "templates": [
-          "templates/gestion_postes_depense.html"
-        ],
-        "tables": [
-          "postes_depense",
-          "postes_depense_secteur_types",
-          "budget_lignes",
-          "types_secteur"
-        ],
-        "tests": [
-          "tests/test_budget.py"
-        ],
-        "docs": []
-      },
-      "access": {
-        "summary": "Session authentifiée et compte actif, droits actualisés avant la route ; lecture et écriture réservées aux profils directeur et comptable.",
-        "scope": "Ensemble de la structure.",
-        "conditions": [],
-        "sources": [
-          "blueprints/budget.py",
-          "utils.py",
-          "blueprints/auth.py",
-          "sessions_securite.py"
-        ]
-      },
-      "invariants": [
-        "Un poste utilisé dans budget_lignes ne peut pas être supprimé ; la désactivation reste proposée.",
-        "Un nom et au moins un type de secteur sont requis."
-      ],
-      "extension_points": [
-        "Étendre les associations existantes avant de créer un nouveau système de rubriques budgétaires."
-      ],
-      "related_features": [
-        "finances.budgets_secteurs"
-      ],
-      "limitations": []
-    },
-    {
       "id": "finances.budget_previsionnel",
       "title": "Budget initial, actualisé et consolidation",
       "purpose": "Construire un budget par compte général, année et secteur puis consolider les secteurs avec des références de calcul explicites.",
@@ -1728,16 +1594,19 @@
         "Ajustements annuels charge/recette, période, état et lien facultatif compte ou détail initial ; historique append-only, révision remplaçant l’impact, annulation tracée.",
         "Consolidation, filtres exercice/secteur, détail des variations et synthèse par rubrique ; incomplets signalés et sources non connectées distinctes.",
         "Instantanés datés et octets PDF synthèse/détail archivés, réservés à direction/comptabilité ; création idempotente par exercice/gel/périmètre/révision, y compris pour les requêtes concurrentes, sans régénération des PDF existants.",
-        "Préparation des identifiants et remplacement futur du manuel par source stable, sans connecteur actif."
+        "Préparation des identifiants et remplacement futur du manuel par source stable, sans connecteur actif.",
+        "Accès au suivi depuis Financier et depuis Mon budget sur le tableau de bord responsable."
       ],
       "entry_points": [
         "budget_suivi_bp.gel",
         "budget_suivi_bp.direct",
-        "budget_suivi_bp.pdf"
+        "budget_suivi_bp.pdf",
+        "budget_bp.mon_budget"
       ],
       "implementation": {
         "route_files": [
-          "blueprints/budget_suivi.py"
+          "blueprints/budget_suivi.py",
+          "blueprints/budget.py"
         ],
         "service_files": [
           "budget_suivi.py",
@@ -1760,7 +1629,8 @@
         "tests": [
           "tests/test_budget_suivi.py",
           "tests/budget_suivi_live_checks.cjs",
-          "tests/budget_suivi_live_server.py"
+          "tests/budget_suivi_live_server.py",
+          "tests/test_budget.py"
         ],
         "docs": [
           "docs/budget-suivi.md"
@@ -1790,7 +1660,8 @@
         "UUID d’événement et de ligne initiale, secteur/compte, source_type/source_id/remplace_revision dans les événements ; adaptateurs futurs sous transaction, aucune route de synchronisation."
       ],
       "related_features": [
-        "finances.budget_initial_detaille"
+        "finances.budget_initial_detaille",
+        "interface.tableau_bord_responsable"
       ],
       "limitations": [
         "Aucune synchronisation subvention/facture/contrat/IJ ; contrôle mensuel des comptes stables seulement documenté.",

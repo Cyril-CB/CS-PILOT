@@ -28,7 +28,6 @@ import os
 # Modules interdits au prestataire : chaque route renvoie vers le tableau de
 # bord avec un message de refus (aucune page servie).
 ROUTES_INTERDITES = [
-    '/gestion_budgets',            # budgets par secteur
     '/budget-previsionnel',        # budget prévisionnel
     '/planificateur',              # planificateur de tâches
     '/administration',             # administration système

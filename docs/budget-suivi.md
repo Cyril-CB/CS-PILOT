@@ -2,6 +2,10 @@
 
 ## Parcours
 
+Depuis le menu **Financier**, ouvrir **Suivi budgétaire en direct**. Le
+raccourci **Mon budget** du tableau de bord responsable ouvre ce suivi sur
+son secteur.
+
 Depuis l’initial détaillé ou le budget prévisionnel, ouvrir **Vérifier et figer
 l’initial**, choisir l’exercice et contrôler tous les secteurs et comptes.
 Le gel reprend **les définitifs enregistrés**, une fois, sans report ni recalcul
@@ -167,6 +171,16 @@ Pas de fichiers métier nouveaux. Le downgrade refuse la destruction des
 archives : restaurer une sauvegarde cohérente pour revenir en arrière. Tester
 la migration sur copie synthétique ; ne jamais l’exécuter sur des données réelles
 dans la recette agent. Aucun outil ni dépendance ajouté.
+
+## Retrait des anciennes enveloppes
+
+La migration 0088 retire les enveloppes annuelles saisies par secteur, leur
+répartition, leurs dépenses saisies et le référentiel de postes associé.
+Leurs alertes et indicateurs disparaissent des tableaux de bord et du fil
+d’actions. Les budgets prévisionnels par compte, les versions figées et les
+données du suivi en direct utilisent leurs propres tables. Pour retrouver les
+anciennes enveloppes, restaurer une sauvegarde antérieure à la migration
+avec la version correspondante de l’application.
 
 ## Recette reproductible
 
