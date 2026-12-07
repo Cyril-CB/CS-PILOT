@@ -117,6 +117,7 @@
         "Liste des utilisateurs actifs et inactifs avec profil, secteur et responsable.",
         "Création et modification : identité, identifiant, profil, secteur, responsable, date d’entrée, solde initial de récupération, CP acquis/à prendre/pris et solde de congés conventionnels.",
         "À la création d’un directeur, soldes de départ facultatifs de CP et de congés conventionnels pour une année civile ; zéro est un solde explicite.",
+        "Sur un compte direction existant, correction du solde restant de CP ou de CC pour l’année courante, sans modifier les jours déjà posés.",
         "Attribution ou renouvellement d’un mot de passe temporaire avec changement personnel obligatoire.",
         "Activation ou désactivation sans suppression du compte ; journalisation de création, modification et changement de statut."
       ],
@@ -144,7 +145,8 @@
         "tables": [
           "users",
           "secteurs",
-          "journal_actions"
+          "journal_actions",
+          "forfait_conges_corrections"
         ],
         "tests": [
           "tests/test_administration_acces.py",

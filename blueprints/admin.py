@@ -16,7 +16,8 @@ from blueprints.delegations import (
     get_salle_recurrence_user_ids, save_salle_recurrence_delegations,
     get_benevoles_user_ids, save_benevoles_delegations,
 )
-from utils import aujourd_hui, login_required, validate_password_strength
+from utils import (aujourd_hui, calculer_stats_forfait_jour, login_required,
+                   validate_password_strength)
 from access_log import (journaliser_action, ACTION_CREATION_USER,
                         ACTION_MODIF_USER, ACTION_STATUT_USER)
 
@@ -185,28 +186,28 @@ def delegations():
     )
 
 
+def _lire_jours_conges(form, champ, libelle, minimum):
+    brut = form.get(champ, '').strip()
+    if not brut:
+        return None
+    try:
+        valeur = float(brut.replace(',', '.'))
+    except ValueError:
+        valeur = float('nan')
+    if not isfinite(valeur) or not minimum <= valeur <= 366 or round(valeur, 2) != valeur:
+        raise ValueError(f'{libelle} : saisissez un nombre de jours entre {minimum} et 366 (deux décimales au maximum).')
+    return valeur
+
+
 def _soldes_initiaux_forfait(form, profil, annee_courante):
     """Lit les soldes d'ouverture réservés au profil direction."""
     if profil != 'directeur':
         return None, None, None
 
-    valeurs = []
-    for champ, libelle in (
-        ('forfait_cp_initial', 'Congés payés'),
-        ('forfait_cc_initial', 'Congés conventionnels'),
-    ):
-        brut = form.get(champ, '').strip()
-        if not brut:
-            valeurs.append(None)
-            continue
-        try:
-            valeur = float(brut.replace(',', '.'))
-        except ValueError:
-            valeur = float('nan')
-        if not isfinite(valeur) or not 0 <= valeur <= 366 or round(valeur, 2) != valeur:
-            raise ValueError(f'{libelle} : saisissez un nombre de jours entre 0 et 366 (deux décimales au maximum).')
-        valeurs.append(valeur)
-
+    valeurs = (
+        _lire_jours_conges(form, 'forfait_cp_initial', 'Congés payés', 0),
+        _lire_jours_conges(form, 'forfait_cc_initial', 'Congés conventionnels', 0),
+    )
     if all(valeur is None for valeur in valeurs):
         return None, None, None
     annee = form.get('forfait_conges_annee', '').strip() or str(annee_courante)
@@ -304,6 +305,34 @@ def creer_user():
     finally:
         conn.close()
 
+def _formulaire_modifier_user(conn, user, annee):
+    secteurs = conn.execute('SELECT * FROM secteurs ORDER BY nom').fetchall()
+    responsables = conn.execute("""
+        SELECT id, nom, prenom FROM users
+        WHERE profil IN ('directeur', 'responsable') AND actif = 1 AND id != ?
+        ORDER BY nom, prenom
+    """, (user['id'],)).fetchall()
+    soldes_forfait = (calculer_stats_forfait_jour(user['id'], annee, conn=conn)['soldes']
+                      if user['profil'] == 'directeur' else None)
+    return render_template('modifier_user.html', user=dict(user), secteurs=secteurs,
+                           responsables=responsables, annee_forfait=annee, soldes_forfait=soldes_forfait)
+
+
+def _corriger_soldes_forfait(conn, user_id, annee, cp, cc):
+    stats = calculer_stats_forfait_jour(user_id, annee, conn=conn)
+    # La saisie est le solde restant. Reconstituer la base pour conserver les
+    # jours déjà enregistrés sans les déduire une seconde fois.
+    base_cp = round(cp + stats['conge_paye'], 2) if cp is not None else None
+    base_cc = round(cc + stats['conge_conv'], 2) if cc is not None else None
+    conn.execute("""
+        INSERT INTO forfait_conges_corrections (user_id, annee, base_cp, base_cc)
+        VALUES (?, ?, ?, ?)
+        ON CONFLICT (user_id, annee) DO UPDATE SET
+            base_cp = COALESCE(excluded.base_cp, forfait_conges_corrections.base_cp),
+            base_cc = COALESCE(excluded.base_cc, forfait_conges_corrections.base_cc)
+    """, (user_id, annee, base_cp, base_cc))
+
+
 @admin_bp.route('/modifier_user/<int:user_id>', methods=['GET', 'POST'])
 @login_required
 def modifier_user(user_id):
@@ -313,6 +342,7 @@ def modifier_user(user_id):
         return redirect(url_for('dashboard_bp.dashboard'))
     
     conn = get_db()
+    annee = aujourd_hui().year
 
     try:
         if request.method == 'POST':
@@ -344,20 +374,23 @@ def modifier_user(user_id):
             # Compteur conges conventionnels
             cc_solde = request.form.get('cc_solde', type=float) or 0
 
-            # Validation de la complexité du nouveau mot de passe
-            if nouveau_password:
-                password_errors = validate_password_strength(nouveau_password)
-                if password_errors:
-                    for err in password_errors:
-                        flash(err, 'error')
-                    user = conn.execute('SELECT * FROM users WHERE id = ?', (user_id,)).fetchone()
-                    secteurs = conn.execute('SELECT * FROM secteurs ORDER BY nom').fetchall()
-                    responsables = conn.execute('''
-                        SELECT id, nom, prenom FROM users
-                        WHERE profil IN ('directeur', 'responsable') AND actif = 1 AND id != ?
-                        ORDER BY nom, prenom
-                    ''', (user_id,)).fetchall()
-                    return render_template('modifier_user.html', user=dict(user), secteurs=secteurs, responsables=responsables)
+            erreurs = validate_password_strength(nouveau_password) if nouveau_password else []
+            cp_corrige = cc_corrige = None
+            if avant['profil'] == profil == 'directeur':
+                try:
+                    cp_corrige = _lire_jours_conges(request.form, 'forfait_cp_corrige', 'Congés payés', -366)
+                    cc_corrige = _lire_jours_conges(request.form, 'forfait_cc_corrige', 'Congés conventionnels', -366)
+                    if (cp_corrige is not None or cc_corrige is not None) and (
+                        request.form.get('annee_forfait_corrigee', type=int) != annee
+                    ):
+                        raise ValueError('L’année civile a changé. Vérifiez les soldes affichés avant de réessayer.')
+                except ValueError as exc:
+                    erreurs.append(str(exc))
+            if erreurs:
+                for erreur in erreurs:
+                    flash(erreur, 'error')
+                user = conn.execute('SELECT * FROM users WHERE id = ?', (user_id,)).fetchone()
+                return _formulaire_modifier_user(conn, user, annee)
 
             try:
                 # Si nouveau mot de passe fourni, le hasher
@@ -380,12 +413,20 @@ def modifier_user(user_id):
                     ''', (nom, prenom, login, profil, secteur_id, responsable_id,
                           solde_initial, date_entree, cp_acquis, cp_a_prendre, cp_pris, cc_solde, user_id))
 
+                correction_forfait = ''
+                if cp_corrige is not None or cc_corrige is not None:
+                    _corriger_soldes_forfait(conn, user_id, annee, cp_corrige, cc_corrige)
+                    types = ' et '.join(libelle for valeur, libelle in (
+                        (cp_corrige, 'CP'), (cc_corrige, 'CC')
+                    ) if valeur is not None)
+                    correction_forfait = f", conges_forfait_corriges={types} ({annee})"
+
                 journaliser_action(
                     conn, ACTION_MODIF_USER,
                     cible_type='user', cible_id=user_id,
                     details=(f"profil_avant={avant['profil']}, profil={profil}, "
                              f"sessions_revoquees={'oui' if nouveau_password else 'non'}, "
-                             f"mdp_modifie={'oui' if nouveau_password else 'non'}"),
+                             f"mdp_modifie={'oui' if nouveau_password else 'non'}{correction_forfait}"),
                 )
                 conn.commit()
                 flash(f'Utilisateur {prenom} {nom} modifié avec succès', 'success')
@@ -404,15 +445,7 @@ def modifier_user(user_id):
             flash('Utilisateur introuvable', 'error')
             return redirect(url_for('admin_bp.gestion_users'))
 
-        # Récupérer les secteurs et responsables
-        secteurs = conn.execute('SELECT * FROM secteurs ORDER BY nom').fetchall()
-        responsables = conn.execute('''
-            SELECT id, nom, prenom FROM users
-            WHERE profil IN ('directeur', 'responsable') AND actif = 1 AND id != ?
-            ORDER BY nom, prenom
-        ''', (user_id,)).fetchall()
-
-        return render_template('modifier_user.html', user=dict(user), secteurs=secteurs, responsables=responsables)
+        return _formulaire_modifier_user(conn, user, annee)
     finally:
         conn.close()
 
