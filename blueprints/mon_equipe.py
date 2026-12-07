@@ -276,7 +276,7 @@ def _doit_masquer_motifs_absence():
     )
 
 
-def _get_equipe(conn, user_id):
+def _get_equipe(conn, user_id, aujourdhui=None):
     """Retourne les membres de l'equipe ayant un contrat en cours :
     meme secteur + rattaches directs (responsable_id) + responsable du secteur.
 
@@ -284,7 +284,7 @@ def _get_equipe(conn, user_id):
     (ex. entretien en logistique) mais encadre par ce responsable : il
     apparait dans l'equipe de son responsable. Pour un non-responsable, la
     condition responsable_id ne matche personne (aucun cout)."""
-    today_str = datetime.now().strftime('%Y-%m-%d')
+    today_str = (aujourdhui or datetime.now().date()).strftime('%Y-%m-%d')
 
     user = conn.execute(
         'SELECT secteur_id FROM users WHERE id = ?', (user_id,)

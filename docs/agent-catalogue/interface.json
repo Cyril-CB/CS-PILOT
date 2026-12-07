@@ -126,7 +126,8 @@
         "Bandeaux d'information contextuels sur factures, écritures, subventions, validation des fiches et dossiers/contrats : compteurs, état et lien d'action pertinents pour la page.",
         "Accès aux commandes de fournitures de chaque site autorisé et au module entretien pour ses acteurs ; recherche par nom de site.",
         "Messages de la direction accessibles dans RH & Paie aux profils directeur/comptable uniquement, comme dans le menu classique.",
-        "Analyse ALSH accessible au responsable rattaché au secteur Enfance, dans le menu classique, la carte et la barre intelligente ; autres secteurs exclus. Lecture et saisie NOÉ seulement, configuration masquée et refusée côté serveur."
+        "Analyse ALSH accessible au responsable rattaché au secteur Enfance, dans le menu classique, la carte et la barre intelligente ; autres secteurs exclus. Lecture et saisie NOÉ seulement, configuration masquée et refusée côté serveur.",
+        "Bibliothèque, assistant et projets dans la carte filtrée ; option espace_vivant_actif remplaçant Flux pour sa cohorte exacte, autres comptes et téléphones classiques."
       ],
       "entry_points": [
         "accueil_bp.api_basculer"
@@ -203,7 +204,10 @@
         "association.produits_entretien",
         "administration.sites_physiques",
         "association.messages_direction",
-        "association.alsh_analyse"
+        "association.alsh_analyse",
+        "interface.espace_vivant",
+        "interface.bibliotheque_documentaire",
+        "association.projets_partages"
       ],
       "limitations": [
         "Les bandeaux sont définis uniquement pour les endpoints présents dans flux_infos.CONSTRUCTEURS ; une erreur de lecture produit un flux vide pour préserver la page."
@@ -226,7 +230,8 @@
         "Accusé déclaratif de signalement des cas particuliers de paie, nominatif pour l'acteur courant.",
         "Bouton « Pourquoi ? » des cartes : déroulé explicatif des étapes, rôles, étape courante et conséquences de l'attente, adapté au circuit de la demande.",
         "Annonces de stagiaires acquittables individuellement avec « J’ai lu », y compris la carte groupée : choix personnel persistant, sans effacer les fiches ni masquer les annonces des collègues.",
-        "Besoins de fournitures et d’entretien adressés au seul responsable de chaque site/module ; avis de réception entretien personnels sur les pages de l’application."
+        "Besoins de fournitures et d’entretien adressés au seul responsable de chaque site/module ; avis de réception entretien personnels sur les pages de l’application.",
+        "Quand le nouvel espace est activé pour le compte, /accueil redirige vers /espace ; les constructeurs des priorités restent partagés."
       ],
       "entry_points": [
         "accueil_bp.accueil",
@@ -328,7 +333,8 @@
         "temps.validation_demandes_absence",
         "temps.validation_fiches",
         "association.produits_entretien",
-        "administration.sites_physiques"
+        "administration.sites_physiques",
+        "interface.espace_vivant"
       ],
       "limitations": []
     },
@@ -926,7 +932,7 @@
         "effacer ma mémoire"
       ],
       "capabilities": [
-        "Page /assistant autonome, sans modification du menu ni de l’interface globale ; modèle choisi parmi ceux des fournisseurs déjà configurés.",
+        "Page /assistant autonome et accès dans la navigation autorisée ; dépôt PDF et mini-dialogue également disponibles sur le nouvel accueil optionnel.",
         "Accès direction, comptabilité, responsables et salariés dont le secteur est Pilotage (nom comparé après suppression des espaces extérieurs, sans distinction de casse). Prestataires externes exclus.",
         "Agent en deux appels JSON maximum : choix d’au plus trois consultations, puis réponse ; outils de recherche filtrée, priorités/horizon du profil, planificateur personnel et lecture des pages du PDF sélectionné.",
         "Planificateur : douze blocs datés maximum, d’aujourd’hui à J+14 inclus ; les rendez-vous conservent leurs horaires. Huit tâches à faire maximum, sans échéance ou avec échéance jusqu’à J+14, retards inclus ; les rendez-vous ne consomment pas ces places.",
@@ -936,7 +942,7 @@
         "Trente souvenirs explicites maximum : préférences jusqu’à suppression, sujets suivis trente jours ; consultation, édition et oubli individuels. « Retiens que… » ajoute un sujet suivi sans appel IA.",
         "Historique et mémoire chiffrés avec la clé de l’installation ; isolés par utilisateur. Un changement de périmètre efface le contexte précédent. Une modification de mémoire réinitialise le dialogue pour ne pas la réinjecter depuis un résumé.",
         "Quota de trente tentatives par utilisateur et jour applicatif, six messages par minute ; bail et révision contre la concurrence et les réponses tardives. Réémission du dernier tour avec le même identifiant ne rappelle pas le fournisseur.",
-        "Boîte de réception sur /assistant uniquement : PDF numériques originaux avec commentaire facultatif ; 16 Mo, 60 pages, 150 000 caractères maximum. Sans OCR : les pages scannées sont exclues de l’analyse et signalées par numéro, les PDF mixtes restent acceptés et conservés en entier ; un scan seul ou sans assez de texte extractible reste refusé.",
+        "Boîte de réception sur /assistant et dépôt depuis le nouvel accueil optionnel : PDF numériques originaux avec commentaire facultatif ; 16 Mo, 60 pages, 150 000 caractères maximum. Sans OCR : les pages scannées sont exclues de l’analyse et signalées par numéro, les PDF mixtes restent acceptés et conservés en entier ; un scan seul ou sans assez de texte extractible reste refusé.",
         "Classification facture, convention de financement, notification de subvention, contrat de travail, arrêt maladie ou autre ; résumé, chiffres et obligations. Champs et échéances confrontés à leurs extraits justificatifs ; dates comparées sur une occurrence complète, sans accepter la sous-chaîne d’une autre date.",
         "Factures : service d’import partagé avec la page Factures, fournisseur par nom/alias ou nouveau, facture à traiter et approbation en attente. Secteur ou direction uniquement sur indication explicite ; aucune écriture comptable créée.",
         "Financements : nom et année financée distincte de la signature ; rapprochement unique exact ou question en cas de correspondance partielle. Nouvelle subvention sous _A classer, statut initial habituel, zéro à deux assignés et étapes datées. Une absence d’année, d’assignation ou d’échéance peut appeler une précision, avec choix explicite de laisser vide les champs facultatifs.",
@@ -952,7 +958,8 @@
         "Priorité : références et calcul habituels du planificateur, zéro/une/deux comparaisons selon les tâches en cours. Réponses humaines obligatoires et aveugles ; incohérences demandées à nouveau sans réévaluer d’anciennes tâches.",
         "Nouveau rendez-vous avec son bloc fixe ; nouvelle tâche placée par le moteur dans les créneaux libres selon horaires, absences et jours fériés. Aucun bloc existant déplacé ; Replanifier dans le module reste une action globale distincte.",
         "Propositions chiffrées, propriétaire et périmètre contrôlés, révision et agenda revérifiés avant exécution ; création, nouveaux blocs et résultat atomiques, rejeu unique après double clic/coupure. Correspondance métier signalée et création distincte à confirmer.",
-        "Dix propositions actives maximum, validité sept jours, vingt dernières affichées. Confirmations sans appel IA et possibles après retrait de la clé ; les quotas sont ceux du dialogue. Sauvegarde et rechiffrement de restauration couvrent assistant_actions."
+        "Dix propositions actives maximum, validité sept jours, vingt dernières affichées. Confirmations sans appel IA et possibles après retrait de la clé ; les quotas sont ceux du dialogue. Sauvegarde et rechiffrement de restauration couvrent assistant_actions.",
+        "Sources partagées ajoutées explicitement : trois documents Markdown et un projet privé ; citations C1… et révisions contrôlées avant envoi/restitution. Un retrait de participation invalide le contexte antérieur."
       ],
       "entry_points": [
         "assistant_bp.assistant",
@@ -1006,7 +1013,9 @@
           "planificateur_creation.py",
           "schema_assistant_actions.py",
           "migrations/0086_assistant_actions.py",
-          "static/js/assistant_actions.js"
+          "static/js/assistant_actions.js",
+          "espaces_travail.py",
+          "static/js/assistant_contextes.js"
         ],
         "templates": [
           "templates/assistant.html"
@@ -1021,7 +1030,8 @@
           "tests/test_assistant.py",
           "tests/test_assistant_reception.py",
           "tests/test_assistant_reception_retours.py",
-          "tests/test_assistant_actions.py"
+          "tests/test_assistant_actions.py",
+          "tests/test_espaces_travail.py"
         ],
         "docs": [
           "docs/assistant-personnel.md"
@@ -1051,7 +1061,8 @@
         "Justificatif principal préexistant jamais écrasé ; son absence est la seule condition d’un ajout au champ existant, sinon création d’un sous-élément.",
         "Ni mémoire oubliée ni réexamen documentaire ne suppriment un PDF ou une donnée métier ; après classement, les corrections se font dans les modules habituels.",
         "Aucun outil IA ne supprime de dépôt ; seule l’action explicite de son propriétaire est autorisée. La suppression personnelle ne supprime jamais les factures, subventions, contrats ni leurs copies de pièces.",
-        "Les tâches et rendez-vous sont toujours créés pour le compte courant ; aucun user_id ni rang de priorité libre issu du modèle. L’exécution est indivisible et idempotente par proposition."
+        "Les tâches et rendez-vous sont toujours créés pour le compte courant ; aucun user_id ni rang de priorité libre issu du modèle. L’exécution est indivisible et idempotente par proposition.",
+        "L’ajout des entrées de bibliothèque/projets à la navigation préserve les souvenirs antérieurs ; les participations réelles restent intégrées au périmètre et leur retrait invalide le contexte."
       ],
       "extension_points": [
         "Ajouter un traitement à la liste fermée avec ses validations, droits et tests négatifs ; préserver les circuits existants et les dossiers déjà saisis.",
@@ -1068,7 +1079,10 @@
         "association.subventions_documents",
         "rh.contrats_dossier",
         "administration.stockage_documents",
-        "association.planificateur_personnel"
+        "association.planificateur_personnel",
+        "interface.espace_vivant",
+        "interface.bibliotheque_documentaire",
+        "association.projets_partages"
       ],
       "limitations": [
         "Texte extractible requis ; contrôle heuristique des pages scannées, exclues et signalées. Les annexes scannées sont conservées mais inconnues du modèle ; aucun OCR ni certification de provenance.",
@@ -1078,6 +1092,179 @@
         "Réceptions privées : un salarié Pilotage transmet manuellement son PDF à un gestionnaire s’il ne peut pas créer le dossier. Aucune notification email automatique.",
         "Après création ou rattachement, les corrections se font dans les modules métiers ; aucun outil d’édition ou de suppression générale proposé au modèle.",
         "Premier lot d’actions limité aux rendez-vous et tâches personnels : ni facture ni étape de dossier préparée depuis le dialogue, ni invitation ou notification externe. Le moteur ne réorganise pas les blocs existants lors de cette création."
+      ]
+    },
+    {
+      "id": "interface.espace_vivant",
+      "title": "Accueil vivant, introduction et menu hybride",
+      "purpose": "Présenter quatre aperçus utiles et ouvrir les modules complets dans une ossature persistante.",
+      "example_requests": [
+        "Accueil vivant, introduction et menu hybride"
+      ],
+      "capabilities": [
+        "Option espace_vivant_actif désactivée par défaut ; direction, comptabilité, responsables et salariés Pilotage sur ordinateur. Les autres salariés, y compris délégués, et les téléphones gardent le menu classique.",
+        "Bonjour et logo pendant cinq secondes après connexion ; synthèse du secteur au premier accès quotidien avec acquittement personnel. Présences prévues ou horaires renseignés distingués ; motifs et commentaires d’absence toujours masqués.",
+        "Deux colonnes de quatre briques ; droits et urgences réelles avant période du mois, repère saisonnier, travail récent et découverte. Liens vers les modules natifs, sans réimplémenter les circuits.",
+        "Briques non urgentes renouvelables toutes les 90 secondes ; un groupe de modules à la fois, renouvelé toutes les deux minutes. Rotation suspendue pendant le survol, la sélection, l’ouverture d’un module, dans un onglet masqué, avec la réduction des animations ou quand l’espace est figé. Épingles individuelles et actualisation manuelle.",
+        "Au quotidien démarre replié ; favoris visibles en liste. Choix direct d’un groupe et flèches de navigation. Jusqu’à trois liens mis en avant ; les autres se déplient sur demande. Un groupe à un seul lien affiche directement ce lien. La rotation attend la fin de la navigation clavier ou de la consultation des autres liens.",
+        "Favoris explicites et fréquence personnelle sur trente jours inclusifs, dédoublonnage des visites à dix minutes. Un favori appris retiré peut être masqué ; reprise récente et rapprochement budget/subventions/bilans.",
+        "Cadre de même origine avec pages natives, scripts et CSRF inchangés ; historique du module dans l’URL et ouverture indépendante possible. Plein écran demandé sur clic, sortie par Échap ou par le bouton de l’en-tête.",
+        "Dépôt PDF avec commentaire et mini-dialogue via les API de l’assistant existant ; aucun appel IA pour la disposition ou la navigation."
+      ],
+      "entry_points": [
+        "espace_bp.accueil",
+        "espace_bp.etat",
+        "espace_bp.preferences",
+        "espace_bp.visite",
+        "espace_bp.equipe_vue",
+        "espace_bp.equipe",
+        "espace_bp.priorites"
+      ],
+      "implementation": {
+        "route_files": [
+          "blueprints/espace.py"
+        ],
+        "service_files": [
+          "espace_vivant.py",
+          "interface_flux.py",
+          "navigation.py",
+          "app_options.py",
+          "schema_espaces.py",
+          "migrations/0092_espaces_travail.py",
+          "static/js/espace_vivant.js",
+          "static/js/espace_module.js",
+          "static/css/espace_vivant.css"
+        ],
+        "templates": [
+          "templates/espace/accueil.html",
+          "templates/espace/equipe.html",
+          "templates/espace/priorites.html",
+          "templates/base.html"
+        ],
+        "tables": [
+          "espace_preferences",
+          "espace_visites"
+        ],
+        "tests": [
+          "tests/test_espace_vivant.py",
+          "tests/espace_vivant_frontend_checks.cjs",
+          "tests/test_interface_flux.py"
+        ],
+        "docs": [
+          "docs/espace-vivant.md"
+        ]
+      },
+      "access": {
+        "summary": "Option active, éligibilité assistant, ordinateur et préférence personnelle ; aucun droit métier supplémentaire.",
+        "scope": "Données du compte, équipe personnelle et actions déjà autorisées.",
+        "conditions": [
+          "Session active et contrôles serveur sur chaque requête."
+        ],
+        "sources": [
+          "blueprints/espace.py",
+          "espace_vivant.py"
+        ]
+      },
+      "invariants": [
+        "Les modules décident toujours des droits et des mutations ; aucun circuit financier ou RH contourné.",
+        "Seuls endpoint, jour et fréquence sont conservés dans les visites ; aucun texte de recherche ni identifiant de dossier.",
+        "La synthèse d’équipe ne constitue ni pointage ni confirmation d’une présence effective."
+      ],
+      "extension_points": [
+        "Compléter les briques après essais locaux en conservant les droits des modules natifs."
+      ],
+      "related_features": [
+        "interface.navigation",
+        "interface.accueil_flux",
+        "interface.assistant_personnel",
+        "temps.equipe_hebdomadaire",
+        "association.projets_partages",
+        "interface.bibliotheque_documentaire"
+      ],
+      "limitations": [
+        "La grille quotidienne reprend lundi–vendredi ; message de repli le week-end.",
+        "Aucun rafraîchissement automatique des données métier ; règles calendaires initiales non personnalisables par centre.",
+        "Le plein écran automatique sans geste humain ne peut pas être garanti par un navigateur."
+      ]
+    },
+    {
+      "id": "interface.bibliotheque_documentaire",
+      "title": "Bibliothèque commune de textes Markdown",
+      "purpose": "Organiser des références par catégorie et les sélectionner explicitement pour une question IA.",
+      "example_requests": [
+        "Bibliothèque commune de textes Markdown"
+      ],
+      "capabilities": [
+        "Création et modification direction/comptabilité ; lecture par les utilisateurs de l’assistant, dont Pilotage.",
+        "Quatre niveaux de catégories, titre, résumé, source et version/date ; saisie ou import Markdown UTF-8 de 60 Ko, texte limité à 60 000 caractères, téléchargement texte.",
+        "Trois documents et un projet maximum dans une question ; chapitre de 16 000 caractères au plus et contexte total borné à 28 000 caractères sérialisés. Sources serveur C1, C2… et contrôle des révisions avant chaque phase et avant restitution.",
+        "Contenus chiffrés en SQLite ; schéma initial, migration 0092 et rechiffrement de restauration communs."
+      ],
+      "entry_points": [
+        "espaces_bp.bibliotheque",
+        "espaces_bp.bibliotheque_nouveau",
+        "espaces_bp.bibliotheque_document",
+        "espaces_bp.bibliotheque_modifier",
+        "espaces_bp.bibliotheque_markdown",
+        "espaces_bp.contextes_disponibles"
+      ],
+      "implementation": {
+        "route_files": [
+          "blueprints/espaces.py"
+        ],
+        "service_files": [
+          "espaces_travail.py",
+          "schema_espaces.py",
+          "migrations/0092_espaces_travail.py",
+          "assistant_stockage.py",
+          "assistant_agent.py",
+          "resilience.py",
+          "static/js/assistant_contextes.js",
+          "static/css/espaces.css"
+        ],
+        "templates": [
+          "templates/espaces/bibliotheque.html",
+          "templates/espaces/document.html",
+          "templates/espaces/document_form.html",
+          "templates/assistant.html"
+        ],
+        "tables": [
+          "bibliotheque_documents"
+        ],
+        "tests": [
+          "tests/test_espaces_travail.py"
+        ],
+        "docs": [
+          "docs/espace-vivant.md"
+        ]
+      },
+      "access": {
+        "summary": "Lecture selon l’accès réel à l’assistant ; écriture exclusivement direction/comptabilité.",
+        "scope": "Références communes du centre ; sélection explicite par question.",
+        "conditions": [
+          "Session active et contrôles serveur sur chaque requête."
+        ],
+        "sources": [
+          "blueprints/espaces.py",
+          "espaces_travail.py"
+        ]
+      },
+      "invariants": [
+        "Texte échappé, aucun HTML exécuté, aucun téléchargement d’URL par le serveur.",
+        "Une page ancienne ne peut pas écraser une nouvelle révision ; modification pendant l’appel IA refuse le retour.",
+        "Ni convention collective préchargée ni certification automatique de version juridique."
+      ],
+      "extension_points": [
+        "Compléter les briques après essais locaux en conservant les droits des modules natifs."
+      ],
+      "related_features": [
+        "interface.assistant_personnel",
+        "association.projets_partages",
+        "administration.resilience_hors_ligne"
+      ],
+      "limitations": [
+        "Première version limitée à 500 documents ; pas de suppression, historique éditorial, OCR ou index vectoriel.",
+        "Les textes sélectionnés sont transmis au fournisseur configuré ; la bibliothèque n’est pas chargée intégralement."
       ]
     }
   ]

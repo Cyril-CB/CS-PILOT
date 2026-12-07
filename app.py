@@ -354,6 +354,8 @@ from blueprints.propositions import propositions_bp
 from blueprints.identite_centre import identite_centre_bp
 from blueprints.stagiaires import stagiaires_bp
 from blueprints.accueil import accueil_bp
+from blueprints.espaces import espaces_bp
+from blueprints.espace import espace_bp
 
 app.register_blueprint(auth)
 app.register_blueprint(accueil_bp)
@@ -419,6 +421,8 @@ app.register_blueprint(recherche_bp)
 app.register_blueprint(propositions_bp)
 app.register_blueprint(identite_centre_bp)
 app.register_blueprint(stagiaires_bp)
+app.register_blueprint(espaces_bp)
+app.register_blueprint(espace_bp)
 
 
 @app.context_processor
@@ -476,7 +480,9 @@ def inject_static_version():
     """
     empreintes = {}
     for nom in ('css/style.css', 'css/approvisionnement.css', 'js/flux.js', 'js/propositions.js',
-                'css/assistant.css', 'js/assistant.js', 'js/assistant_reception.js', 'js/assistant_actions.js'):
+                'css/assistant.css', 'js/assistant.js', 'js/assistant_reception.js', 'js/assistant_actions.js',
+                'css/espaces.css', 'css/espace_vivant.css', 'js/espace_vivant.js', 'js/assistant_contextes.js',
+                'js/espace_module.js'):
         chemin = os.path.join(app.static_folder, nom)
         try:
             empreintes[nom] = str(int(os.path.getmtime(chemin)))
@@ -685,6 +691,10 @@ def inject_interface_flux():
     try:
         import interface_flux
         contexte = dict(interface_flux.contexte())
+        from assistant_stockage import acces_autorise
+        from contextlib import closing
+        with closing(get_db()) as conn:
+            contexte['ui_assistant_autorise'] = bool(session.get('user_id') and acces_autorise(conn, session))
         if contexte.get('ui_flux'):
             contexte['flux_infos'] = interface_flux.flux_infos_page()
         return contexte

@@ -8,6 +8,8 @@
     const question = byId('assistantQuestion');
     const csrf = document.querySelector('meta[name="csrf-token"]');
     let selectedDocument = null;
+    let selectedContexts = {};
+    root.addEventListener('assistant:contextes', e => { selectedContexts = e.detail; });
     root.addEventListener('assistant:document', e => {
         selectedDocument = e.detail.id;
         byId('assistantDocumentSelection').hidden = !selectedDocument;
@@ -146,6 +148,7 @@
         try {
             const payload = {message, model: model.value, request_id: requestId()};
             if (selectedDocument) payload.document_id = selectedDocument;
+            if (selectedContexts.documents || selectedContexts.projet) payload.contextes = selectedContexts;
             const data = await api(root.dataset.message, 'POST', payload);
             if (turn !== generation) return;
             question.value = ''; render(data);

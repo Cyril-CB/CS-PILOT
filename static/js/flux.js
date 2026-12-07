@@ -248,10 +248,16 @@
             fetch('/api/search', {
                 method: 'POST', headers: {'Content-Type': 'application/json'},
                 body: JSON.stringify({query: q})
-            }).catch(function () {}).then(function () { window.location = r.url; });
+            }).catch(function () {}).then(function () { naviguer(r.url); });
             return;
         }
-        window.location = r.url;
+        naviguer(r.url);
+    }
+
+    function naviguer(url) {
+        fermerPalette(); fermerEnsemble();
+        if (typeof window.cspilotEspaceOuvrir === 'function') window.cspilotEspaceOuvrir(url);
+        else window.location = url;
     }
 
     function chargerSuggestions(q, numero) {
@@ -523,7 +529,7 @@
                 annulerEntree();
                 if (p.g.pages.length === 1 || latch === p.g.id) {
                     noterUsage(p.g.id);
-                    window.location = p.g.pages[0].lien;
+                    naviguer(p.g.pages[0].lien);
                 } else {
                     latch = p.g.id;
                     dessinerEnsemble();
@@ -596,6 +602,9 @@
             // vole pas la touche : les modales du reste de l'application posent
             // leur propre écouteur et sont visibles à ce moment-là.
             if (document.querySelector('.modal-overlay[style*="flex"]')) return;
+            // Le nouvel espace possède son menu permanent. Échap reste libre
+            // pour la sortie native du plein écran ; la palette se ferme plus haut.
+            if (typeof window.cspilotEspaceOuvrir === 'function') return;
             e.preventDefault();
             ouvrirEnsemble();
             return;

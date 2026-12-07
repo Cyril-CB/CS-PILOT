@@ -1588,6 +1588,85 @@
         "Aucun stock, calendrier, transport, envoi SMTP, achat fournisseur automatique ni écriture comptable.",
         "Réception pour une demande entière ; les manquants sont un commentaire, sans gestion de reliquat."
       ]
+    },
+    {
+      "id": "association.projets_partages",
+      "title": "Projets privés à participants choisis",
+      "purpose": "Partager objectifs, documents de référence et planning avec une équipe explicitement choisie.",
+      "example_requests": [
+        "Projets privés à participants choisis"
+      ],
+      "capabilities": [
+        "Création par les utilisateurs de l’assistant ; invitation du personnel interne actif, dont des salariés gardant le menu classique. Aucune direction ajoutée par défaut.",
+        "Créateur gestionnaire des paramètres et participants ; tous les participants peuvent ajouter des étapes, les terminer ou rouvrir, et ajouter des références ou documents Markdown partagés.",
+        "Début/fin, statut et archive ; étapes avec date, heure et participant référent. Aucun ajout dans les planificateurs personnels.",
+        "Références à la bibliothèque, plusieurs subventions et bénévoles, résolues selon les droits du lecteur ; notes Markdown et liens HTTPS sans récupération réseau.",
+        "Contexte IA sur choix explicite, dans la conversation personnelle. Les suggestions ne publient ni étape, document, invitation ni notification. Retrait du projet du périmètre assistant effaçant les anciens échanges et souvenirs associés.",
+        "Projets chiffrés en SQLite, adhésions distinctes et contrôles de révision sur les mutations ; sauvegarde et rechiffrement couverts."
+      ],
+      "entry_points": [
+        "espaces_bp.projets",
+        "espaces_bp.projet_page"
+      ],
+      "implementation": {
+        "route_files": [
+          "blueprints/espaces.py"
+        ],
+        "service_files": [
+          "espaces_travail.py",
+          "schema_espaces.py",
+          "migrations/0092_espaces_travail.py",
+          "assistant_stockage.py",
+          "static/css/espaces.css"
+        ],
+        "templates": [
+          "templates/espaces/projets.html",
+          "templates/espaces/projet.html",
+          "templates/espaces/_projet_champs.html"
+        ],
+        "tables": [
+          "projets",
+          "projet_membres"
+        ],
+        "tests": [
+          "tests/test_espaces_travail.py"
+        ],
+        "docs": [
+          "docs/espace-vivant.md"
+        ]
+      },
+      "access": {
+        "summary": "Personnel interne actif, lecture et contribution uniquement comme participant ; paramètres réservés au créateur. Directeur non invité refusé.",
+        "scope": "Projets auxquels le compte participe ; références de modules dans leurs périmètres d’origine.",
+        "conditions": [
+          "Session active et contrôles serveur sur chaque requête."
+        ],
+        "sources": [
+          "blueprints/espaces.py",
+          "espaces_travail.py"
+        ]
+      },
+      "invariants": [
+        "Aucune appartenance implicite ni extension des droits métier par le projet.",
+        "Un compte retiré ou désactivé perd son accès ; réponses tardives après retrait refusées.",
+        "Planning partagé indépendant des agendas privés ; aucune notification externe automatique."
+      ],
+      "extension_points": [
+        "Compléter les briques après essais locaux en conservant les droits des modules natifs."
+      ],
+      "related_features": [
+        "interface.espace_vivant",
+        "interface.bibliotheque_documentaire",
+        "interface.assistant_personnel",
+        "association.subventions_suivi",
+        "association.benevoles_repertoire",
+        "association.planificateur_personnel"
+      ],
+      "limitations": [
+        "50 participants créateur compris, 50 étapes, 50 références, 100 projets affichés par utilisateur.",
+        "Premières bases : pas d’édition détaillée/suppression des contributions ni de discussion de groupe ; gestionnaire non transférable si désactivé.",
+        "Les documents de bibliothèque référencés ne sont pas injectés automatiquement dans le contexte IA."
+      ]
     }
   ]
 }

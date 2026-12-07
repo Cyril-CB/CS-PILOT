@@ -449,7 +449,8 @@
         "Gestion de vue_mensuelle_afficher_horaires et mon_equipe_masquer_motifs_absence_salaries, inactives par défaut.",
         "Gestion de interface_sans_menu_active, active par défaut ; l’éligibilité par rôle/délégation et la préférence utilisateur sont traitées par l’interface.",
         "Gestion de generation_contrats_responsable_autorise et budget_previsionnel_responsable_autorise, actives par défaut.",
-        "Lecture des valeurs via get_option_bool et stockage chiffré dans app_settings."
+        "Lecture des valeurs via get_option_bool et stockage chiffré dans app_settings.",
+        "Option espace_vivant_actif désactivée par défaut pour les essais locaux ; cohorte direction/comptabilité/responsables/Pilotage sur ordinateur, autres comptes et téléphones classiques."
       ],
       "entry_points": [
         "administration_bp.options"
@@ -506,7 +507,8 @@
         "interface.navigation",
         "interface.recherche",
         "rh.generation_contrats",
-        "temps.demandes_conges"
+        "temps.demandes_conges",
+        "interface.espace_vivant"
       ],
       "limitations": [
         "Cette page contient les six options déclarées dans OPTION_DEFINITIONS ; elle n’installe pas de code ni de nouveau module."
@@ -1075,7 +1077,8 @@
         "Vérification et rechiffrement des paramètres secrets sans modifier les traces historiques du digest ; parametres_verifies compte seulement les valeurs déchiffrées.",
         "Sauvegarde possible sans Git ; la provenance d’une version isolée vient de REVISION-SOURCES.txt, sans confondre le dépôt parent avec le code exécuté.",
         "Conversation, mémoire et métadonnées de réception chiffrées sont vérifiées et rechiffrées en restauration ; les PDF reçus sont inclus dans documents et leurs références contrôlées.",
-        "La migration 0086 et le schéma neuf couvrent assistant_actions ; les propositions et résultats chiffrés sont contrôlés et rechiffrés avec les autres contenus privés de l’assistant."
+        "La migration 0086 et le schéma neuf couvrent assistant_actions ; les propositions et résultats chiffrés sont contrôlés et rechiffrés avec les autres contenus privés de l’assistant.",
+        "Migration 0092 : diagnostic des tables bibliothèque/projets/préférences/visites, copie SQLite complète et rechiffrement des contenus documentaires, projets et préférences avec la nouvelle clé de restauration."
       ],
       "entry_points": [],
       "implementation": {
@@ -1147,7 +1150,9 @@
         "administration.sauvegardes_ponctuelles",
         "administration.stockage_documents",
         "interface.digest_direction",
-        "interface.propositions_amelioration"
+        "interface.propositions_amelioration",
+        "interface.bibliotheque_documentaire",
+        "association.projets_partages"
       ],
       "limitations": [
         "L’archive exclut code, environnement virtuel, infrastructure, logs et sauvegardes précédentes ; elle ne sauvegarde pas le VPS OVH.",

@@ -1,0 +1,9 @@
+{% extends 'base.html' %}
+{% block title %}Projets partagés — CS-PILOT{% endblock %}
+{% block content %}{% include 'espaces/_style.html' %}
+<header class="esp-entete"><div><p class="esp-surtitre">Construire ensemble</p><h1>Mes projets partagés</h1><p>Une équipe choisie, des documents de référence et un planning commun.</p></div></header>
+<div class="esp-cartes">{% for p in projets %}<article class="section esp-carte"><span class="esp-tag">{{ {'preparation':'En préparation','en_cours':'En cours','termine':'Terminé','archive':'Archivé'}[p.statut] }}</span><h2>{{ p.titre }}</h2><p>{{ p.description|truncate(240) }}</p>
+<small>{{ p.debut or 'Début à préciser' }}{% if p.fin %} → {{ p.fin }}{% endif %} · {{ p.etapes|length }} étape(s)</small>
+<a href="{{ url_for('espaces_bp.projet_page', projet_id=p.id) }}" class="btn btn-secondary">Ouvrir le projet</a></article>{% else %}<section class="section esp-vide"><h2>Un espace pour chaque projet</h2><p>Vos projets apparaîtront ici dès leur création ou votre ajout parmi les participants.</p></section>{% endfor %}</div>
+{% if creation %}<details class="section esp-creation"><summary>＋ Créer un projet</summary><form method="post" class="esp-form">{% set projet = none %}{% include 'espaces/_projet_champs.html' %}<button class="btn btn-primary" type="submit">Créer le projet privé</button></form></details>{% endif %}
+{% endblock %}

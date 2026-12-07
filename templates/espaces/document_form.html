@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% block title %}Document de bibliothèque — CS-PILOT{% endblock %}
+{% block content %}{% include 'espaces/_style.html' %}
+<header class="esp-entete"><div><p class="esp-surtitre">Bibliothèque commune</p><h1>{{ 'Modifier le document' if document else 'Ajouter un document' }}</h1></div>
+<a href="{{ url_for('espaces_bp.bibliotheque') }}" class="btn btn-secondary">Bibliothèque</a></header>
+<form method="post" enctype="multipart/form-data" class="section esp-form">
+{% if document %}<input type="hidden" name="revision" value="{{ document.revision }}">{% endif %}
+<div class="esp-deux"><div><label for="docTitre">Titre</label><input id="docTitre" name="titre" maxlength="160" value="{{ document.titre if document else '' }}" required></div>
+<div><label for="docCategorie">Catégorie / sous-catégorie</label><input id="docCategorie" name="categorie" maxlength="150" placeholder="RH / Convention collective" value="{{ document.categorie if document else '' }}" required></div></div>
+<label for="docResume">Résumé du contenu</label><textarea id="docResume" name="resume" maxlength="1500" rows="3" required>{{ document.resume if document else '' }}</textarea>
+<div class="esp-deux"><div><label for="docSource">Référence de la source</label><input id="docSource" name="source" maxlength="300" placeholder="Éditeur, lien ou référence du texte" value="{{ document.source if document else '' }}"></div>
+<div><label for="docVersion">Date ou version de la source</label><input id="docVersion" name="version" maxlength="100" placeholder="Ex. : texte en vigueur au 01/12/2026" value="{{ document.version if document else '' }}"></div></div>
+<label for="docTexte">Texte Markdown</label><textarea id="docTexte" name="texte" rows="18" maxlength="60000" class="esp-mono">{{ document.texte if document else '' }}</textarea>
+<p class="esp-note">Ou importez un fichier .md en UTF-8 (60 Ko maximum), en laissant le texte vide. Pour les questions IA, préférez des chapitres de moins de 16 000 caractères.</p>
+<label for="docFichier">Fichier Markdown facultatif</label><input id="docFichier" type="file" name="fichier" accept=".md,text/markdown,text/plain">
+<div class="esp-actions"><button class="btn btn-primary" type="submit">Enregistrer</button><a href="{{ url_for('espaces_bp.bibliotheque') }}" class="btn btn-secondary">Annuler</a></div>
+</form>{% endblock %}

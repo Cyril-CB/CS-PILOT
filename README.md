@@ -425,16 +425,23 @@ accessibles dans leurs modules.
 
 ### Assistant personnel — première version
 
+Une première version du [nouvel espace de travail](docs/espace-vivant.md) est
+disponible pour les essais locaux, désactivée par défaut dans les options.
+Elle ajoute un accueil à briques pour les profils de gestion et Pilotage sur
+ordinateur, une bibliothèque Markdown commune et des projets privés à
+participants choisis. Les téléphones et les autres salariés gardent le menu
+classique. Bibliothèque et projets sont également accessibles séparément.
+
 La page directe `/assistant` propose un dialogue avec les modèles configurés,
 des consultations de CSPILOT et une petite mémoire personnelle. Elle est ouverte
 à la direction, la comptabilité, aux responsables et aux salariés du secteur
-Pilotage, dans leurs périmètres actuels. Les menus restent inchangés.
+Pilotage, dans leurs périmètres actuels. Des accès dédiés sont proposés dans les menus autorisés.
 Le lot 4 ajoute une boîte de réception de PDF numériques originaux : commentaire
 facultatif, résumé, précisions et créations dans les circuits existants selon
 les droits du compte. Les annexes scannées sont conservées et signalées comme
 non analysées ; les scans seuls restent exclus. Un dépôt personnel peut être
 supprimé sans toucher aux dossiers et pièces créés. Les informations déjà présentes
-sont conservées. La réception reste uniquement sur la page assistant.
+sont conservées. Le nouvel accueil optionnel permet aussi le dépôt, avec poursuite sur la page assistant.
 [Accès, mémoire, limites et fonctionnement](docs/assistant-personnel.md).
 Le lot 5 permet de préparer un rendez-vous ou une tâche dans la conversation,
 de relire/modifier la proposition puis de confirmer sa création personnelle.

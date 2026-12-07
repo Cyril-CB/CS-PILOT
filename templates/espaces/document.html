@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% block title %}{{ document.titre }} — Bibliothèque{% endblock %}
+{% block content %}{% include 'espaces/_style.html' %}
+<header class="esp-entete"><div><p class="esp-surtitre">{{ document.categorie }}</p><h1>{{ document.titre }}</h1></div>
+<a href="{{ url_for('espaces_bp.bibliotheque') }}" class="btn btn-secondary">Bibliothèque</a></header>
+<section class="section"><p class="esp-resume">{{ document.resume }}</p>
+<p class="esp-note">Source : {{ document.source or 'non renseignée' }} · {{ document.version or 'Version non renseignée' }} · Révision {{ document.revision }}</p>
+<div class="esp-actions"><a href="{{ url_for('assistant_bp.assistant', bibliotheque=document.id) }}" class="btn btn-primary">Ajouter au contexte de l’assistant</a>
+<a href="{{ url_for('espaces_bp.bibliotheque_markdown', doc_id=document.id) }}" class="btn btn-secondary" download>Télécharger le Markdown</a>
+{% if peut_modifier %}<a href="{{ url_for('espaces_bp.bibliotheque_modifier', doc_id=document.id) }}" class="btn btn-secondary">Modifier</a>{% endif %}</div></section>
+<section class="section"><h2>Texte de référence</h2><pre class="esp-texte">{{ document.texte }}</pre></section>
+{% endblock %}

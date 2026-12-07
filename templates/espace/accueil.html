@@ -1,0 +1,82 @@
+{% extends 'base.html' %}
+{% block title %}Mon espace — CS-PILOT{% endblock %}
+{% block content %}
+<div id="flxSocle" data-carte="{{ nav_carte|tojson|forceescape }}" data-initiales="{{ nav_identite.initiales }}"
+     data-accueil="{{ url_for('espace_bp.accueil') }}" data-recherche-url="{{ url_for('recherche_bp.api_search_suggestions') }}"
+     data-proposition-url="{{ url_for('propositions_bp.nouvelle') }}" data-recherche-globale="{{ '1' if nav_recherche_globale else '0' }}"></div>
+<div id="espaceVivant" data-etat="{{ url_for('espace_bp.etat') }}" data-preferences="{{ url_for('espace_bp.preferences') }}"
+     data-visite="{{ url_for('espace_bp.visite') }}" data-equipe-vue="{{ url_for('espace_bp.equipe_vue') }}"
+     data-accueil="{{ url_for('espace_bp.accueil') }}" data-assistant="{{ url_for('assistant_bp.assistant') }}"
+     data-assistant-etat="{{ url_for('assistant_bp.etat') }}" data-message="{{ url_for('assistant_bp.message') }}"
+     data-document="{{ url_for('assistant_bp.deposer_document') }}" data-user="{{ session.user_id }}" data-date-texte="{{ date_texte }}" data-bonjour="{{ '1' if bonjour else '0' }}">
+    <header class="ev-entete">
+        <a class="ev-marque" href="{{ url_for('espace_bp.accueil') }}"><img src="{{ url_for('static',filename='img/petit-logo.png') }}" alt=""><span>CS<span class="ev-accent">PILOT</span><small>La plateforme des centres sociaux</small></span></a>
+        <div class="flx-recherche ev-recherche"><form class="flx-barre" id="flxBarre" role="search" autocomplete="off" onsubmit="return false;"><span aria-hidden="true">⌕</span><input type="search" id="flxChamp" name="cspilot_navigation_query" autocomplete="off" data-lpignore="true" data-1p-ignore="true" aria-label="Rechercher une page ou une information" placeholder="Que voulez-vous faire ?"><kbd>Ctrl K</kbd></form></div>
+        <div class="ev-identite"><a href="{{ url_for('accueil_bp.mon_espace') }}" title="Mon espace personnel"><span>{{ session.prenom }} {{ session.nom }}<small>{{ nav_identite.fonction }}</small></span><b>{{ nav_identite.initiales }}</b></a>
+        <button type="button" class="ev-icone" id="themeToggle" onclick="toggleTheme()" title="Changer le thème">☀</button>
+        <button type="button" class="ev-icone" id="evPleinEcran" title="Passer en plein écran" aria-label="Passer en plein écran">⛶</button>
+        <a class="ev-icone" href="{{ url_for('auth.logout') }}" title="Déconnexion">⎋</a></div>
+    </header>
+    <aside class="ev-gauche" aria-label="Navigation principale">
+        <a class="ev-accueil" href="{{ url_for('espace_bp.accueil') }}">◈ <span>Mon espace</span><small>Aujourd’hui</small></a>
+        <section><h2>Mes favoris <span>30 jours</span></h2><div id="evFavoris"></div><p class="ev-aide" id="evFavorisVide">Épinglez une page. Vos habitudes feront aussi remonter vos raccourcis.</p></section>
+        <details class="ev-menu-repliable" id="evMenuQuotidien">
+            <summary>Au quotidien</summary>
+            <nav id="evQuotidien" aria-label="Au quotidien"></nav>
+        </details>
+        <section class="ev-modules" id="evModules" aria-label="Modules" hidden>
+            <div class="ev-modules-commandes" id="evModulesCommandes">
+                <select id="evChoisirGroupe" aria-label="Tous les modules"></select>
+                <button type="button" id="evGroupePrecedent" title="Groupe précédent" aria-label="Groupe précédent">‹</button>
+                <button type="button" id="evGroupeSuivant" title="Groupe suivant" aria-label="Groupe suivant">›</button>
+            </div>
+            <h2 id="evGroupeTitre"></h2>
+            <nav id="evGroupeLiens" aria-label="Modules mis en avant"></nav>
+            <details class="ev-menu-repliable" id="evGroupeAutres">
+                <summary>Autres liens du groupe</summary>
+                <nav id="evGroupeAutresLiens" aria-label="Autres liens du groupe"></nav>
+            </details>
+        </section>
+        <div class="ev-pied-menu"><a href="{{ url_for('propositions_bp.nouvelle') }}">Proposer une amélioration</a><button type="button" onclick="basculerInterface(false)">Revenir au menu classique</button></div>
+    </aside>
+    <main class="ev-centre" id="evCentre">
+        <div id="evAccueil">
+            <header class="ev-salutation"><div><p class="ev-surtitre">{{ date_texte }} · Votre espace de travail</p><h1>Bonjour {{ session.prenom }}<span class="ev-accent">.</span></h1><p id="evContexte">{{ etat.temporalite.titre }}</p></div><div class="ev-outils"><button type="button" id="evFiger" aria-pressed="false">◇ Figer l’espace</button><button type="button" id="evActualiser" title="Actualiser les données">↻ <span>Actualiser</span></button></div></header>
+            <div id="evAnnonces"></div>
+            <div class="ev-fil"><span><i></i> À portée de main</span><a href="{{ url_for('espace_bp.priorites') }}">Toutes mes priorités ›</a></div>
+            <div class="ev-briques" id="evBriques" aria-label="Aperçus de mon travail"></div>
+            <div class="ev-bas"><span id="evSaison">{{ etat.temporalite.saison }}</span><span>Des aperçus utiles. Vos modules restent complets.</span></div>
+        </div>
+        <section id="evModule" class="ev-module" hidden aria-label="Module actif"><header><button type="button" id="evModuleFermer">← Mon espace</button><strong id="evModuleTitre">Module</strong><a id="evModuleIndependant" href="{{ url_for('espace_bp.accueil') }}" target="_blank" rel="noopener" title="Ouvrir dans un onglet indépendant">Ouvrir à part ›</a></header><p id="evModuleChargement" role="status" hidden>Chargement du module…</p><iframe id="evModuleCadre" title="Module CSPILOT" referrerpolicy="same-origin"></iframe></section>
+        <p id="evErreur" class="ev-erreur" role="alert" hidden></p>
+    </main>
+    <aside class="ev-droite" aria-label="Assistant personnel et boîte de réception">
+        <header><span class="ev-etincelle" aria-hidden="true">✦</span><div><h2>Mon second cerveau</h2><p>Un coup de main, à tout moment.</p></div><a href="{{ url_for('assistant_bp.assistant') }}" title="Ouvrir l’assistant complet">›</a></header>
+        <label class="ev-modele" for="evModele">Mon modèle</label><select id="evModele" {% if not models %}disabled{% endif %}>{% for m in models %}<option value="{{ m.id }}">{{ m.provider_name }} — {{ m.label }}</option>{% else %}<option>Aucun fournisseur configuré</option>{% endfor %}</select>
+        <form id="evDepot" class="ev-depot" method="post" enctype="multipart/form-data" action="{{ url_for('assistant_bp.deposer_document') }}" autocomplete="off">
+            <label for="evFichier" class="ev-depot-cible" id="evZoneDepot"><span aria-hidden="true">↓</span><strong>Un document à traiter ?</strong><small>Déposez un PDF ou cliquez ici</small><input type="file" id="evFichier" name="fichier" accept=".pdf,application/pdf" required></label>
+            <p class="ev-aide">PDF original avec du texte · 16 Mo max.<br>Les annexes scannées sont conservées et signalées.</p>
+            <label for="evCommentaire">Une précision ? <span>Facultatif</span></label><textarea id="evCommentaire" name="commentaire" rows="2" maxlength="2000" placeholder="Secteur, consigne, contexte…"></textarea>
+            <button type="submit" id="evDeposer">{{ 'Déposer et analyser' if models else 'Déposer le PDF' }} <span>›</span></button>
+            <p id="evDepotStatut" class="ev-aide" role="status"></p>
+            <div id="evDepotResultat"></div>
+        </form>
+        <section class="ev-mini-chat"><div class="ev-mini-titre"><h3>On fait le point ?</h3><span>Conversation personnelle</span></div>
+            {% if not models %}<p class="ev-aide">La direction peut configurer une clé API pour activer le dialogue.</p>{% endif %}
+            <div id="evMessages" aria-live="polite"><p class="ev-aide">Retrouvez vos priorités ou préparez votre prochain rendez-vous.</p></div>
+            <form id="evChat" autocomplete="off"><label for="evQuestion" class="ev-sr">Votre question à l’assistant</label><textarea id="evQuestion" name="espace_assistant_question" rows="2" maxlength="2000" placeholder="Qu’est-ce qui m’attend ?" required {% if not models %}disabled{% endif %}></textarea><button type="submit" id="evEnvoyer" title="Envoyer la question" {% if not models %}disabled{% endif %}>↑</button></form>
+            <p class="ev-aide">Les informations utiles sont transmises au fournisseur choisi. Les créations de rendez-vous et tâches se confirment dans l’assistant.</p>
+        </section>
+        <a class="ev-ouvrir-assistant" href="{{ url_for('assistant_bp.assistant') }}">Ouvrir mon assistant <span>›</span></a>
+        <div class="ev-liens-partages"><a href="{{ url_for('espaces_bp.bibliotheque') }}">▤ Bibliothèque</a><a href="{{ url_for('espaces_bp.projets') }}">◇ Mes projets</a></div>
+    </aside>
+</div>
+<div id="evIntro" class="ev-intro" role="dialog" aria-modal="true" aria-labelledby="evIntroTitre" tabindex="-1" hidden>
+    <section id="evBonjour"><p id="evIntroTitre">Bonjour {{ session.prenom }}</p><img src="{{ url_for('static',filename='img/petit-logo.png') }}" alt="Logo CS-PILOT"><h1>CS<span>PILOT</span></h1><p>La plateforme des centres sociaux</p><div class="ev-chargement" role="progressbar" aria-label="Préparation de votre espace" aria-valuemin="0" aria-valuemax="100"><span></span></div><small>Votre espace se prépare…</small></section>
+    <section id="evEquipeMatin" hidden><p class="ev-surtitre">Le premier regard de la journée</p><h1>Votre secteur aujourd’hui</h1><p id="evEquipeSecteur"></p><div id="evEquipeListe" class="ev-equipe-liste"></div><button type="button" id="evEntrer">Accéder à CS-PILOT <span>›</span></button><p class="ev-aide">Le plein écran s’active si votre navigateur l’autorise. Échap permet d’en sortir.</p></section>
+</div>
+<script id="evDonnees" type="application/json">{{ etat|tojson }}</script>
+<noscript><section class="section"><p>Activez JavaScript pour l’espace vivant.</p><a class="btn btn-secondary" href="{{ url_for('parametres_bp.parametres') }}">Mes paramètres</a><a class="btn btn-secondary" href="{{ url_for('espaces_bp.projets') }}">Mes projets</a></section></noscript>
+<script src="{{ url_for('static',filename='js/espace_vivant.js') }}?v={{ static_version['js/espace_vivant.js'] }}" defer></script>
+<script src="{{ url_for('static',filename='js/flux.js') }}?v={{ static_version['js/flux.js'] }}" defer></script>
+{% endblock %}

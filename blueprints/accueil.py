@@ -98,6 +98,9 @@ def accueil():
     """Le flux : les décisions du jour, puis l'horizon."""
     profil = session.get('profil')
     user_id = session.get('user_id')
+    from espace_vivant import active
+    if active(user_id):
+        return redirect(url_for('espace_bp.accueil'))
 
     # L'accueil sans menu n'a de sens que si l'interface est réellement active :
     # éligibilité du profil, mais aussi option du centre et choix personnel.

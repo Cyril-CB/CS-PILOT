@@ -1,0 +1,4 @@
+{% extends 'base.html' %}{% block title %}Votre secteur aujourd’hui — CS-PILOT{% endblock %}
+{% block content %}{% include 'espaces/_style.html' %}<header class="esp-entete"><div><p class="esp-surtitre">{{ equipe.jour }}</p><h1>Votre secteur aujourd’hui</h1><p>{{ equipe.secteur }}</p></div></header>
+<p class="esp-note">Les horaires prévisionnels indiquent un planning, sans confirmer une présence effective. Les motifs et commentaires d’absence restent dans les modules habilités.</p>
+{% if equipe.message %}<p>{{ equipe.message }}</p>{% endif %}<div class="esp-cartes">{% for u in equipe.personnes %}<article class="section"><h2>{{ u.nom }}</h2><p>{{ u.statut }}</p><p>{{ u.horaires }}</p></article>{% else %}<section class="section"><p>Aucun collaborateur sous contrat dans ce périmètre aujourd’hui.</p></section>{% endfor %}</div>{% endblock %}
