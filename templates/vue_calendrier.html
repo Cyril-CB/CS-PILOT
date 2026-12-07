@@ -505,7 +505,8 @@ function deverrouillerFiche() {
         'user_id': '{{ user_id_a_afficher }}',
         'mois': '{{ mois }}',
         'annee': '{{ annee }}',
-        'motif': motif
+        'motif': motif,
+        'csrf_token': {{ csrf_token()|tojson }}
     };
 
     for (const key in fields) {

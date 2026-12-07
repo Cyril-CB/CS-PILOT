@@ -5,7 +5,11 @@ Tests pour le module validation.py :
 - Déverrouillage par directeur
 - Contrôles d'accès sur la vue d'ensemble
 """
+import json
+import re
 from datetime import datetime
+
+import pytest
 
 from blueprints.validation import _get_vue_mensuelle_data_impl
 from database import get_db
@@ -384,6 +388,52 @@ class TestDeverrouillage:
                 (sample_users['salarie_id'], mois, annee)
             ).fetchone()
             assert validation is None
+
+    @pytest.mark.parametrize("vue", ["vue_mensuelle", "vue_calendrier"])
+    def test_deverrouillage_depuis_la_vue_avec_csrf(
+        self, vue, admin_client, app, db, sample_users, monkeypatch
+    ):
+        """Le formulaire construit au clic porte son propre jeton CSRF."""
+        mois, annee = 10, 2024
+        user_id = sample_users['salarie_id']
+        motif = 'Correction demandée par le salarié'
+        db.execute(
+            """INSERT INTO validations (user_id, mois, annee, validation_responsable,
+               validation_directeur, bloque) VALUES (?, ?, ?, 'Resp', 'Dir', 1)""",
+            (user_id, mois, annee)
+        )
+        db.commit()
+
+        monkeypatch.setitem(app.config, 'WTF_CSRF_ENABLED', True)
+        page = admin_client.get(f'/{vue}?user_id={user_id}&mois={mois}&annee={annee}')
+        assert page.status_code == 200
+        html = page.get_data(as_text=True)
+        assert 'onclick="deverrouillerFiche()"' in html
+        formulaire = html.split('function deverrouillerFiche() {', 1)[1].split('\n}', 1)[0]
+        jeton = re.search(r"""'csrf_token':\s*("[^"]+")""", formulaire)
+        assert jeton, 'Le jeton doit faire partie des champs du formulaire dynamique'
+
+        response = admin_client.post('/deverrouiller_mois', data={
+            'user_id': user_id,
+            'mois': mois,
+            'annee': annee,
+            'motif': motif,
+            'csrf_token': json.loads(jeton[1]),
+        }, follow_redirects=True)
+        assert response.status_code == 200
+        assert response.request.path == '/vue_mensuelle'
+        assert 'Fiche déverrouillée' in response.get_data(as_text=True)
+        assert db.execute(
+            'SELECT 1 FROM validations WHERE user_id = ? AND mois = ? AND annee = ?',
+            (user_id, mois, annee),
+        ).fetchone() is None
+        evenement = db.execute(
+            """SELECT anciennes_valeurs FROM historique_modifications
+               WHERE user_id_modifie = ? AND modifie_par = ? AND action = 'deverrouillage'""",
+            (user_id, sample_users['directeur_id']),
+        ).fetchone()
+        assert evenement is not None
+        assert json.loads(evenement['anciennes_valeurs'])['motif'] == motif
 
     def test_deverrouillage_sans_motif_refuse(self, admin_client, app, db, sample_users):
         """Le déverrouillage sans motif est refusé."""

@@ -374,7 +374,7 @@
         "BEGIN IMMEDIATE englobe contrôle de session, droits, contenu, accord et verrouillage.",
         "Une signature sur page ancienne est refusée ; un changement de contenu avant verrouillage remet le circuit à l’accord salarié courant.",
         "Dans le circuit ordinaire (2), les trois accords doivent viser la même version ; la direction ne peut pas auto-clôturer sa propre fiche horaire.",
-        "Réouverture motivée : les trois approbations du circuit 2 doivent être recueillies de nouveau.",
+        "Réouverture motivée depuis la vue mensuelle ou le calendrier : les trois approbations du circuit 2 doivent être recueillies de nouveau.",
         "Confirmation historique liée à la version et son empreinte, unique et datée réellement ; elle ne remplit pas rétroactivement validation_salarie et ne satisfait pas une étape après réouverture.",
         "Le circuit administratif 3 n’inscrit aucune approbation nominative ; il fige un instantané, un événement explicite et refuse une clôture répétée ou postérieure à une réouverture."
       ],
