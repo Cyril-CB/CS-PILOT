@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+{% block title %}Bibliothèque — CS-PILOT{% endblock %}
+{% block content %}{% include 'espaces/_style.html' %}
+<header class="esp-entete"><div><p class="esp-surtitre">Les connaissances du centre</p><h1>Bibliothèque</h1>
+<p>Des sources classées, résumées et disponibles pour vos questions à l’assistant.</p></div>
+{% if peut_modifier %}<a class="btn btn-primary" href="{{ url_for('espaces_bp.bibliotheque_nouveau') }}">＋ Ajouter un document</a>{% endif %}</header>
+<p class="esp-note">Les textes sont ajoutés par la direction ou la comptabilité. La date et la source permettent de vérifier leur actualité. Aucun texte juridique n’est chargé automatiquement.</p>
+{% for groupe in documents|groupby('categorie') %}
+<section class="esp-categorie"><h2>{{ groupe.grouper }}</h2><div class="esp-cartes">
+{% for doc in groupe.list %}<article class="section esp-carte"><span class="esp-tag">Markdown · révision {{ doc.revision }}</span>
+<h3><a href="{{ url_for('espaces_bp.bibliotheque_document', doc_id=doc.id) }}">{{ doc.titre }}</a></h3>
+<p>{{ doc.resume }}</p><small>{{ doc.version or 'Version non renseignée' }}</small>
+<div class="esp-actions"><a class="btn btn-secondary btn-sm" href="{{ url_for('espaces_bp.bibliotheque_document', doc_id=doc.id) }}">Lire le document</a>
+<a class="btn btn-secondary btn-sm" href="{{ url_for('assistant_bp.assistant', bibliotheque=doc.id) }}">Questionner l’assistant</a></div></article>{% endfor %}
+</div></section>{% else %}<section class="section esp-vide"><span aria-hidden="true">▤</span><h2>Une bibliothèque à construire ensemble</h2>
+<p>Commencez par un chapitre de la convention collective, une procédure ou une note de référence.</p>
+{% if peut_modifier %}<a href="{{ url_for('espaces_bp.bibliotheque_nouveau') }}" class="btn btn-primary">Ajouter le premier document</a>{% else %}<p>La direction et la comptabilité peuvent ajouter les premiers textes.</p>{% endif %}</section>{% endfor %}
+{% endblock %}

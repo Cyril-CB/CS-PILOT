@@ -121,6 +121,8 @@ TABLES_REQUISES = {
     '0086': ('assistant_actions',),
     '0089': ('budget_suivi_subventions', 'budget_suivi_justificatifs'),
     '0091': ('forfait_conges_corrections',),
+    '0092': ('bibliotheque_documents', 'projets', 'projet_membres',
+             'espace_preferences', 'espace_visites'),
 }
 
 TABLES_RETIREES = {
@@ -177,10 +179,12 @@ def _est_trace_digest(cle, valeur):
 
 
 def _contenus_assistant(conn):
-    """Colonnes chiffrées facultatives dans les sauvegardes antérieures à 0084."""
+    """Contenus privés optionnels selon la version : assistant et espaces."""
     tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     for table, identifiant in (('assistant_etats', 'user_id'), ('assistant_memoires', 'id'),
-                              ('assistant_documents', 'id'), ('assistant_actions', 'id')):
+                              ('assistant_documents', 'id'), ('assistant_actions', 'id'),
+                              ('bibliotheque_documents', 'id'), ('projets', 'id'),
+                              ('espace_preferences', 'user_id')):
         if table in tables:
             for row in conn.execute(f'SELECT {identifiant},contenu FROM {table}'):
                 yield table, identifiant, row[0], row[1]

@@ -1,8 +1,11 @@
-# Assistant personnel — lots 1 à 5
+# Assistant personnel — lots 1 à 5 et espaces de travail
 
 Ouvrir directement **`/assistant`** après installation de la mise à jour et des
-migrations 0084 à 0086. Aucun accès n’est ajouté au menu, à l’accueil ou à la
-recherche globale. Les interfaces classique et flux conservent leur présentation.
+migrations 0084 à 0086. La bibliothèque et les projets (migration 0092) ajoutent
+des sources sélectionnées explicitement dans la conversation. L’assistant et la
+bibliothèque sont maintenant accessibles dans les menus et la barre intelligente
+des comptes autorisés. Le [nouvel accueil optionnel](espace-vivant.md) propose
+aussi un dépôt PDF et un mini-dialogue via les mêmes API et droits.
 
 ## Accès et fournisseurs
 

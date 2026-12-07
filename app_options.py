@@ -5,6 +5,16 @@ from utils import get_setting, save_setting
 
 
 OPTION_DEFINITIONS = {
+    'espace_vivant_actif': {
+        'label': 'Essayer le nouvel espace de travail',
+        'description': (
+            'Accueil à briques, menu hybride, bibliothèque et projets. Sur ordinateur : '
+            'direction, comptabilité, responsables et salariés du secteur Pilotage. '
+            'Les autres salariés et les téléphones gardent le menu classique. '
+            'Version à tester localement ; désactivée par défaut.'
+        ),
+        'default': False,
+    },
     'saisie_afficher_declaration_conforme': {
         'label': 'Autoriser la déclaration conforme sur la saisie des heures',
         'description': (

@@ -132,6 +132,7 @@ ALL_MIGRATION_VERSIONS = [
     ('0089', 'Raccordements et justificatifs du suivi budgétaire'),
     ('0090', 'Soldes initiaux de congés de la direction'),
     ('0091', 'Correction des soldes de congés de la direction'),
+    ('0092', 'Espaces de travail : bibliothèque, projets et accueil vivant'),
 ]
 
 # Types de subvention par defaut (migration 0052)
@@ -2099,6 +2100,8 @@ def _initialiser_schema(conn, neuve):
     creer_schema_reception(conn)
     from schema_assistant_actions import creer_schema as creer_schema_actions
     creer_schema_actions(conn)
+    from schema_espaces import creer_schema as creer_schema_espaces
+    creer_schema_espaces(conn)
 
 
 def preparer_demarrage():

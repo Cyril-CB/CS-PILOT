@@ -3,6 +3,12 @@
 Ce document décrit l'accueil « en flux » qui remplace le menu latéral pour une
 partie des profils, et explique comment l'ajuster.
 
+Le [nouvel espace de travail](espace-vivant.md), optionnel et désactivé par défaut,
+peut remplacer ce parcours sur ordinateur pour la direction, la comptabilité,
+les responsables et Pilotage. Quand il est activé, les autres salariés gardent
+le menu classique, y compris avec des délégations. Les règles ci-dessous décrivent
+l’interface Flux lorsque cette nouvelle option n’est pas activée.
+
 ## À qui elle s'applique
 
 | Profil | Interface |

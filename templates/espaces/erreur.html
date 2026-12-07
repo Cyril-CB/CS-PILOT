@@ -1,0 +1,6 @@
+{% extends 'base.html' %}
+{% block title %}Espace de travail — CS-PILOT{% endblock %}
+{% block content %}{% include 'espaces/_style.html' %}
+<section class="section"><h1>Accès à l’espace de travail</h1><p role="alert">{{ erreur }}</p>
+<a href="{{ url_for('dashboard_bp.dashboard') }}" class="btn btn-secondary">Revenir à mon accueil</a></section>
+{% endblock %}

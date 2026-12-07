@@ -1045,7 +1045,8 @@
         "Membres du secteur, rattachés directs et responsables externes supervisant ce secteur, avec contrat en cours.",
         "Comptage des présences par tranches horaires pour responsable/comptable ; variante crèche avec taux d’encadrement.",
         "Masquage facultatif des motifs d’absence pour les salariés dans le rendu.",
-        "Option facultative par secteur activable par le responsable : affectations habituelles par collaborateur, jour et demi-journée, consultables dans Mon équipe sur ordinateur et mobile, sans modification du planning théorique."
+        "Option facultative par secteur activable par le responsable : affectations habituelles par collaborateur, jour et demi-journée, consultables dans Mon équipe sur ordinateur et mobile, sans modification du planning théorique.",
+        "La synthèse quotidienne du nouvel accueil réutilise le périmètre et la grille avec date applicative explicite, y compris direction dans son propre périmètre ; motifs/commentaires toujours masqués. La route hebdomadaire garde ses droits historiques."
       ],
       "entry_points": [
         "mon_equipe_bp.mon_equipe",
@@ -1111,7 +1112,8 @@
         "rh.dossier_salarie",
         "temps.encadrement_creche",
         "temps.planning_theorique",
-        "temps.saisie_heures"
+        "temps.saisie_heures",
+        "interface.espace_vivant"
       ],
       "limitations": [
         "Navigation limitée à la semaine courante et à la suivante.",

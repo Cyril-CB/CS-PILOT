@@ -56,8 +56,8 @@ def etat():
 @limiter.limit('6 per minute', key_func=lambda: str(session.get('user_id')))
 def message():
     data = request.get_json(silent=True)
-    if not isinstance(data, dict) or set(data) not in ({'message', 'model', 'request_id'},
-            {'message', 'model', 'request_id', 'document_id'}):
+    if (not isinstance(data, dict) or not {'message', 'model', 'request_id'} <= set(data)
+            or set(data) - {'message', 'model', 'request_id', 'document_id', 'contextes'}):
         raise AssistantErreur('Données invalides.')
     if not isinstance(data['message'], str) or not 1 <= len(data['message'].strip()) <= 2000:
         raise AssistantErreur('Votre demande doit contenir entre 1 et 2 000 caractères.')
@@ -76,7 +76,14 @@ def message():
         except (ValueError, TypeError, AttributeError):
             raise AssistantErreur('Identifiant de document invalide.') from None
     try:
-        return jsonify(repondre(data['message'].strip(), data['model'], data['request_id'], document_id))
+        selection = data.get('contextes')
+        if selection is not None:
+            from espaces_travail import contextes
+            with transaction() as conn:
+                contextes(conn, compte(conn), selection)
+        # Conserver la signature historique quand aucun contexte n'est ajouté.
+        args = (data['message'].strip(), data['model'], data['request_id'], document_id)
+        return jsonify(repondre(*args, selection=selection) if selection else repondre(*args))
     except AssistantErreur:
         raise
     except Exception:

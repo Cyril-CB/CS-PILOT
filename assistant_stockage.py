@@ -64,10 +64,21 @@ def acces_autorise(conn, user):
 def perimetre(conn, user):
     from interface_flux import carte_pour_utilisateur
     carte = carte_pour_utilisateur(user['profil'], user['id'])
-    droits = {'compte': user, 'navigation': carte}
+    # Ces nouvelles entrées réutilisent la cohorte de l'assistant ; les projets
+    # sont contrôlés séparément ci-dessous. Leur ajout au menu ne retire aucun
+    # droit et ne doit pas effacer la mémoire lors de cette mise à jour.
+    carte_scope = {cle: [g for g in groupes if g['id'] != 'travail_partage']
+                   for cle, groupes in carte.items()}
+    droits = {'compte': user, 'navigation': carte_scope}
     # Un changement de nom du secteur doit aussi révoquer l'accès Pilotage.
     secteur = conn.execute('SELECT nom FROM secteurs WHERE id=?', (user['secteur_id'],)).fetchone()
     droits['secteur'] = secteur['nom'] if secteur else None
+    # Retirer un participant doit aussi retirer les anciens échanges où ce
+    # projet a pu être cité. Aucun privilège implicite pour la direction.
+    participations = [r[0] for r in conn.execute(
+        'SELECT projet_id FROM projet_membres WHERE user_id=? ORDER BY projet_id', (user['id'],))]
+    if participations:
+        droits['projets'] = participations
     if user['profil'] not in ('directeur', 'comptable'):
         # Les changements de rattachement, d'affectation ou de délégation ne
         # doivent pas laisser d'anciennes données dans les échanges suivants.
@@ -154,7 +165,7 @@ def lire_etat():
         return etat_public(conn, user, row, notice)
 
 
-def reserver(message, model, request_id, document_id=None):
+def reserver(message, model, request_id, document_id=None, selection=None):
     with transaction() as conn:
         user, row, notice = preparer(conn)
         data = decoder(row['contenu'])
@@ -162,6 +173,12 @@ def reserver(message, model, request_id, document_id=None):
             from assistant_reception import _document
             _document(conn, user, document_id)
         signature = hashlib.sha256((model + '\n' + message + '\n' + (document_id or '')).encode()).hexdigest()
+        partage = None
+        if selection:
+            from espaces_travail import contextes
+            items, sources, empreinte = contextes(conn, user, selection)
+            partage = {'selection': selection, 'items': items, 'sources': sources, 'empreinte': empreinte}
+            signature = hashlib.sha256((signature + json.dumps(selection, sort_keys=True) + empreinte).encode()).hexdigest()
         action = conn.execute('SELECT signature FROM assistant_actions WHERE user_id=? AND demande_id=?',
                               (user['id'], request_id)).fetchone()
         if action:
@@ -182,7 +199,8 @@ def reserver(message, model, request_id, document_id=None):
             WHERE user_id=?''', (token, instant() + 180, user['id']))
         return {'user': user, 'scope': row['perimetre'], 'revision': row['revision'],
                 'token': token, 'data': data, 'memoires': memoires(conn, user['id']),
-                'request_id': request_id, 'signature': signature, 'notice': notice}
+                'request_id': request_id, 'signature': signature, 'notice': notice,
+                'partage': partage}
 
 
 def verifier_tour(conn, tour):
@@ -191,6 +209,11 @@ def verifier_tour(conn, tour):
             or row['revision'] != tour['revision'] or row['en_cours'] != tour['token']
             or row['verrou_jusqua'] <= instant()):
         raise AssistantErreur('Le contexte a changé. Rechargez la conversation avant de réessayer.', 409)
+    if tour.get('partage'):
+        from espaces_travail import contextes
+        _, _, empreinte = contextes(conn, user, tour['partage']['selection'])
+        if empreinte != tour['partage']['empreinte']:
+            raise AssistantErreur('Un document ou le projet a changé. Relisez le contexte puis réessayez.', 409)
     return user, row
 
 

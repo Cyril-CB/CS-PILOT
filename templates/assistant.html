@@ -8,6 +8,7 @@
      data-memoires="{{ url_for('assistant_bp.ajouter_memoire') }}"
      data-oublier="{{ url_for('assistant_bp.reinitialiser') }}"
      data-documents="{{ url_for('assistant_bp.documents') }}"
+     data-contextes="{{ url_for('espaces_bp.contextes_disponibles') }}"
      data-actions="{{ url_for('assistant_bp.propositions') }}">
     <div class="assistant-entete">
         <div><h1>Mon assistant</h1><p class="subtitle">Un espace pour faire le point, retrouver un dossier et garder le fil.</p></div>
@@ -86,6 +87,17 @@
                 </div>
             </div>
             <form id="assistantForm" autocomplete="off">
+                <details class="assistant-resume" id="assistantContextes">
+                    <summary>Bibliothèque et projet en contexte <span id="assistantContexteNombre"></span></summary>
+                    <p class="assistant-aide">Choisissez jusqu’à trois documents et un projet. Leur contenu sera transmis au fournisseur pour votre question. La conversation reste personnelle.</p>
+                    <label for="assistantContexteDocuments">Documents de bibliothèque (Ctrl / ⌘ pour plusieurs)</label>
+                    <select id="assistantContexteDocuments" multiple size="5" aria-describedby="assistantContexteAide"></select>
+                    <label for="assistantContexteProjet">Projet partagé</label>
+                    <select id="assistantContexteProjet"><option value="">Aucun projet</option></select>
+                    <p id="assistantContexteAide" class="assistant-aide" role="status">Chargement des sources…</p>
+                    <a href="{{ url_for('espaces_bp.bibliotheque') }}" class="btn btn-secondary btn-sm">Bibliothèque</a>
+                    <a href="{{ url_for('espaces_bp.projets') }}" class="btn btn-secondary btn-sm">Mes projets</a>
+                </details>
                 <p id="assistantDocumentSelection" class="assistant-notice" hidden><span></span>
                     <button type="button" class="btn btn-secondary btn-sm" id="assistantDocumentRetirer">Retirer de la discussion</button></p>
                 <label for="assistantQuestion">Votre demande</label>
@@ -116,6 +128,7 @@
         </aside>
     </div>
     <script src="{{ url_for('static', filename='js/assistant.js') }}?v={{ static_version['js/assistant.js'] }}" defer></script>
+    <script src="{{ url_for('static', filename='js/assistant_contextes.js') }}?v={{ static_version['js/assistant_contextes.js'] }}" defer></script>
     <script src="{{ url_for('static', filename='js/assistant_reception.js') }}?v={{ static_version['js/assistant_reception.js'] }}" defer></script>
     <script src="{{ url_for('static', filename='js/assistant_actions.js') }}?v={{ static_version['js/assistant_actions.js'] }}" defer></script>
     {% endif %}

@@ -51,6 +51,7 @@ def _populate_session(user):
     session['user_id'] = user['id']
     session['session_version'] = user['session_version']
     actualiser_session(user)
+    session['espace_bonjour'] = True
 
 
 def _redirect_after_login(profil):

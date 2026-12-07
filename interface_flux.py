@@ -68,7 +68,7 @@ def option_globale_active():
     """L'interface sans menu est-elle activée pour le centre ?"""
     try:
         from app_options import get_option_bool
-        return get_option_bool(OPTION_GLOBALE)
+        return get_option_bool(OPTION_GLOBALE) or get_option_bool('espace_vivant_actif')
     except Exception:
         logger.warning("Option interface sans menu illisible", exc_info=True)
         return False
@@ -102,6 +102,10 @@ def interface_active(profil, user_id):
     """Décide si la requête courante doit être servie sans menu."""
     if not user_id:
         return False
+    from app_options import get_option_bool
+    if get_option_bool('espace_vivant_actif'):
+        from espace_vivant import active
+        return active(user_id)
     if not option_globale_active():
         return False
     if not navigation.est_eligible(profil, user_id):
@@ -175,6 +179,7 @@ def _drapeaux(profil, user_id):
         'can_access_entretien': False,
         'can_access_alsh': False,
         'sites_fournitures': [],
+        'can_access_assistant': False,
     }
 
     try:
@@ -191,6 +196,9 @@ def _drapeaux(profil, user_id):
         from database import get_db
         from sites_acces import a_acces_entretien, sites_fournitures
         with closing(get_db()) as conn:
+            from assistant_stockage import acces_autorise
+            user = conn.execute('SELECT id,profil,secteur_id FROM users WHERE id=? AND actif=1', (user_id,)).fetchone()
+            drapeaux['can_access_assistant'] = bool(user and acces_autorise(conn, user))
             drapeaux['can_access_alsh'] = droits_alsh(conn, user_id)['consulter']
             drapeaux['can_access_entretien'] = a_acces_entretien(conn, user_id)
             drapeaux['sites_fournitures'] = [dict(s) for s in sites_fournitures(conn, user_id)]
@@ -286,6 +294,11 @@ def contexte():
 
     profil = session.get('profil')
     user_id = session.get('user_id')
+    from espace_vivant import contexte_interface
+    vivant = contexte_interface()
+    if vivant is not None:
+        request._interface_flux = vivant
+        return vivant
 
     if not interface_active(profil, user_id):
         # « Essayer la nouvelle interface » ne s'affiche que si la bascule peut

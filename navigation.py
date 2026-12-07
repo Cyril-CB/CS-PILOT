@@ -415,6 +415,21 @@ ZONES = [
 # il se déplie comme une zone.
 ACCES_DIRECTS = [
     {
+        'id': 'travail_partage', 'nom': 'Assistant et projets', 'icone': '◇',
+        'description': 'Bibliothèque de référence, assistant personnel et projets privés.',
+        'mots': 'assistant projet projets bibliotheque document markdown connaissance organisation',
+        'pages': [
+            _page('assistant_bp.assistant', 'Mon assistant', profils=(), condition='can_access_assistant',
+                  mots='assistant ia cerveau question document pdf reception', expressions=('mon assistant', 'boîte de réception')),
+            _page('espaces_bp.bibliotheque', 'Bibliothèque', profils=(), condition='can_access_assistant',
+                  mots='bibliotheque document source markdown convention chapitre reference',
+                  expressions=('bibliothèque', 'bibliothèque documentaire')),
+            _page('espaces_bp.projets', 'Mes projets partagés',
+                  mots='projet projets organisation equipe participant planning dossier',
+                  expressions=('mes projets', 'projets partagés')),
+        ],
+    },
+    {
         'id': 'identite_centre',
         'nom': 'Identité du centre',
         'icone': '⌂',
@@ -610,6 +625,14 @@ def est_eligible(profil, user_id):
     délégation des récurrences de salle ne compte pas, elle n'ouvre aucune page
     supplémentaire. Les prestataires gardent leur page unique.
     """
+    from app_options import get_option_bool
+    if get_option_bool('espace_vivant_actif'):
+        from assistant_stockage import acces_autorise
+        from contextlib import closing
+        from database import get_db
+        with closing(get_db()) as conn:
+            user = conn.execute('SELECT id,profil,secteur_id FROM users WHERE id=? AND actif=1', (user_id,)).fetchone()
+            return bool(user and acces_autorise(conn, user))
     if profil in PROFILS_FLUX:
         return True
     if profil != 'salarie' or not user_id:
