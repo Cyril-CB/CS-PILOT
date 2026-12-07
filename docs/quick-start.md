@@ -299,6 +299,8 @@ L'application peut envoyer des emails automatiques (validation de récupération
 
 4. Cliquez sur **Créer l'utilisateur**.
 
+Pour un profil **Directeur**, renseignez si nécessaire les **soldes de départ des congés (forfait jour)** pour l'année civile choisie. Saisissez les jours de congés payés et conventionnels encore disponibles à l'ouverture du compte : les jours enregistrés dans CS-PILOT pour cette année seront ensuite déduits. Un solde à zéro s'écrit `0` ; un champ vide conserve le compteur habituel. Les autres années et le quota de repos forfait ne sont pas modifiés.
+
 > **Profils disponibles :**
 > - `salarie` : saisit ses heures, consulte son solde, fait des demandes de récup
 > - `responsable` : valide les heures de son équipe, accès à la vue « Mon équipe »

@@ -4,6 +4,7 @@ Blueprint admin_bp.
 import re
 import sqlite3
 import logging
+from math import isfinite
 from flask import Blueprint, render_template, request, redirect, url_for, session, flash
 from werkzeug.security import generate_password_hash
 from datetime import datetime
@@ -15,7 +16,7 @@ from blueprints.delegations import (
     get_salle_recurrence_user_ids, save_salle_recurrence_delegations,
     get_benevoles_user_ids, save_benevoles_delegations,
 )
-from utils import login_required, validate_password_strength
+from utils import aujourd_hui, login_required, validate_password_strength
 from access_log import (journaliser_action, ACTION_CREATION_USER,
                         ACTION_MODIF_USER, ACTION_STATUT_USER)
 
@@ -183,6 +184,37 @@ def delegations():
         peut_modifier_benevoles=session.get('profil') in ('directeur', 'comptable'),
     )
 
+
+def _soldes_initiaux_forfait(form, profil, annee_courante):
+    """Lit les soldes d'ouverture réservés au profil direction."""
+    if profil != 'directeur':
+        return None, None, None
+
+    valeurs = []
+    for champ, libelle in (
+        ('forfait_cp_initial', 'Congés payés'),
+        ('forfait_cc_initial', 'Congés conventionnels'),
+    ):
+        brut = form.get(champ, '').strip()
+        if not brut:
+            valeurs.append(None)
+            continue
+        try:
+            valeur = float(brut.replace(',', '.'))
+        except ValueError:
+            valeur = float('nan')
+        if not isfinite(valeur) or not 0 <= valeur <= 366 or round(valeur, 2) != valeur:
+            raise ValueError(f'{libelle} : saisissez un nombre de jours entre 0 et 366 (deux décimales au maximum).')
+        valeurs.append(valeur)
+
+    if all(valeur is None for valeur in valeurs):
+        return None, None, None
+    annee = form.get('forfait_conges_annee', '').strip() or str(annee_courante)
+    if not re.fullmatch(r'[0-9]{4}', annee) or not 2000 <= int(annee) <= 9998:
+        raise ValueError('Saisissez une année civile entre 2000 et 9998 pour les soldes de départ.')
+    return int(annee), *valeurs
+
+
 @admin_bp.route('/creer_user', methods=['GET', 'POST'])
 @login_required
 def creer_user():
@@ -192,6 +224,7 @@ def creer_user():
         return redirect(url_for('dashboard_bp.dashboard'))
     
     conn = get_db()
+    annee_courante = aujourd_hui().year
 
     try:
         if request.method == 'POST':
@@ -213,9 +246,13 @@ def creer_user():
             cc_solde = request.form.get('cc_solde', type=float) or 0
 
             # Validation de la complexité du mot de passe
-            password_errors = validate_password_strength(password)
-            if password_errors:
-                for err in password_errors:
+            erreurs = validate_password_strength(password)
+            try:
+                annee_forfait, cp_forfait, cc_forfait = _soldes_initiaux_forfait(request.form, profil, annee_courante)
+            except ValueError as exc:
+                erreurs.append(str(exc))
+            if erreurs:
+                for err in erreurs:
                     flash(err, 'error')
                 secteurs = conn.execute('SELECT * FROM secteurs ORDER BY nom').fetchall()
                 responsables = conn.execute('''
@@ -223,7 +260,8 @@ def creer_user():
                     WHERE profil IN ('directeur', 'responsable') AND actif = 1
                     ORDER BY nom, prenom
                 ''').fetchall()
-                return render_template('creer_user.html', secteurs=secteurs, responsables=responsables)
+                return render_template('creer_user.html', secteurs=secteurs, responsables=responsables,
+                                       annee_courante=annee_courante)
 
             # Hasher le mot de passe
             password_hash = generate_password_hash(password)
@@ -232,10 +270,11 @@ def creer_user():
                 cur = conn.execute('''
                     INSERT INTO users (nom, prenom, login, password, profil, secteur_id, responsable_id,
                                        solde_initial, date_entree, cp_acquis, cp_a_prendre, cp_pris, cc_solde,
-                                       force_password_change)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                       force_password_change, forfait_conges_annee, forfait_cp_initial, forfait_cc_initial)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ''', (nom, prenom, login, password_hash, profil, secteur_id, responsable_id,
-                      solde_initial, date_entree, cp_acquis, cp_a_prendre, cp_pris, cc_solde, 1))
+                      solde_initial, date_entree, cp_acquis, cp_a_prendre, cp_pris, cc_solde, 1,
+                      annee_forfait, cp_forfait, cc_forfait))
                 journaliser_action(
                     conn, ACTION_CREATION_USER,
                     cible_type='user', cible_id=cur.lastrowid,
@@ -260,7 +299,8 @@ def creer_user():
             ORDER BY nom, prenom
         ''').fetchall()
 
-        return render_template('creer_user.html', secteurs=secteurs, responsables=responsables)
+        return render_template('creer_user.html', secteurs=secteurs, responsables=responsables,
+                               annee_courante=annee_courante)
     finally:
         conn.close()
 

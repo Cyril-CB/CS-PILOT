@@ -218,6 +218,7 @@ def mon_espace():
     cc_pris = 0
 
     solde_recup = 0
+    libelle_base_cp = libelle_base_cc = 'Quota'
     if profil == 'directeur':
         compteur_forfait = {
             'nom': 'Repos forfait jour', 'valeur': 'Indisponible', 'detail': '',
@@ -232,9 +233,13 @@ def mon_espace():
             config = stats_forfait.get('config', {})
             solde_cp = soldes.get('conges_payes_restants', solde_cp)
             solde_cc = soldes.get('conges_conv_restants', solde_cc)
-            cp_quota = config.get('jours_conges_payes', cp_quota)
+            cp_quota = config.get('base_conges_payes', cp_quota)
+            if config.get('conges_payes_initial') is not None:
+                libelle_base_cp = 'Départ'
             cp_pris = stats_forfait.get('conge_paye', cp_pris)
-            cc_quota = config.get('jours_conges_conv', cc_quota)
+            cc_quota = config.get('base_conges_conv', cc_quota)
+            if config.get('conges_conv_initial') is not None:
+                libelle_base_cc = 'Départ'
             cc_pris = stats_forfait.get('conge_conv', cc_pris)
             repos_restants = soldes['repos_forfait_restants']
             repos_quota = _fr_num(config['jours_repos_forfait'])
@@ -254,8 +259,8 @@ def mon_espace():
             logger.warning("Solde de récupération illisible pour %s", user_id, exc_info=True)
 
     if profil == 'directeur':
-        detail_cp = f"Quota {_fr_num(cp_quota)} · posés {_fr_num(cp_pris)}"
-        detail_cc = f"Quota {_fr_num(cc_quota)} · posés {_fr_num(cc_pris)}"
+        detail_cp = f"{libelle_base_cp} {_fr_num(cp_quota)} · posés {_fr_num(cp_pris)}"
+        detail_cc = f"{libelle_base_cc} {_fr_num(cc_quota)} · posés {_fr_num(cc_pris)}"
     else:
         detail_cp = (f"Acquis {_fr_num(cp_quota)} · pris {_fr_num(cp_pris)}"
                      if user else '')

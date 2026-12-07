@@ -678,6 +678,7 @@ h4 {
 .form-group input[type="email"],
 .form-group input[type="date"],
 .form-group input[type="time"],
+#conges-forfait-group input[type="number"],
 .form-group select,
 .form-group textarea {
     width: 100%;
@@ -876,6 +877,22 @@ a.btn-icon:-webkit-any-link {
     background: #fee2e2;
     color: #991b1b;
 }
+
+#conges-forfait-group {
+    border: 1px solid var(--gray-200);
+    border-radius: var(--radius-sm);
+    min-inline-size: 0;
+    padding: 1rem;
+}
+
+#conges-forfait-group legend {
+    color: var(--gray-700);
+    font-weight: 600;
+    padding: 0 0.4rem;
+}
+
+#conges-forfait-group > .help-text { margin-bottom: 1rem; }
+#conges-forfait-group > .form-group:last-child { margin-bottom: 0; }
 
 /* === ALERTES === */
 .help-box {
