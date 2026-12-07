@@ -21,7 +21,10 @@
     <div class="flx-compteur">
         <div class="flx-compteur-nom">{{ c.nom }}</div>
         <div class="flx-compteur-valeur flx-ton-{{ c.ton }}">{{ c.valeur }}</div>
-        <div class="flx-compteur-detail">{{ c.detail }}</div>
+        {% if c.detail %}<div class="flx-compteur-detail">{{ c.detail }}</div>{% endif %}
+        {% if c.lien %}
+        <a href="{{ c.lien }}" class="btn btn-secondary btn-sm flx-compteur-lien">{{ c.libelle_lien }}</a>
+        {% endif %}
     </div>
     {% endfor %}
 </div>

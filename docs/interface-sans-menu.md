@@ -189,7 +189,10 @@ Ouvert par le nom, en haut à droite. Compteurs de congés payés, de congés
 conventionnels et de récupérations ; dépôt d'une demande (le formulaire poste
 sur les routes existantes `/demande_conge` et `/demande_recup`, donc le circuit
 de validation et les notifications sont inchangés) ; liste des demandes en
-cours. C'est aussi de là qu'on revient au menu classique.
+cours. Pour la direction au forfait jours, le compteur de récupérations est
+remplacé par le solde de repos forfait de l'année civile (quota et jours posés),
+avec un lien vers le tableau de bord forfait jour. C'est aussi de là qu'on
+revient au menu classique.
 
 Avant l'envoi, le formulaire annonce le nombre de jours ouvrés (fériés exclus)
 et le solde projeté, pour des dates allant de l'année précédente à l'année
