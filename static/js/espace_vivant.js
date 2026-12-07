@@ -5,7 +5,8 @@
     if (!root || window.parent !== window) return;
     const $ = id => document.getElementById(id);
     let data = JSON.parse($('evDonnees').textContent);
-    let prefs = data.preferences, visibles = [], indexSuggestion = 0, indexRotation = 0;
+    let prefs = data.preferences, visibles = [], indexRotation = 0;
+    let groupeActif;
     let moduleActif = false, chargement = false, intro = false, messageEnCours = false;
     let filePrefs = Promise.resolve();
     const storageKey = 'cspilot_espace_' + root.dataset.user;
@@ -52,11 +53,10 @@
         }
         afficherMenu(); sauvegarder();
     }
-    function ligneMenu(page, raison) {
+    function ligneMenu(page) {
         const row = element('div','ev-nav-ligne');
         const a = element('a','',page.label);
         definirLienInterne(a, page.lien);
-        if (raison) a.append(element('small','',raison));
         const pin = element('button','', favori(page) ? '★' : '☆'); pin.type='button';
         pin.title=(favori(page) ? 'Retirer des favoris : ' : 'Ajouter aux favoris : ')+page.label;
         pin.setAttribute('aria-pressed',String(favori(page)));
@@ -69,15 +69,38 @@
         $('evFavoris').replaceChildren(...data.menu.favoris.map(p => ligneMenu(p)));
         $('evFavorisVide').hidden=data.menu.favoris.length>0;
         $('evQuotidien').replaceChildren(...data.menu.fixes.map(p => ligneMenu(p)));
-        const tout = $('evTousModules'); tout.replaceChildren();
-        data.menu.groupes.forEach(g => { tout.append(element('h3','',g.nom)); g.pages.forEach(p => tout.append(ligneMenu(p))); });
-        afficherSuggestions();
+        const groupes = data.menu.groupes;
+        const choix = $('evChoisirGroupe');
+        choix.replaceChildren(new Option('Tous les modules', ''), ...groupes.map(groupe =>
+            new Option(groupe.pages.length === 1 ? groupe.pages[0].label : groupe.nom, groupe.id)));
+        $('evModules').hidden = !groupes.length;
+        $('evModulesCommandes').hidden = groupes.length < 2;
+        const recommande = data.menu.suggestions.find(p => !favori(p));
+        const groupeRecommande = groupes.find(groupe => groupe.pages.some(p => p.lien === recommande?.lien));
+        const id = groupes.some(groupe => groupe.id === groupeActif) ? groupeActif : (groupeRecommande || groupes[0])?.id;
+        afficherGroupe(id);
     }
-    function afficherSuggestions() {
-        const liste = data.menu.suggestions.filter(p=>!favori(p));
-        const choix=[];
-        for(let i=0;i<Math.min(3,liste.length);i++) choix.push(liste[(indexSuggestion+i)%liste.length]);
-        $('evSuggestions').replaceChildren(...choix.map(p => ligneMenu(p,p.raison)));
+    function afficherGroupe(id) {
+        const groupe = data.menu.groupes.find(g => g.id === id);
+        if (!groupe) return;
+        const autres = $('evGroupeAutres');
+        if (id !== groupeActif) autres.open = false;
+        groupeActif = id;
+        const titre = $('evGroupeTitre');
+        titre.hidden = groupe.pages.length === 1;
+        titre.textContent = titre.hidden ? '' : groupe.nom;
+        const rangs = new Map(data.menu.suggestions.map((page, index) => [page.lien, index]));
+        const rang = page => rangs.get(page.lien) ?? rangs.size;
+        const liens = [...groupe.pages].sort((a, b) => rang(a) - rang(b));
+        $('evGroupeLiens').replaceChildren(...liens.slice(0, 3).map(p => ligneMenu(p)));
+        $('evGroupeAutresLiens').replaceChildren(...liens.slice(3).map(p => ligneMenu(p)));
+        autres.hidden = liens.length <= 3;
+    }
+    function changerGroupe(pas) {
+        const groupes = data.menu.groupes;
+        if (groupes.length < 2) return;
+        const index = groupes.findIndex(groupe => groupe.id === groupeActif);
+        afficherGroupe(groupes[(index + pas + groupes.length) % groupes.length].id);
     }
     function personne(personne, classe='ev-equipe-mini') {
         const row = element('div', classe+(personne.absent?' ev-absent':''));
@@ -247,9 +270,18 @@
         try {if(!document.fullscreenElement && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen();}
         catch(_){/* Le parcours reste utilisable quand le navigateur le refuse. */}
     }
-    $('evPleinEcran').addEventListener('click',()=>{if(document.fullscreenElement) document.exitFullscreen().catch(()=>{});else pleinEcran();});
-    $('evQuitterPleinEcran').addEventListener('click',()=>{if(document.fullscreenElement) document.exitFullscreen().catch(()=>{});});
-    document.addEventListener('fullscreenchange',()=>{$('evSortie').hidden=!document.fullscreenElement;$('evPleinEcran').title=document.fullscreenElement?'Quitter le plein écran':'Passer en plein écran';});
+    const boutonPleinEcran = $('evPleinEcran');
+    boutonPleinEcran.addEventListener('click', () => {
+        if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+        else pleinEcran();
+    });
+    document.addEventListener('fullscreenchange', () => {
+        const plein = Boolean(document.fullscreenElement);
+        const libelle = plein ? 'Quitter le plein écran' : 'Passer en plein écran';
+        boutonPleinEcran.title = libelle;
+        boutonPleinEcran.setAttribute('aria-label', libelle);
+        boutonPleinEcran.textContent = plein ? '⊟' : '⛶';
+    });
     function terminerIntro() {
         intro=false;$('evIntro').hidden=true;root.inert=false;
         $('evAccueil').tabIndex=-1;$('evAccueil').focus({preventScroll:true});
@@ -325,9 +357,21 @@
         catch(e){erreur(e.message);}finally{messageEnCours=false;$('evEnvoyer').disabled=false;$('evQuestion').disabled=false;}
     });
     api(root.dataset.assistantEtat).then(afficherMessages).catch(()=>{});
+    $('evMenuQuotidien').open = false;
+    $('evGroupePrecedent').addEventListener('click', () => changerGroupe(-1));
+    $('evGroupeSuivant').addEventListener('click', () => changerGroupe(1));
+    $('evChoisirGroupe').addEventListener('change', event => {
+        afficherGroupe(event.target.value);
+        event.target.value = '';
+    });
     afficherMenu();choisirBriques();
     setInterval(tournerBrique,90000);
-    setInterval(()=>{if(!prefs.fige && !reduced && !interaction() && !$('evSuggestions').matches(':hover')){indexSuggestion+=3;afficherSuggestions();}},120000);
+    setInterval(() => {
+        if (!prefs.fige && !reduced && !interaction()
+            && !$('evModules').matches(':hover, :focus-within') && !$('evGroupeAutres').open) {
+            changerGroupe(1);
+        }
+    }, 120000);
     if(root.dataset.bonjour==='1'||data.equipe_a_voir){
         intro=true;root.inert=true;$('evIntro').hidden=false;$('evIntro').focus();
         if(root.dataset.bonjour==='1'){$('evBonjour').hidden=false;$('evEquipeMatin').hidden=true;}

@@ -57,7 +57,7 @@ La grille native est limitée au lundi–vendredi ; le week-end, un message invi
 **Accéder à CS-PILOT** acquitte la vue pour ce compte et cette date, puis demande
 le plein écran. Le navigateur exige un geste humain : une page ne peut pas
 simuler F11 dès la connexion. En cas de refus, l’application reste utilisable.
-Échap ou la croix révélée par la souris en haut permettent de sortir.
+Échap ou le bouton de plein écran dans l’en-tête permettent de sortir.
 L’acquittement de l’équipe est indépendant de l’activation du plein écran.
 
 ## Accueil, temporalité et stabilité
@@ -70,7 +70,7 @@ filtres et pièces restent dans leurs **modules complets**.
 
 Les urgences et décisions réelles passent avant les suggestions de calendrier.
 Elles restent stables. Les autres briques peuvent tourner une par une toutes les
-90 secondes ; les suggestions du menu tournent toutes les deux minutes. Une
+90 secondes ; le groupe de modules affiché change toutes les deux minutes. Une
 interaction, le survol, la sélection de texte, un module actif, un onglet masqué
 ou le réglage système de réduction des animations suspendent cette rotation.
 Les données sont actualisées avec **Actualiser** ; cette première version ne
@@ -97,9 +97,14 @@ septembre. Les règles sont déterministes et sans appel IA ; un calendrier
 personnalisable par centre et des briques propres à chaque module restent à
 construire au fil des essais.
 
-Le menu conserve les raccourcis quotidiens permis, les validations et stagiaires
-des profils concernés, les missions déléguées et l’administration. Le reste est
-disponible dans **Tous les modules** et la barre intelligente. Les pages vues au
+**Au quotidien** regroupe les raccourcis autorisés et démarre replié à chaque
+connexion. Les favoris restent visibles en liste. Le menu présente un groupe de
+modules à la fois, avec jusqu’à trois liens visibles et le reste dans **Autres
+liens du groupe**. Un groupe à un seul lien affiche directement ce lien.
+Les flèches et la liste **Tous les modules** permettent de choisir un groupe
+sans attendre la rotation. Le survol du menu, le focus clavier ou l’ouverture
+des autres liens suspendent la rotation des groupes. La barre intelligente
+permet toujours d’ouvrir directement une page. Les pages vues au
 moins trois fois sur **30 jours inclusifs** remontent parmi les favoris ; un
 rechargement dans les dix minutes ne recompte pas la visite. Une page récemment
 utilisée reste proposée et le budget peut faire remonter subventions et bilans.

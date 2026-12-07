@@ -13,19 +13,35 @@
         <a class="ev-marque" href="{{ url_for('espace_bp.accueil') }}"><img src="{{ url_for('static',filename='img/petit-logo.png') }}" alt=""><span>CS<span class="ev-accent">PILOT</span><small>La plateforme des centres sociaux</small></span></a>
         <div class="flx-recherche ev-recherche"><form class="flx-barre" id="flxBarre" role="search" autocomplete="off" onsubmit="return false;"><span aria-hidden="true">⌕</span><input type="search" id="flxChamp" name="cspilot_navigation_query" autocomplete="off" data-lpignore="true" data-1p-ignore="true" aria-label="Rechercher une page ou une information" placeholder="Que voulez-vous faire ?"><kbd>Ctrl K</kbd></form></div>
         <div class="ev-identite"><a href="{{ url_for('accueil_bp.mon_espace') }}" title="Mon espace personnel"><span>{{ session.prenom }} {{ session.nom }}<small>{{ nav_identite.fonction }}</small></span><b>{{ nav_identite.initiales }}</b></a>
-        <button type="button" class="ev-icone" id="themeToggle" onclick="toggleTheme()" title="Changer le thème">☀</button><a class="ev-icone" href="{{ url_for('auth.logout') }}" title="Déconnexion">⎋</a></div>
+        <button type="button" class="ev-icone" id="themeToggle" onclick="toggleTheme()" title="Changer le thème">☀</button>
+        <button type="button" class="ev-icone" id="evPleinEcran" title="Passer en plein écran" aria-label="Passer en plein écran">⛶</button>
+        <a class="ev-icone" href="{{ url_for('auth.logout') }}" title="Déconnexion">⎋</a></div>
     </header>
     <aside class="ev-gauche" aria-label="Navigation principale">
         <a class="ev-accueil" href="{{ url_for('espace_bp.accueil') }}">◈ <span>Mon espace</span><small>Aujourd’hui</small></a>
         <section><h2>Mes favoris <span>30 jours</span></h2><div id="evFavoris"></div><p class="ev-aide" id="evFavorisVide">Épinglez une page. Vos habitudes feront aussi remonter vos raccourcis.</p></section>
-        <section><h2>Au quotidien</h2><nav id="evQuotidien"></nav></section>
-        <section class="ev-suggestions"><h2>Pour vous <span id="evSuggestionCycle">◌</span></h2><div id="evSuggestions"></div></section>
-        <details class="ev-tout"><summary>Tous les modules</summary><nav id="evTousModules"></nav></details>
+        <details class="ev-menu-repliable" id="evMenuQuotidien">
+            <summary>Au quotidien</summary>
+            <nav id="evQuotidien" aria-label="Au quotidien"></nav>
+        </details>
+        <section class="ev-modules" id="evModules" aria-label="Modules" hidden>
+            <div class="ev-modules-commandes" id="evModulesCommandes">
+                <select id="evChoisirGroupe" aria-label="Tous les modules"></select>
+                <button type="button" id="evGroupePrecedent" title="Groupe précédent" aria-label="Groupe précédent">‹</button>
+                <button type="button" id="evGroupeSuivant" title="Groupe suivant" aria-label="Groupe suivant">›</button>
+            </div>
+            <h2 id="evGroupeTitre"></h2>
+            <nav id="evGroupeLiens" aria-label="Modules mis en avant"></nav>
+            <details class="ev-menu-repliable" id="evGroupeAutres">
+                <summary>Autres liens du groupe</summary>
+                <nav id="evGroupeAutresLiens" aria-label="Autres liens du groupe"></nav>
+            </details>
+        </section>
         <div class="ev-pied-menu"><a href="{{ url_for('propositions_bp.nouvelle') }}">Proposer une amélioration</a><button type="button" onclick="basculerInterface(false)">Revenir au menu classique</button></div>
     </aside>
     <main class="ev-centre" id="evCentre">
         <div id="evAccueil">
-            <header class="ev-salutation"><div><p class="ev-surtitre">{{ date_texte }} · Votre espace de travail</p><h1>Bonjour {{ session.prenom }}<span class="ev-accent">.</span></h1><p id="evContexte">{{ etat.temporalite.titre }}</p></div><div class="ev-outils"><button type="button" id="evFiger" aria-pressed="false">◇ Figer l’espace</button><button type="button" id="evActualiser" title="Actualiser les données">↻ <span>Actualiser</span></button><button type="button" id="evPleinEcran" title="Passer en plein écran">⛶</button></div></header>
+            <header class="ev-salutation"><div><p class="ev-surtitre">{{ date_texte }} · Votre espace de travail</p><h1>Bonjour {{ session.prenom }}<span class="ev-accent">.</span></h1><p id="evContexte">{{ etat.temporalite.titre }}</p></div><div class="ev-outils"><button type="button" id="evFiger" aria-pressed="false">◇ Figer l’espace</button><button type="button" id="evActualiser" title="Actualiser les données">↻ <span>Actualiser</span></button></div></header>
             <div id="evAnnonces"></div>
             <div class="ev-fil"><span><i></i> À portée de main</span><a href="{{ url_for('espace_bp.priorites') }}">Toutes mes priorités ›</a></div>
             <div class="ev-briques" id="evBriques" aria-label="Aperçus de mon travail"></div>
@@ -55,7 +71,6 @@
         <div class="ev-liens-partages"><a href="{{ url_for('espaces_bp.bibliotheque') }}">▤ Bibliothèque</a><a href="{{ url_for('espaces_bp.projets') }}">◇ Mes projets</a></div>
     </aside>
 </div>
-<div class="ev-sortie-plein-ecran" id="evSortie" hidden><button type="button" id="evQuitterPleinEcran" title="Quitter le plein écran">×</button></div>
 <div id="evIntro" class="ev-intro" role="dialog" aria-modal="true" aria-labelledby="evIntroTitre" tabindex="-1" hidden>
     <section id="evBonjour"><p id="evIntroTitre">Bonjour {{ session.prenom }}</p><img src="{{ url_for('static',filename='img/petit-logo.png') }}" alt="Logo CS-PILOT"><h1>CS<span>PILOT</span></h1><p>La plateforme des centres sociaux</p><div class="ev-chargement" role="progressbar" aria-label="Préparation de votre espace" aria-valuemin="0" aria-valuemax="100"><span></span></div><small>Votre espace se prépare…</small></section>
     <section id="evEquipeMatin" hidden><p class="ev-surtitre">Le premier regard de la journée</p><h1>Votre secteur aujourd’hui</h1><p id="evEquipeSecteur"></p><div id="evEquipeListe" class="ev-equipe-liste"></div><button type="button" id="evEntrer">Accéder à CS-PILOT <span>›</span></button><p class="ev-aide">Le plein écran s’active si votre navigateur l’autorise. Échap permet d’en sortir.</p></section>
