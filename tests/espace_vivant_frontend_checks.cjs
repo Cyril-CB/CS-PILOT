@@ -130,6 +130,10 @@ async function verifierLiens() {
         await page.goto(origine + '/espace');
         await page.addScriptTag({ path: path.join(__dirname, '../static/js/espace_vivant.js') });
 
+        const entete = page.locator('.ev-brique-entete').first();
+        assert.equal(await entete.locator('h2').textContent(), 'Brique interne');
+        assert.equal(await entete.locator('.ev-brique-icone').getAttribute('aria-hidden'), 'true');
+
         const quotidien = page.locator('#evMenuQuotidien');
         const modules = page.locator('#evGroupeLiens a');
         assert.equal(await quotidien.evaluate(el => el.open), false);
