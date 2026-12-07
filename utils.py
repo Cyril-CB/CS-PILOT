@@ -667,10 +667,26 @@ def calculer_stats_forfait_jour(user_id, annee, conn=None):
         if type_j in stats:
             stats[type_j] += p['nb']
 
+    # Le solde saisi remplace la base du compteur pour une seule année.
+    # Il ne change ni les droits de référence ni le calcul des repos forfait.
+    ouverture = conn.execute(
+        """SELECT forfait_cp_initial, forfait_cc_initial FROM users
+           WHERE id = ? AND profil = 'directeur' AND forfait_conges_annee = ?""",
+        (user_id, annee),
+    ).fetchone()
+    cp_initial = ouverture['forfait_cp_initial'] if ouverture is not None else None
+    cc_initial = ouverture['forfait_cc_initial'] if ouverture is not None else None
+    base_cp = JOURS_CONGES_PAYES if cp_initial is None else cp_initial
+    base_cc = JOURS_CONGES_CONV if cc_initial is None else cc_initial
+
     stats['config'] = {
         'jours_contrat': JOURS_CONTRAT,
         'jours_conges_payes': JOURS_CONGES_PAYES,
         'jours_conges_conv': JOURS_CONGES_CONV,
+        'conges_payes_initial': cp_initial,
+        'conges_conv_initial': cc_initial,
+        'base_conges_payes': base_cp,
+        'base_conges_conv': base_cc,
         'jours_feries': nb_jours_feries,
         'jours_repos_forfait': jours_repos_forfait,
         'jours_ouvrables': nb_jours_ouvrables
@@ -678,8 +694,8 @@ def calculer_stats_forfait_jour(user_id, annee, conn=None):
 
     stats['soldes'] = {
         'jours_a_travailler': JOURS_CONTRAT - stats['travaille'],
-        'conges_payes_restants': JOURS_CONGES_PAYES - stats['conge_paye'],
-        'conges_conv_restants': JOURS_CONGES_CONV - stats['conge_conv'],
+        'conges_payes_restants': round(base_cp - stats['conge_paye'], 2),
+        'conges_conv_restants': round(base_cc - stats['conge_conv'], 2),
         'repos_forfait_restants': jours_repos_forfait - stats['repos_forfait']
     }
 

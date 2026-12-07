@@ -130,6 +130,7 @@ ALL_MIGRATION_VERSIONS = [
     ('0087', 'Activité et disponibilités des bénévoles'),
     ('0088', 'Retrait des enveloppes budgétaires manuelles'),
     ('0089', 'Raccordements et justificatifs du suivi budgétaire'),
+    ('0090', 'Soldes initiaux de congés de la direction'),
 ]
 
 # Types de subvention par defaut (migration 0052)
@@ -269,6 +270,9 @@ def _initialiser_schema(conn, neuve):
             cp_a_prendre REAL DEFAULT 0,
             cp_pris REAL DEFAULT 0,
             cc_solde REAL DEFAULT 0,
+            forfait_conges_annee INTEGER,
+            forfait_cp_initial REAL,
+            forfait_cc_initial REAL,
             date_entree TEXT,
             pesee INTEGER,
             competence INTEGER,

@@ -392,10 +392,10 @@ def rapport_forfait_jour_pdf(mois, annee):
     # Soldes cumulés année
     elements.append(Paragraph("SOLDES CUMULÉS (ANNÉE)", heading_style))
     data_cumul = [
-        ['Indicateur', 'Réalisé', 'Objectif', 'Restant'],
+        ['Indicateur', 'Réalisé', 'Base', 'Restant'],
         ['Jours travaillés', str(stats_annee['travaille']), '210', str(stats_annee['soldes']['jours_a_travailler'])],
-        ['Congés payés pris', str(stats_annee['conge_paye']), '25', str(stats_annee['soldes']['conges_payes_restants'])],
-        ['Congés conv. pris', str(stats_annee['conge_conv']), '8', str(stats_annee['soldes']['conges_conv_restants'])],
+        ['Congés payés pris', str(stats_annee['conge_paye']), f"{stats_annee['config']['base_conges_payes']:g}", str(stats_annee['soldes']['conges_payes_restants'])],
+        ['Congés conv. pris', str(stats_annee['conge_conv']), f"{stats_annee['config']['base_conges_conv']:g}", str(stats_annee['soldes']['conges_conv_restants'])],
         ['Repos forfait pris', str(stats_annee['repos_forfait']), str(stats_annee['config']['jours_repos_forfait']), 
          str(stats_annee['soldes']['repos_forfait_restants'])]
     ]

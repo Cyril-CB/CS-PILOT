@@ -5,25 +5,25 @@
 {% block content %}
 <div class="form-container">
     <h1>➕ Créer un nouvel utilisateur</h1>
-    <p class="subtitle">Ajouter un salarié, responsable ou comptable</p>
+    <p class="subtitle">Ajouter un compte utilisateur</p>
     
     <form method="POST" action="{{ url_for('admin_bp.creer_user') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
             <div class="form-group">
                 <label for="nom">Nom *</label>
-                <input type="text" id="nom" name="nom" required>
+                <input type="text" id="nom" name="nom" value="{{ request.form.get('nom', '') }}" required>
             </div>
             
             <div class="form-group">
                 <label for="prenom">Prénom *</label>
-                <input type="text" id="prenom" name="prenom" required>
+                <input type="text" id="prenom" name="prenom" value="{{ request.form.get('prenom', '') }}" required>
             </div>
         </div>
         
         <div class="form-group">
             <label for="login">Identifiant de connexion *</label>
-            <input type="text" id="login" name="login" required
+            <input type="text" id="login" name="login" value="{{ request.form.get('login', '') }}" required
                    placeholder="Ex: jdupont">
             <p class="help-text">Utilisé pour se connecter à l'application</p>
         </div>
@@ -40,11 +40,11 @@
             <label for="profil">Profil *</label>
             <select id="profil" name="profil" required onchange="updateProfileOptions()">
                 <option value="">-- Choisir un profil --</option>
-                <option value="salarie">👤 Salarié</option>
-                <option value="responsable">👨‍💼 Responsable</option>
-                <option value="comptable">💰 Comptable</option>
-                <option value="directeur">🎯 Directeur</option>
-                <option value="prestataire">📋 Prestataire paie</option>
+                <option value="salarie" {% if request.form.get("profil") == "salarie" %}selected{% endif %}>👤 Salarié</option>
+                <option value="responsable" {% if request.form.get("profil") == "responsable" %}selected{% endif %}>👨‍💼 Responsable</option>
+                <option value="comptable" {% if request.form.get("profil") == "comptable" %}selected{% endif %}>💰 Comptable</option>
+                <option value="directeur" {% if request.form.get("profil") == "directeur" %}selected{% endif %}>🎯 Directeur</option>
+                <option value="prestataire" {% if request.form.get("profil") == "prestataire" %}selected{% endif %}>📋 Prestataire paie</option>
             </select>
         </div>
         
@@ -126,6 +126,28 @@
             </div>
         </div>
 
+        <fieldset id="conges-forfait-group" class="form-group" hidden disabled>
+            <legend>Soldes de départ des congés (forfait jour)</legend>
+            <p class="help-text">Saisissez les jours encore disponibles pour l’année choisie.
+                Un champ vide conserve le compteur habituel ; saisissez 0 si aucun jour ne reste.
+                Les congés saisis dans CS-PILOT pour cette année seront déduits de ces soldes.</p>
+            <div class="form-group">
+                <label for="forfait_conges_annee">Année civile</label>
+                <input type="number" id="forfait_conges_annee" name="forfait_conges_annee"
+                       value="{{ request.form.get('forfait_conges_annee', annee_courante) }}" min="2000" max="9998" step="1">
+            </div>
+            <div class="form-group">
+                <label for="forfait_cp_initial">Solde de congés payés (jours)</label>
+                <input type="number" id="forfait_cp_initial" name="forfait_cp_initial"
+                       value="{{ request.form.get('forfait_cp_initial', '') }}" min="0" max="366" step="0.01">
+            </div>
+            <div class="form-group">
+                <label for="forfait_cc_initial">Solde de congés conventionnels (jours)</label>
+                <input type="number" id="forfait_cc_initial" name="forfait_cc_initial"
+                       value="{{ request.form.get('forfait_cc_initial', '') }}" min="0" max="366" step="0.01">
+            </div>
+        </fieldset>
+
         <div class="help-box" id="profil-info" style="display: none;">
             <!-- Sera rempli dynamiquement selon le profil -->
         </div>
@@ -144,6 +166,9 @@
         const soldeGroup = document.getElementById('solde-group');
         const congesGroup = document.getElementById('conges-group');
         const profilInfo = document.getElementById('profil-info');
+        const congesForfaitGroup = document.getElementById('conges-forfait-group');
+        congesForfaitGroup.hidden = profil !== 'directeur';
+        congesForfaitGroup.disabled = profil !== 'directeur';
 
         // Masquer tous les champs par défaut
         secteurGroup.style.display = 'none';
@@ -190,6 +215,7 @@
         display.style.color = solde > 0 ? '#28a745' : (solde < 0 ? '#dc3545' : '#6c757d');
     }
 
+    updateProfileOptions();
     document.getElementById('cp_a_prendre').addEventListener('input', updateCpSolde);
     document.getElementById('cp_pris').addEventListener('input', updateCpSolde);
 

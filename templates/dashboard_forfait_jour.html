@@ -33,7 +33,7 @@
             <div class="stat-content">
                 <h3>Congés payés</h3>
                 <p class="stat-value">{{ stats.conge_paye }}</p>
-                <span style="color: var(--gray-500); font-size: 0.85rem;">{{ stats.soldes.conges_payes_restants }} restants / {{ stats.config.jours_conges_payes }}</span>
+                <span style="color: var(--gray-500); font-size: 0.85rem;">{{ ('%g'|format(stats.soldes.conges_payes_restants))|replace('.', ',') }} restants / {{ ('%g'|format(stats.config.base_conges_payes))|replace('.', ',') }}</span>
             </div>
         </div>
         
@@ -42,7 +42,7 @@
             <div class="stat-content">
                 <h3>Congés conv.</h3>
                 <p class="stat-value">{{ stats.conge_conv }}</p>
-                <span style="color: var(--gray-500); font-size: 0.85rem;">{{ stats.soldes.conges_conv_restants }} restants / {{ stats.config.jours_conges_conv }}</span>
+                <span style="color: var(--gray-500); font-size: 0.85rem;">{{ ('%g'|format(stats.soldes.conges_conv_restants))|replace('.', ',') }} restants / {{ ('%g'|format(stats.config.base_conges_conv))|replace('.', ',') }}</span>
             </div>
         </div>
         

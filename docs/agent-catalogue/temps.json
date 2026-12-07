@@ -948,7 +948,7 @@
       "capabilities": [
         "Préremplir une année encore vierge en journées travaillées du lundi au vendredi hors jours fériés.",
         "Saisir le type de journée, commentaire et horaires facultatifs matin/après-midi, y compris dans le futur.",
-        "Afficher statistiques annuelles et soldes travail/CP/CC/repos forfait.",
+        "Afficher statistiques annuelles et soldes travail/CP/CC/repos forfait. Pour l’année civile renseignée à la création du directeur, déduire les congés saisis des soldes de départ facultatifs de CP et de CC.",
         "Rapport PDF mensuel détaillant types, commentaires, totaux, heures facultatives renseignées et espaces de signature directeur/Comité de présidence.",
         "Les congés et absences transmis par les circuits RH alimentent également ce calendrier.",
         "La solidarité annuelle désignée dans les jours fériés est imputable en CP ou CC ; même liste de dates pour le décompte, le report et les projections de solde, sans modifier le quota de repos forfait."
@@ -1024,7 +1024,7 @@
         "temps.presence_effectif"
       ],
       "limitations": [
-        "Calcul et PDF utilisent actuellement des quotas fixes : 210 jours travaillés, 25 CP et 8 congés conventionnels.",
+        "Références : 210 jours travaillés, 25 CP et 8 congés conventionnels. Les soldes de départ ne remplacent que la base de décompte des deux compteurs pour l’année choisie ; ils ne changent pas le quota de repos.",
         "Les journées futures préremplies sont comptées dans les statistiques annuelles ; ce tableau comporte donc une dimension prévisionnelle.",
         "La table validation_forfait_jour existe au schéma mais ces routes ne mettent pas en œuvre un circuit de signatures/verrouillage équivalent aux fiches horaires."
       ]
