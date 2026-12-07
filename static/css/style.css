@@ -4579,6 +4579,7 @@ body.flx .main-content {
 .flx-compteur-valeur.flx-ton-vert { color: var(--flx-ok); }
 .flx-compteur-valeur.flx-ton-orange { color: var(--flx-urgent); }
 .flx-compteur-detail { font-size: 0.76rem; color: var(--gray-500); line-height: 1.45; }
+.flx-compteur-lien { margin-top: 8px; }
 
 .flx-demande {
     padding: 22px 24px; border-radius: 16px; background: var(--white);

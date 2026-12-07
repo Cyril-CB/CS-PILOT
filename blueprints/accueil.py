@@ -217,11 +217,17 @@ def mon_espace():
     cc_quota = user['cc_solde'] if user else 0
     cc_pris = 0
 
+    solde_recup = 0
     if profil == 'directeur':
+        compteur_forfait = {
+            'nom': 'Repos forfait jour', 'valeur': 'Indisponible', 'detail': '',
+            'ton': 'neutre', 'lien': url_for('forfait_bp.dashboard_forfait_jour', annee=annee),
+            'libelle_lien': 'Voir le suivi forfait jour',
+        }
         # En forfait jours, les congés sont suivis via presence_forfait_jour :
         # les colonnes cp_a_prendre/cp_pris/cc_solde ne reflètent pas ce suivi.
         try:
-            stats_forfait = calculer_stats_forfait_jour(user_id, aujourd_hui().year)
+            stats_forfait = calculer_stats_forfait_jour(user_id, annee)
             soldes = stats_forfait.get('soldes', {})
             config = stats_forfait.get('config', {})
             solde_cp = soldes.get('conges_payes_restants', solde_cp)
@@ -230,14 +236,22 @@ def mon_espace():
             cp_pris = stats_forfait.get('conge_paye', cp_pris)
             cc_quota = config.get('jours_conges_conv', cc_quota)
             cc_pris = stats_forfait.get('conge_conv', cc_pris)
+            repos_restants = soldes['repos_forfait_restants']
+            repos_quota = _fr_num(config['jours_repos_forfait'])
+            repos_poses = _fr_num(stats_forfait['repos_forfait'])
+            compteur_forfait.update(
+                valeur=f"{_fr_num(repos_restants)} j",
+                detail=f"Quota {repos_quota} · posés {repos_poses}",
+                ton='vert' if repos_restants >= 0 else 'orange',
+            )
         except Exception:
             logger.warning("Compteurs forfait indisponibles pour %s", user_id, exc_info=True)
 
-    try:
-        solde_recup = calculer_solde_recup(user_id)
-    except Exception:
-        logger.warning("Solde de récupération illisible pour %s", user_id, exc_info=True)
-        solde_recup = 0
+    else:
+        try:
+            solde_recup = calculer_solde_recup(user_id)
+        except Exception:
+            logger.warning("Solde de récupération illisible pour %s", user_id, exc_info=True)
 
     if profil == 'directeur':
         detail_cp = f"Quota {_fr_num(cp_quota)} · posés {_fr_num(cp_pris)}"
@@ -254,10 +268,15 @@ def mon_espace():
         {'nom': 'Congés conventionnels', 'valeur': f"{_fr_num(solde_cc)} j",
          'detail': detail_cc,
          'ton': 'orange' if solde_cc >= 5 else 'neutre'},
-        {'nom': 'Récupérations', 'valeur': f"{_fr_num(round(solde_recup, 1))} h",
-         'detail': 'Heures acquises, nettes des heures déjà payées',
-         'ton': 'orange' if solde_recup >= 7 else 'neutre'},
     ]
+    if profil == 'directeur':
+        compteurs.append(compteur_forfait)
+    else:
+        compteurs.append({
+            'nom': 'Récupérations', 'valeur': f"{_fr_num(round(solde_recup, 1))} h",
+            'detail': 'Heures acquises, nettes des heures déjà payées',
+            'ton': 'orange' if solde_recup >= 7 else 'neutre',
+        })
 
     demandes = []
     for c in conges:

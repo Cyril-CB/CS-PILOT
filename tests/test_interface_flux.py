@@ -158,6 +158,16 @@ def test_mon_espace_affiche_les_compteurs(admin_client, db, sample_users, monkey
         "INSERT INTO presence_forfait_jour (user_id, date, type_journee) VALUES (?, ?, ?)",
         (sample_users['directeur_id'], jour_cc.isoformat(), 'conge_conv')
     )
+    db.executemany(
+        "INSERT INTO presence_forfait_jour (user_id, date, type_journee) VALUES (?, ?, ?)",
+        [(sample_users['directeur_id'], '2026-01-05', 'forfait_jour'),
+         (sample_users['directeur_id'], '2026-01-06', 'repos_forfait'),
+         (sample_users['directeur_id'], '2025-12-29', 'forfait_jour')],
+    )
+    quota_repos = 261 - 210 - 25 - 8 - db.execute(
+        "SELECT COUNT(*) FROM jours_feries WHERE annee = 2026 "
+        "AND strftime('%w', date) NOT IN ('0', '6')"
+    ).fetchone()[0]
     db.commit()
 
     reponse = admin_client.get('/mon-espace')
@@ -168,11 +178,38 @@ def test_mon_espace_affiche_les_compteurs(admin_client, db, sample_users, monkey
     assert re.search(r'Congés payés.*?flx-compteur-detail[^>]*>Quota 25 · posés 1<', corps, re.S)
     assert re.search(r'Congés conventionnels.*?flx-compteur-valeur[^>]*>7 j<', corps, re.S)
     assert re.search(r'Congés conventionnels.*?flx-compteur-detail[^>]*>Quota 8 · posés 1<', corps, re.S)
-    assert 'Récupérations' in corps
+    assert 'Récupérations</div>' not in corps
+    assert re.search(rf'Repos forfait jour.*?flx-compteur-valeur[^>]*>{quota_repos - 2} j<', corps, re.S)
+    assert re.search(rf'Repos forfait jour.*?flx-compteur-detail[^>]*>Quota {quota_repos} · posés 2<', corps, re.S)
+    assert 'href="/dashboard_forfait_jour?annee=2026"' in corps
     assert 'Poser une demande' in corps
     # Retirés du modèle à la demande : pas de bulletins ni de documents.
     assert 'Bulletins de paie' not in corps
     assert 'Mes documents' not in corps
+
+
+def test_mon_espace_conserve_la_recuperation_hors_forfait(resp_client, monkeypatch):
+    monkeypatch.setattr('blueprints.accueil.calculer_solde_recup', lambda _user_id: 8.5)
+
+    reponse = resp_client.get('/mon-espace')
+    assert reponse.status_code == 200
+    corps = reponse.get_data(as_text=True)
+    assert re.search(r'Récupérations.*?flx-compteur-valeur[^>]*>8,5 h<', corps, re.S)
+    assert 'Repos forfait jour</div>' not in corps
+    assert 'Voir le suivi forfait jour' not in corps
+
+
+def test_mon_espace_direction_sans_compteur_forfait(admin_client, monkeypatch):
+    def stats_indisponibles(*args):
+        raise RuntimeError('Compteurs indisponibles')
+
+    monkeypatch.setattr('blueprints.accueil.calculer_stats_forfait_jour', stats_indisponibles)
+    reponse = admin_client.get('/mon-espace')
+    assert reponse.status_code == 200
+    corps = reponse.get_data(as_text=True)
+    assert re.search(r'Repos forfait jour.*?flx-compteur-valeur[^>]*>Indisponible<', corps, re.S)
+    assert 'Voir le suivi forfait jour' in corps
+    assert 'Récupérations</div>' not in corps
 
 
 def _projection_de(corps):
