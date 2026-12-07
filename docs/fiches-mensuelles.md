@@ -89,10 +89,11 @@ restent tracées mais deviennent obsolètes. Le circuit repart du salarié.
 Une page restée ouverte sur un contenu périmé doit être relue avant de signer.
 
 Pour corriger une fiche verrouillée, la direction doit d'abord utiliser
-**Déverrouiller** et saisir un motif. Cette action conserve l'historique et
-retire les approbations actives. Après réouverture, les trois approbations du nouveau circuit
-doivent être recueillies à nouveau, même si le contenu reste identique. Être directeur ne dispense jamais de cette
-réouverture explicite.
+**Déverrouiller** depuis la vue mensuelle ou le calendrier, saisir un motif et
+confirmer. Cette action conserve l'historique et retire les approbations
+actives. Après réouverture, les trois approbations du nouveau circuit doivent
+être recueillies à nouveau, même si le contenu reste identique. Être directeur
+ne dispense jamais de cette réouverture explicite.
 
 Une correction portant sur plusieurs mois est annulée entièrement si elle
 affecte l'un de leurs contenus verrouillés. Le message précise la première
