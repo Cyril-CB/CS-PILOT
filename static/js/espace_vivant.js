@@ -121,8 +121,10 @@
             pin.title=(prefs.briques.includes(b.id)?'Libérer la brique : ':'Épingler la brique : ')+b.titre;
             sauvegarder();
         });
-        header.append(element('span','ev-brique-icone',b.icone),pin);
-        article.append(header,element('h2','',b.titre),element('p','ev-brique-raison',b.raison));
+        const icone = element('span', 'ev-brique-icone', b.icone);
+        icone.setAttribute('aria-hidden', 'true');
+        header.append(icone, element('h2', '', b.titre), pin);
+        article.append(header, element('p', 'ev-brique-raison', b.raison));
         const lignes=element('div','ev-brique-lignes');
         if (b.equipe) {
             b.equipe.personnes.slice(0,3).forEach(p=>{ const r=element('div','ev-ligne'); r.append(personne(p)); lignes.append(r); });
