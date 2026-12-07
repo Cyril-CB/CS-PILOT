@@ -89,3 +89,9 @@ html[data-theme=dark]:has(body.espace-vivant, body.espace-module) {
 }
 .ev-modules-commandes button:hover { background: var(--ev-soft); }
 .ev-modules #evGroupeTitre { margin: 10px 8px 4px; }
+@media (max-width: 1300px) {
+    .ev-modules-commandes {
+        grid-template-columns: minmax(0, 1fr) 24px 24px;
+        gap: 3px;
+    }
+}
