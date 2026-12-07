@@ -54,7 +54,8 @@
     }
     function ligneMenu(page, raison) {
         const row = element('div','ev-nav-ligne');
-        const a = element('a','',page.label); a.href=page.lien;
+        const a = element('a','',page.label);
+        definirLienInterne(a, page.lien);
         if (raison) a.append(element('small','',raison));
         const pin = element('button','', favori(page) ? '★' : '☆'); pin.type='button';
         pin.title=(favori(page) ? 'Retirer des favoris : ' : 'Ajouter aux favoris : ')+page.label;
@@ -106,12 +107,15 @@
             else if (b.equipe.personnes.length>3) lignes.append(element('small','ev-aide','Et '+(b.equipe.personnes.length-3)+' autre(s) collègue(s).'));
         } else {
             b.lignes.forEach(l=>{
-                const r=element(l.lien?'a':'div','ev-ligne'); if(l.lien) r.href=l.lien;
+                const r=element(l.lien?'a':'div','ev-ligne');
+                if(l.lien) definirLienInterne(r, l.lien);
                 r.append(element('strong','',l.titre)); if(l.detail) r.append(element('small','',l.detail)); lignes.append(r);
             });
             if (!b.lignes.length) lignes.append(element('p','ev-aide','Rien de prévu dans les prochains jours.'));
         }
-        const a=element('a','ev-brique-ouvrir',b.action); a.href=b.lien; article.append(lignes,a); return article;
+        const a=element('a','ev-brique-ouvrir',b.action);
+        definirLienInterne(a, b.lien);
+        article.append(lignes,a); return article;
     }
     function choisirBriques(conserver=false) {
         const ids=data.briques.map(b=>b.id);
@@ -156,6 +160,15 @@
         if(u.origin!==location.origin || !u.pathname.startsWith('/') || u.pathname.startsWith('//') ||
             /^\/(api|static)(\/|$)/.test(u.pathname)) return null;
         return u;
+    }
+    function definirLienInterne(lien, valeur) {
+        const url = urlInterne(valeur);
+        if (!url) return;
+        const destination = new URL(location.origin);
+        destination.pathname = url.pathname;
+        destination.search = url.search;
+        destination.hash = url.hash;
+        lien.href = destination.href;
     }
     function chargerCadre(path) {
         const url=new URL(path,location.origin).href;
