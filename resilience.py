@@ -120,6 +120,7 @@ TABLES_REQUISES = {
     '0085': ('assistant_documents',),
     '0086': ('assistant_actions',),
     '0089': ('budget_suivi_subventions', 'budget_suivi_justificatifs'),
+    '0091': ('forfait_conges_corrections',),
 }
 
 TABLES_RETIREES = {

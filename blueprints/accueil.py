@@ -234,11 +234,15 @@ def mon_espace():
             solde_cp = soldes.get('conges_payes_restants', solde_cp)
             solde_cc = soldes.get('conges_conv_restants', solde_cc)
             cp_quota = config.get('base_conges_payes', cp_quota)
-            if config.get('conges_payes_initial') is not None:
+            if config.get('conges_payes_corriges'):
+                libelle_base_cp = 'Base corrigée'
+            elif config.get('conges_payes_initial') is not None:
                 libelle_base_cp = 'Départ'
             cp_pris = stats_forfait.get('conge_paye', cp_pris)
             cc_quota = config.get('base_conges_conv', cc_quota)
-            if config.get('conges_conv_initial') is not None:
+            if config.get('conges_conv_corriges'):
+                libelle_base_cc = 'Base corrigée'
+            elif config.get('conges_conv_initial') is not None:
                 libelle_base_cc = 'Départ'
             cc_pris = stats_forfait.get('conge_conv', cc_pris)
             repos_restants = soldes['repos_forfait_restants']

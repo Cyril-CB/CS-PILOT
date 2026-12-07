@@ -976,7 +976,8 @@
           "presence_forfait_jour",
           "jours_feries",
           "users",
-          "rh_projections"
+          "rh_projections",
+          "forfait_conges_corrections"
         ],
         "tests": [
           "tests/test_forfait_jour.py",
@@ -1004,6 +1005,7 @@
       },
       "invariants": [
         "Ne pas écraser les saisies existantes lors d’une initialisation annuelle.",
+        "Une correction de solde prime sur la base de départ pour le compte, le type et l’année concernés ; elle ne modifie ni les dates de congés ni les repos forfait.",
         "forfait_jour et repos_forfait consomment le même compteur de repos (utils.compteur_forfait, seule source de cette règle).",
         "Quota de repos forfait = lundis à vendredis de l’année (fériés compris) − fériés ouvrés de jours_feries − 25 CP − 8 CC − 210 ; les fériés ne sont déduits qu’une fois (9 jours en 2026 avec 9 fériés ouvrés).",
         "Le quota de repos forfait n’est volontairement pas figé : il est recalculé à chaque lecture depuis jours_feries, de sorte qu’un férié ajouté en cours d’année actualise quota et solde.",

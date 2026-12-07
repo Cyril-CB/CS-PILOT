@@ -679,12 +679,27 @@ def calculer_stats_forfait_jour(user_id, annee, conn=None):
     base_cp = JOURS_CONGES_PAYES if cp_initial is None else cp_initial
     base_cc = JOURS_CONGES_CONV if cc_initial is None else cc_initial
 
+    correction = conn.execute(
+        """SELECT c.base_cp, c.base_cc FROM forfait_conges_corrections c
+           JOIN users u ON u.id = c.user_id AND u.profil = 'directeur'
+           WHERE c.user_id = ? AND c.annee = ?""",
+        (user_id, annee),
+    ).fetchone()
+    cp_corrige = correction['base_cp'] if correction is not None else None
+    cc_corrige = correction['base_cc'] if correction is not None else None
+    if cp_corrige is not None:
+        base_cp = cp_corrige
+    if cc_corrige is not None:
+        base_cc = cc_corrige
+
     stats['config'] = {
         'jours_contrat': JOURS_CONTRAT,
         'jours_conges_payes': JOURS_CONGES_PAYES,
         'jours_conges_conv': JOURS_CONGES_CONV,
         'conges_payes_initial': cp_initial,
         'conges_conv_initial': cc_initial,
+        'conges_payes_corriges': cp_corrige is not None,
+        'conges_conv_corriges': cc_corrige is not None,
         'base_conges_payes': base_cp,
         'base_conges_conv': base_cc,
         'jours_feries': nb_jours_feries,

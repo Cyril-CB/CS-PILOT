@@ -131,6 +131,7 @@ ALL_MIGRATION_VERSIONS = [
     ('0088', 'Retrait des enveloppes budgétaires manuelles'),
     ('0089', 'Raccordements et justificatifs du suivi budgétaire'),
     ('0090', 'Soldes initiaux de congés de la direction'),
+    ('0091', 'Correction des soldes de congés de la direction'),
 ]
 
 # Types de subvention par defaut (migration 0052)
@@ -640,6 +641,9 @@ def _initialiser_schema(conn, neuve):
             updated_at TEXT DEFAULT CURRENT_TIMESTAMP
         )
     ''')
+
+    from schema_soldes_forfait import creer_schema as creer_schema_soldes_forfait
+    creer_schema_soldes_forfait(conn)
 
     # ===== Table forfait jour =====
     cursor.execute('''

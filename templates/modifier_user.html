@@ -131,6 +131,31 @@
             </div>
         </div>
 
+        {% if soldes_forfait is not none %}
+        <fieldset id="conges-forfait-group" class="form-group">
+            <legend>Soldes de congés (forfait jour) · {{ annee_forfait }}</legend>
+            <p class="help-text">Saisissez le nouveau solde restant. Les congés déjà enregistrés
+                sont conservés. Laissez vide le compteur que vous ne souhaitez pas modifier.</p>
+            <input type="hidden" name="annee_forfait_corrigee" value="{{ annee_forfait }}">
+            <div class="form-group">
+                <label for="forfait_cp_corrige">Nouveau solde de congés payés (jours)</label>
+                <input type="number" id="forfait_cp_corrige" name="forfait_cp_corrige"
+                       value="{{ request.form.get('forfait_cp_corrige', '') }}"
+                       min="-366" max="366" step="0.01" aria-describedby="forfait-cp-actuel">
+                <p class="help-text" id="forfait-cp-actuel">Solde actuel :
+                    {{ ('%g'|format(soldes_forfait.conges_payes_restants))|replace('.', ',') }} j</p>
+            </div>
+            <div class="form-group">
+                <label for="forfait_cc_corrige">Nouveau solde de congés conventionnels (jours)</label>
+                <input type="number" id="forfait_cc_corrige" name="forfait_cc_corrige"
+                       value="{{ request.form.get('forfait_cc_corrige', '') }}"
+                       min="-366" max="366" step="0.01" aria-describedby="forfait-cc-actuel">
+                <p class="help-text" id="forfait-cc-actuel">Solde actuel :
+                    {{ ('%g'|format(soldes_forfait.conges_conv_restants))|replace('.', ',') }} j</p>
+            </div>
+        </fieldset>
+        {% endif %}
+
         <div class="form-actions">
             <a href="{{ url_for('admin_bp.gestion_users') }}" class="btn btn-secondary">Annuler</a>
             <button type="submit" class="btn btn-primary">💾 Enregistrer les modifications</button>
@@ -144,6 +169,11 @@
         const responsableGroup = document.getElementById('responsable-group');
         const soldeGroup = document.getElementById('solde-group');
         const congesGroup = document.getElementById('conges-group');
+        const congesForfaitGroup = document.getElementById('conges-forfait-group');
+        if (congesForfaitGroup) {
+            congesForfaitGroup.hidden = profil !== 'directeur';
+            congesForfaitGroup.disabled = profil !== 'directeur';
+        }
 
         if (profil === 'salarie') {
             secteurGroup.style.display = 'block';
