@@ -48,6 +48,43 @@ const donnees = {
     ],
 };
 
+async function verifierLisibilite(page) {
+    await page.setContent(`
+        <body class="espace-vivant">
+            <div class="ev-intro">
+                <section id="evEquipeMatin">
+                    <div class="ev-equipe-personne"><strong>Camille</strong><small>08:30–12:00</small></div>
+                    <div class="ev-equipe-personne ev-absent"><small>Absence signalée</small></div>
+                </section>
+            </div>
+        </body>`);
+    await page.addStyleTag({ path: path.join(__dirname, '../static/css/espace_vivant.css') });
+    const mesures = await page.evaluate(() => {
+        function luminance(couleur) {
+            const canaux = couleur.match(/\d+/g).map(valeur => Number(valeur) / 255);
+            return canaux.reduce((total, valeur, i) => {
+                const lineaire = valeur <= 0.04045 ? valeur / 12.92 : ((valeur + 0.055) / 1.055) ** 2.4;
+                return total + lineaire * [0.2126, 0.7152, 0.0722][i];
+            }, 0);
+        }
+        return ['light', 'dark'].flatMap(theme => {
+            document.documentElement.dataset.theme = theme;
+            return Array.from(document.querySelectorAll('.ev-equipe-personne :is(strong, small)'), el => {
+                const style = getComputedStyle(el);
+                const texte = luminance(style.color);
+                const fond = luminance(getComputedStyle(el.parentElement).backgroundColor);
+                return { theme, libelle: el.textContent, taille: parseFloat(style.fontSize),
+                    contraste: (Math.max(texte, fond) + 0.05) / (Math.min(texte, fond) + 0.05) };
+            });
+        });
+    });
+    for (const { theme, libelle, taille, contraste } of mesures) {
+        const contexte = `${theme} · ${libelle}`;
+        assert.ok(taille >= (libelle === 'Camille' ? 18 : 16), contexte);
+        assert.ok(contraste >= 4.5, contexte);
+    }
+}
+
 async function verifierLiens() {
     const browser = await chromium.launch({
         executablePath: process.env.CSPILOT_CHROMIUM || undefined,
@@ -136,7 +173,8 @@ async function verifierLiens() {
             origine + moduleInterne,
         );
         assert.deepEqual(erreurs, []);
-        console.log('Liens, rotation des groupes et plein écran : OK');
+        await verifierLisibilite(page);
+        console.log('Liens, rotation des groupes, plein écran et lisibilité de l’équipe : OK');
     } finally {
         await browser.close();
     }
