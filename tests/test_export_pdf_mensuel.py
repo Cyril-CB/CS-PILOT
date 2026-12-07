@@ -20,7 +20,7 @@ def _texte_pdf(data):
         brut = bloc.strip()
         for essai in (
             lambda b: zlib.decompress(base64.a85decode(b, adobe=False)),
-            lambda b: zlib.decompress(base64.a85decode(b.rstrip(b'~>'), adobe=False)),
+            lambda b: zlib.decompress(base64.a85decode(b, adobe=True)),
             lambda b: zlib.decompress(b),
             lambda b: b,
         ):
@@ -35,6 +35,12 @@ def _texte_pdf(data):
 def _cellules(texte):
     """Chaînes réellement dessinées dans le document, dans l'ordre."""
     return re.findall(r'\(([^)]*)\) Tj', texte)
+
+
+def test_texte_pdf_conserve_le_dernier_caractere_ascii85():
+    # Le dernier « > » du contenu précède le terminateur ASCII85 « ~> ».
+    flux = b'Gb!4gc:lPW/1E/C<<u@D8M&$6<!^TD:fT1S!-,=Mq>~>'
+    assert _texte_pdf(b'stream\n' + flux + b'\nendstream') == '(Signature Salari) Tj % 7'
 
 
 def _totaux(texte):
