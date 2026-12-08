@@ -560,7 +560,15 @@
                     ech(p.g.icone) + '</span>' +
                     '<span class="flx-satellite-nom" style="font-size:' + T(12.5) + '">' +
                     ech(page.label) + '</span>';
-                s.addEventListener('click', function () { noterUsage(p.g.id); });
+                s.addEventListener('click', function (ev) {
+                    noterUsage(p.g.id);
+                    // La carte est ajoutée au body, hors du menu de l’espace :
+                    // un lien natif y remplacerait la page et son cadre.
+                    if (typeof window.cspilotEspaceOuvrir !== 'function' || ev.defaultPrevented ||
+                        ev.button !== 0 || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey) return;
+                    ev.preventDefault();
+                    naviguer(page.lien);
+                });
                 s.addEventListener('mousemove', function (ev) { ev.stopPropagation(); maintenir(); });
                 carte.appendChild(s);
             });

@@ -15,7 +15,39 @@ from flask import session, url_for
 from assistant_stockage import (AssistantErreur, acces_autorise, encoder, decoder,
                                instant)
 from sessions_securite import verifier_session
-from utils import aujourd_hui
+from utils import aujourd_hui, get_setting
+
+
+ASSISTANT_LIMITES_CONTEXTE = 'assistant_limites_contexte'
+DOCUMENT_MAX_CARACTERES = 60_000
+CONTEXTE_MAX_CARACTERES = 240_000
+LIMITES_CONTEXTE_DEFAUT = (DOCUMENT_MAX_CARACTERES, 160_000)
+
+
+def valider_limites_contexte(chapitre, total):
+    maxima = (DOCUMENT_MAX_CARACTERES, CONTEXTE_MAX_CARACTERES)
+    limites = (chapitre, total)
+    if any(not isinstance(v, str) or not v.isascii() or not v.isdecimal()
+           or len(v) > len(str(maximum)) or not 1 <= int(v) <= maximum
+           for v, maximum in zip(limites, maxima)):
+        raise ValueError('Plafonds invalides')
+    chapitre, total = map(int, limites)
+    if total < chapitre:
+        raise ValueError('Plafond total trop bas')
+    return chapitre, total
+
+
+def limites_contexte():
+    reglage = get_setting(ASSISTANT_LIMITES_CONTEXTE) or ''
+    chapitre, _, total = reglage.partition(':')
+    try:
+        return valider_limites_contexte(chapitre, total)
+    except ValueError:
+        return LIMITES_CONTEXTE_DEFAUT
+
+
+def _afficher_limite(limite):
+    return f'{limite:,}'.replace(',', ' ')
 
 
 class EspaceErreur(AssistantErreur):
@@ -109,7 +141,7 @@ def sauver_document(conn, user, data, doc_id=None, revision=None):
         'titre': texte(data.get('titre'), 'Titre', 160),
         'categorie': ' / '.join(parties),
         'resume': texte(data.get('resume'), 'Résumé', 1500),
-        'texte': texte(data.get('texte'), 'Contenu Markdown', 60000),
+        'texte': texte(data.get('texte'), 'Contenu Markdown', DOCUMENT_MAX_CARACTERES),
         'source': texte(data.get('source', ''), 'Référence de la source', 300, False),
         'version': texte(data.get('version', ''), 'Date ou version de la source', 100, False),
     }
@@ -313,11 +345,13 @@ def contextes(conn, user, selection):
     ids = selection.get('documents', [])
     if not isinstance(ids, list) or len(ids) > 3 or len(set(str(i) for i in ids)) != len(ids):
         raise EspaceErreur('Sélectionnez au maximum trois documents distincts.')
+    maximum_chapitre, maximum_total = limites_contexte()
     items, sources, revisions = [], [], []
     for doc_id in ids:
         d = document(conn, user, identifiant(doc_id))
-        if len(d['texte']) > 16000:
-            raise EspaceErreur('Ce chapitre dépasse le contexte autorisé (16 000 caractères). Scindez-le dans la bibliothèque.')
+        if len(d['texte']) > maximum_chapitre:
+            raise EspaceErreur(f'Un chapitre sélectionné dépasse le plafond de '
+                               f'{_afficher_limite(maximum_chapitre)} caractères par chapitre.')
         sid = f'C{len(items)+1}'
         items.append({'id': sid, 'titre': d['titre'], 'categorie': d['categorie'], 'version': d['version'],
                       'source': d['source'], 'resume': d['resume'], 'texte': d['texte']})
@@ -334,7 +368,9 @@ def contextes(conn, user, selection):
         sources.append({'id': sid, 'titre': p['titre'], 'url': url_for('espaces_bp.projet_page', projet_id=p['id'])})
         revisions.append(('projet', p['id'], p['revision'], refs))
     serialise = json.dumps(items, ensure_ascii=False)
-    if len(serialise) > 28000:
-        raise EspaceErreur('Le contexte est trop volumineux. Retirez des documents ou choisissez un projet plus court.')
+    if len(serialise) > maximum_total:
+        limite = _afficher_limite(maximum_total)
+        raise EspaceErreur(f'Le contexte sélectionné dépasse {limite} caractères après mise en forme. '
+                           'Retirez un document ou le projet, puis réessayez.')
     empreinte = hashlib.sha256(json.dumps(revisions, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
     return items, sources, empreinte

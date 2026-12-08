@@ -13,6 +13,17 @@ const balises = [
     'evModuleTitre', 'evModuleChargement',
 ];
 
+const carteNavigation = {
+    zones: [{ id: 'suivi', nom: 'Suivi et projets', icone: '◇', description: 'Suivi du centre', pages: [
+        { endpoint: 'interne', label: 'Projets du centre', lien: moduleInterne },
+        { endpoint: 'autre', label: 'Autre module', lien: '/temps/4' },
+    ] }],
+    directs: [{ id: 'rapide', nom: 'Accès direct', icone: '⊕', pages: [
+        { endpoint: 'interne', label: 'Projets', lien: moduleInterne },
+    ] }],
+};
+
+
 const donnees = {
     preferences: { favoris: [], briques: [], fige: false },
     menu: {
@@ -109,12 +120,13 @@ async function verifierLiens() {
             return route.fulfill({
                 contentType: 'text/html; charset=utf-8',
                 body: `
-                    <div id="flxSocle" data-carte='{"zones":[],"directs":[]}'></div>
+                    <div id="flxSocle" data-carte='${JSON.stringify(carteNavigation)}'></div>
                     <script id="evDonnees" type="application/json">${JSON.stringify(donnees)}</script>
                     <body class="espace-vivant">
                     <main id="espaceVivant" data-accueil="/espace" data-assistant-etat="/assistant/etat">
                         ${balises.map(id => `<div id="${id}"></div>`).join('')}
                         <aside class="ev-gauche">Menu de l’espace</aside>
+                        <form id="flxBarre"><input id="flxChamp" type="search" aria-label="Recherche"></form>
                         <button id="evPleinEcran" aria-label="Passer en plein écran">⛶</button>
                         <details id="evMenuQuotidien"><summary>Au quotidien</summary><nav id="evQuotidien"></nav></details>
                         <section id="evModules">
@@ -202,6 +214,47 @@ async function verifierLiens() {
         await onglet.waitForURL(origine + '/espace');
         assert.ok(await onglet.locator('.ev-gauche').isVisible());
         await onglet.close();
+
+        await page.locator('#evModuleFermer').click();
+        await page.addScriptTag({ path: path.join(__dirname, '../static/js/flux.js') });
+        const ouvrirVueEnsemble = async () => {
+            await page.keyboard.press('Control+k');
+            await page.getByRole('button', { name: /Voir tout l'espace/ }).evaluate(bouton => bouton.click());
+            // Entrer dans la zone au clavier pour éviter que le survol ne la redessine.
+            await page.locator('.flx-noeud').filter({ hasText: 'Suivi et projets' }).press('Enter');
+            return page.locator('.flx-satellite').filter({ hasText: 'Projets du centre' });
+        };
+        for (const clavier of [false, true]) {
+            const pageGroupe = await ouvrirVueEnsemble();
+            assert.equal(await pageGroupe.getAttribute('href'), moduleInterne);
+            if (clavier) await pageGroupe.press('Enter');
+            else await pageGroupe.dispatchEvent('click', { button: 0 });
+            await page.waitForURL(u => u.pathname === '/espace' && u.searchParams.get('module') === moduleInterne,
+                { timeout: 5000 });
+            await page.waitForFunction(
+                url => document.getElementById('evModuleCadre').contentWindow.location.href === url,
+                origine + moduleInterne,
+            );
+            assert.equal(await page.locator('.flx-ensemble').count(), 0);
+            await page.locator('#evModuleFermer').click();
+        }
+        const lienNouvelOnglet = await ouvrirVueEnsemble();
+        const intercepte = await lienNouvelOnglet.evaluate(lien => {
+            const clics = [{ ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { altKey: true }, { button: 1 }];
+            return clics.map(options => {
+                let bloque;
+                lien.addEventListener('click', event => {
+                    bloque = event.defaultPrevented;
+                    event.preventDefault(); // Ne pas ouvrir un onglet depuis cet événement synthétique.
+                }, { once: true });
+                lien.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ...options }));
+                return bloque;
+            });
+        });
+        assert.deepEqual(intercepte, [false, false, false, false, false]);
+        assert.equal(page.url(), origine + '/espace');
+        await page.keyboard.press('Escape');
+        await page.keyboard.press('Escape');
 
         await page.evaluate(() => window.cspilotEspaceOuvrir('/module-hors-cadre'));
         const repli = page.getByRole('link', { name: 'Ouvrir en vue classique' });

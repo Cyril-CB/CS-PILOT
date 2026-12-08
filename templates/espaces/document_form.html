@@ -11,7 +11,7 @@
 <div class="esp-deux"><div><label for="docSource">Référence de la source</label><input id="docSource" name="source" maxlength="300" placeholder="Éditeur, lien ou référence du texte" value="{{ document.source if document else '' }}"></div>
 <div><label for="docVersion">Date ou version de la source</label><input id="docVersion" name="version" maxlength="100" placeholder="Ex. : texte en vigueur au 01/12/2026" value="{{ document.version if document else '' }}"></div></div>
 <label for="docTexte">Texte Markdown</label><textarea id="docTexte" name="texte" rows="18" maxlength="60000" class="esp-mono">{{ document.texte if document else '' }}</textarea>
-<p class="esp-note">Ou importez un fichier .md en UTF-8 (60 Ko maximum), en laissant le texte vide. Pour les questions IA, préférez des chapitres de moins de 16 000 caractères.</p>
+<p class="esp-note">Ou importez un fichier .md en UTF-8 (60 Ko maximum), en laissant le texte vide.</p>
 <label for="docFichier">Fichier Markdown facultatif</label><input id="docFichier" type="file" name="fichier" accept=".md,text/markdown,text/plain">
 <div class="esp-actions"><button class="btn btn-primary" type="submit">Enregistrer</button><a href="{{ url_for('espaces_bp.bibliotheque') }}" class="btn btn-secondary">Annuler</a></div>
 </form>{% endblock %}

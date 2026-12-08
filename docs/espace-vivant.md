@@ -115,7 +115,10 @@ purgées à la visite suivante.
 
 La page d’accueil reste l’ossature et charge les pages natives dans un cadre de
 même origine. Leurs scripts et formulaires gardent leurs contrôles de droits et
-CSRF. L’URL extérieure conserve le module pour les retours précédent/suivant.
+CSRF. Les pages ouvertes depuis un groupe de la **Vue d’ensemble** restent
+dans le même cadre, comme les raccourcis directs. Les gestes du navigateur
+pour ouvrir un lien dans un autre onglet restent disponibles. L’URL extérieure
+conserve le module pour les retours précédent/suivant.
 **Ouvrir à part** affiche le module seul dans un nouvel onglet. Le module
 conserve son habillage, ses formulaires et son thème. **Mon espace** retourne
 à l’accueil du nouvel espace. Si le module ne peut pas s’afficher dans le cadre,
@@ -134,9 +137,15 @@ Le texte est affiché échappé, sans HTML actif et sans récupération d’URL.
 
 Dans l’assistant, choisir au maximum **trois documents et un projet**. Les textes
 choisis sont réellement envoyés au fournisseur avec la question et peuvent être
-cités C1, C2… Les outils existants conservent leurs sources S1, S2… Un document
-de contexte ne doit pas dépasser 16 000 caractères ; l’ensemble est borné à
-28 000 caractères sérialisés. Scinder les longs textes en chapitres.
+cités C1, C2… Les outils existants conservent leurs sources S1, S2… Chaque
+chapitre peut aller par défaut jusqu’à la limite de la bibliothèque (60 000
+caractères). La sélection est limitée par défaut à 160 000 caractères après
+mise en forme (JSON, métadonnées comprises). La direction et la comptabilité
+peuvent régler ou rétablir les deux plafonds dans **Clés API → Contexte
+documentaire de l’assistant**. Le maximum est de 60 000 par chapitre et 240 000
+pour la sélection ; le total doit être au moins égal au plafond par chapitre.
+En cas de dépassement, l’assistant ne coupe pas les chapitres et ne les envoie
+pas. Le fournisseur peut appliquer sa propre limite.
 L’assistant ne consulte pas automatiquement toute la bibliothèque.
 
 Aucun chapitre de convention collective n’est prérempli ni certifié à jour.

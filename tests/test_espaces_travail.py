@@ -237,14 +237,45 @@ def test_contextes_selectionnes_frais_cites_et_idempotents(app, db, admin_client
     assert question(admin_client,selection,rid).status_code == 409
 
 
+def test_deux_chapitres_longs_transmis_integraux(app, admin_client, monkeypatch):
+    chapitres = [
+        ('# Congés\n' + 'Règles de congés et conditions.\n' * 2100)[:59995] + ' FIN1',
+        ('# Durée du travail\n' + 'Repos et horaires prévus.\n' * 2500)[:59995] + ' FIN2',
+    ]
+    assert [len(chapitre) for chapitre in chapitres] == [60000, 60000]
+    ids = [
+        creer_doc(admin_client, titre=titre, texte=chapitre)
+        for titre, chapitre in zip(['Congés', 'Durée du travail'], chapitres)
+    ]
+    appels = []
+
+    def fournisseur(model, messages):
+        sources = json.loads(messages[-1]['content'])['contextes_selectionnes']
+        appels.append([(source['id'], source['texte']) for source in sources])
+        return {'consultations': [], 'reponse': 'Voir C1 et C2.', 'resume': 'Deux chapitres.'}
+
+    config_ia(app, monkeypatch, fournisseur)
+    r = question(admin_client, {'documents': ids})
+    assert r.status_code == 200, r.json
+    assert appels == [list(zip(['C1', 'C2'], chapitres))]
+    assert [source['id'] for source in r.json['messages'][-1]['sources']] == ['C1', 'C2']
+
+
 def test_contexte_interdit_ou_trop_grand_sans_appel(app, admin_client, monkeypatch):
-    did=creer_doc(admin_client,texte='x'*16001)
-    pid=creer_projet(admin_client)
-    resp_client=connecter(app,'resp_test','resp123')
-    def interdit(*args,**kwargs): raise AssertionError('Pas d’envoi du contexte interdit')
-    config_ia(app,monkeypatch,interdit)
-    assert question(resp_client,{'projet':pid}).status_code == 404
-    assert question(resp_client,{'documents':[did]}).status_code == 400
+    ids = [creer_doc(admin_client, texte='x'*60000) for _ in range(3)]
+    pid = creer_projet(admin_client)
+    resp_client = connecter(app, 'resp_test', 'resp123')
+
+    def interdit(*args, **kwargs):
+        raise AssertionError('Pas d’envoi du contexte interdit')
+
+    config_ia(app, monkeypatch, interdit)
+    assert question(resp_client, {'projet': pid}).status_code == 404
+    r = question(resp_client, {'documents': ids})
+    assert r.status_code == 400
+    assert '160 000 caractères' in r.json['error']
+    assert question(client=app.test_client(), contextes={'documents': ids}).status_code in (302, 401, 403)
+    assert question(connecter(app, 'salarie_test', 'sal123'), {'documents': ids}).status_code == 403
     for selection in [{'documents':['../secret']},{'documents':[str(uuid.uuid4())]*4},{'user_id':1},
                       {'documents':'tout'}, {'projet':0}, {'projet':None}, {'projet':{}}]:
         assert question(resp_client,selection).status_code == 400
@@ -348,3 +379,78 @@ def test_reference_subvention_ouvre_la_bonne_annee(app, db, sample_users, monkey
             sid=db.execute('INSERT INTO subventions(nom,annee_action) VALUES(?,?)',('Dossier',annee)).lastrowid
             ref=resoudre_reference(db,user,{'type':'subvention','cible':str(sid)})
             assert ref['url']=='/subventions?annee='+attendu
+
+
+def regler_contexte(client, chapitre='60000', total='160000', action='enregistrer'):
+    return client.post('/gestion_cles_api', data={
+        'action_contexte': action, 'plafond_chapitre': chapitre, 'plafond_contexte': total,
+    })
+
+
+def test_plafonds_configures_depuis_cles_api_et_appliques_a_l_assistant(
+        app, admin_client, monkeypatch):
+    comptable_client = connecter(app, 'compta_test', 'compta123')
+    docs = [creer_doc(admin_client, texte='x'*12000) for _ in range(2)]
+    appels = []
+
+    def fournisseur(modele, messages):
+        appels.append(modele)
+        return {'consultations': [], 'reponse': 'Voir C1 et C2.', 'resume': 'Test.'}
+
+    config_ia(app, monkeypatch, fournisseur)
+    assert regler_contexte(comptable_client, '11000', '40000').status_code == 302
+    r = question(admin_client, {'documents': docs})
+    assert r.status_code == 400
+    assert '11 000 caractères par chapitre' in r.json['error']
+    assert appels == []
+
+    assert regler_contexte(admin_client, '12000', '24000').status_code == 302
+    r = question(admin_client, {'documents': docs})
+    assert r.status_code == 400
+    assert '24 000 caractères après mise en forme' in r.json['error']
+    assert appels == []
+
+    assert regler_contexte(admin_client, '12000', '25000').status_code == 302
+    assert question(admin_client, {'documents': docs}).status_code == 200
+    assert len(appels) == 1
+    assert regler_contexte(comptable_client, action='defauts').status_code == 302
+    from espaces_travail import LIMITES_CONTEXTE_DEFAUT, limites_contexte
+    with app.app_context():
+        assert limites_contexte() == LIMITES_CONTEXTE_DEFAUT
+
+
+def test_plafonds_proteges_et_valides_atomiquement(
+        app, prestataire_client):
+    from espaces_travail import limites_contexte
+
+    admin_client = connecter(app, 'admin', 'Admin1234')
+    resp_client = connecter(app, 'resp_test', 'resp123')
+    auth_client = connecter(app, 'salarie_test', 'sal123')
+
+    def plafonds_enregistres():
+        with app.app_context():
+            return limites_contexte()
+
+    assert regler_contexte(admin_client, '30000', '150000').status_code == 302
+    assert plafonds_enregistres() == (30000, 150000)
+    for client in (app.test_client(), resp_client, auth_client, prestataire_client):
+        r = regler_contexte(client, '25000', '120000')
+        assert r.status_code == 302
+        assert r.location != '/gestion_cles_api'
+        assert plafonds_enregistres() == (30000, 150000)
+
+    for chapitre, total in [('60001', '160000'), ('60000', '240001'),
+                            ('30000', '29999'), ('0', '20000'),
+                            ('1.5', '40000'), (['10000', '20000'], '120000')]:
+        assert regler_contexte(admin_client, chapitre, total).status_code == 302
+        assert plafonds_enregistres() == (30000, 150000)
+    assert regler_contexte(admin_client, action=['defauts', 'enregistrer']).status_code == 302
+    assert plafonds_enregistres() == (30000, 150000)
+
+
+def test_plafonds_corrompus_repli_sur_defaut(app):
+    from espaces_travail import ASSISTANT_LIMITES_CONTEXTE, LIMITES_CONTEXTE_DEFAUT, limites_contexte
+    from utils import save_setting
+    with app.app_context():
+        save_setting(ASSISTANT_LIMITES_CONTEXTE, '16000:abcdef')
+        assert limites_contexte() == LIMITES_CONTEXTE_DEFAUT
