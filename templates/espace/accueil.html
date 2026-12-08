@@ -47,7 +47,16 @@
             <div class="ev-briques" id="evBriques" aria-label="Aperçus de mon travail"></div>
             <div class="ev-bas"><span id="evSaison">{{ etat.temporalite.saison }}</span><span>Des aperçus utiles. Vos modules restent complets.</span></div>
         </div>
-        <section id="evModule" class="ev-module" hidden aria-label="Module actif"><header><button type="button" id="evModuleFermer">← Mon espace</button><strong id="evModuleTitre">Module</strong><a id="evModuleIndependant" href="{{ url_for('espace_bp.accueil') }}" target="_blank" rel="noopener" title="Ouvrir dans un onglet indépendant">Ouvrir à part ›</a></header><p id="evModuleChargement" role="status" hidden>Chargement du module…</p><iframe id="evModuleCadre" title="Module CSPILOT" referrerpolicy="same-origin"></iframe></section>
+        <section id="evModule" class="ev-module" hidden aria-label="Module actif">
+            <header>
+                <button type="button" id="evModuleFermer">← Mon espace</button>
+                <strong id="evModuleTitre">Module</strong>
+                <a id="evModuleIndependant" target="_blank" rel="noopener" title="Ouvrir le module seul dans un nouvel onglet">Ouvrir à part ›</a>
+                <a id="evModuleClassique" target="_blank" rel="noopener" hidden>Ouvrir en vue classique ›</a>
+            </header>
+            <p id="evModuleChargement" role="status" hidden>Chargement du module…</p>
+            <iframe id="evModuleCadre" title="Module CSPILOT" referrerpolicy="same-origin"></iframe>
+        </section>
         <p id="evErreur" class="ev-erreur" role="alert" hidden></p>
     </main>
     <aside class="ev-droite" aria-label="Assistant personnel et boîte de réception">
