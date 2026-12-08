@@ -23,7 +23,7 @@
         <div class="assistant-ligne"><h2 id="assistantActionsTitre">Actions préparées</h2>
             <button type="button" class="btn btn-secondary btn-sm" id="assistantActionsActualiser">Actualiser les propositions</button></div>
         <p class="assistant-aide">Demandez un rendez-vous ou une tâche dans la conversation. Relisez la carte, complétez les champs et confirmez la création dans votre planificateur personnel. La priorité utilise le comparatif habituel avec vos tâches en cours.</p>
-        {% if not models %}<p class="assistant-notice">Sans clé API, la préparation depuis la conversation est indisponible. Les propositions déjà préparées restent utilisables.</p>{% endif %}
+        {% if not models %}<p class="assistant-notice">La préparation depuis la conversation est indisponible. Les propositions déjà préparées restent utilisables.</p>{% endif %}
         <div class="assistant-exemples">
                     <button type="button" class="btn btn-secondary btn-sm" data-assistant-question="Prépare un rendez-vous ; je compléterai les dates et horaires dans la proposition.">Préparer un rendez-vous</button>
                     <button type="button" class="btn btn-secondary btn-sm" data-assistant-question="Prépare une tâche pour rédiger un bilan, avec une durée estimée de 60 minutes.">Préparer une tâche</button>
@@ -42,8 +42,8 @@
                 <div><label for="assistantDocumentFichier">Document PDF</label>
                     <input type="file" id="assistantDocumentFichier" name="fichier" accept="application/pdf,.pdf" required>
                     <label for="assistantDocumentModele">Modèle pour l’analyse</label>
-                    <select id="assistantDocumentModele" name="model" {% if not models %}disabled{% endif %}>
-                        {% for m in models %}<option value="{{ m.id }}">{{ m.provider_name }} — {{ m.label }}</option>{% endfor %}
+                    <select id="assistantDocumentModele" name="model" {% if not models or modele_impose %}disabled{% endif %}>
+                        {% for m in models %}<option value="{{ m.id }}" {% if m.id == modele_defaut %}selected{% endif %}>{{ m.provider_name }} — {{ m.label }}</option>{% endfor %}
                     </select>
                 </div>
                 <div><label for="assistantDocumentCommentaire">Commentaire facultatif</label>
@@ -52,7 +52,7 @@
                 </div>
             </div>
             <p class="assistant-aide">Le texte et votre commentaire sont transmis au fournisseur choisi. Selon vos droits, l’assistant peut créer une facture, une subvention, ses étapes ou un contrat. Il conserve les informations et les pièces déjà présentes. Les arrêts maladie restent à saisir manuellement.</p>
-            {% if not models %}<p class="assistant-notice">Sans clé API, le PDF peut être déposé ; son analyse attendra la configuration d’un fournisseur.</p>{% endif %}
+            {% if not models %}<p class="assistant-notice">Vous pouvez déposer le PDF. Son analyse pourra démarrer quand un modèle sera disponible.</p>{% endif %}
             <button type="submit" class="btn btn-primary" id="assistantDocumentEnvoyer">Déposer le PDF</button>
             <span id="assistantDocumentStatut" role="status"></span>
         </form>
@@ -68,13 +68,14 @@
             </div>
             {% if models %}
             <label class="assistant-modele" for="assistantModele">Modèle
-                <select id="assistantModele" class="form-control">
-                {% for m in models %}<option value="{{ m.id }}">{{ m.provider_name }} — {{ m.label }}</option>{% endfor %}
+                <select id="assistantModele" class="form-control" data-impose="{{ '1' if modele_impose else '0' }}" {% if modele_impose %}disabled{% endif %}>
+                {% for m in models %}<option value="{{ m.id }}" {% if m.id == modele_defaut %}selected{% endif %}>{{ m.provider_name }} — {{ m.label }}</option>{% endfor %}
                 </select>
             </label>
-            <p class="assistant-aide">Les informations utiles à votre demande sont transmises au fournisseur choisi. Les consultations respectent vos accès habituels.</p>
+            {% if modele_impose %}<p class="assistant-aide">Modèle défini pour votre profil dans les réglages du centre.</p>{% endif %}
+            <p class="assistant-aide">Les informations utiles à votre demande sont transmises au fournisseur sélectionné. Les consultations respectent vos accès habituels.</p>
             {% else %}
-            <div class="assistant-notice">Aucune clé API n’est configurée. Contactez la direction pour activer le dialogue. Votre mémoire personnelle reste disponible.</div>
+            <div class="assistant-notice">{% if modele_impose %}Le modèle défini pour votre profil est indisponible.{% else %}Aucune clé API n’est configurée.{% endif %} Contactez la direction pour activer le dialogue. Votre mémoire personnelle reste disponible.</div>
             {% endif %}
             <div id="assistantMessages" aria-live="polite" aria-relevant="additions text"></div>
             <div id="assistantVide" class="assistant-vide">

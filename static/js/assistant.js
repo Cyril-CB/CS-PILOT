@@ -53,7 +53,7 @@
         byId('assistantEnvoyer').disabled = !!locked;
         question.disabled = !!locked;
         root.querySelectorAll('[data-assistant-question]').forEach(n => { n.disabled = !!locked; });
-        if (model) model.disabled = busy || mutating;
+        if (model) model.disabled = model.dataset.impose === '1' || busy || mutating;
         root.querySelectorAll('#assistantMemoireForm button, #assistantMemoires button, #assistantNouveau, #assistantToutOublier')
             .forEach(el => { el.disabled = mutating || !state; });
         byId('assistantActualiser').disabled = busy || mutating;

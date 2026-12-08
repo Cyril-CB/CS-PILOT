@@ -4,7 +4,7 @@ from functools import wraps
 from flask import Blueprint, jsonify, redirect, render_template, request, session, url_for
 
 from assistant_stockage import transaction, encoder
-from blueprints.api_keys import get_available_models
+from assistant_fournisseurs import contexte_modeles
 import espace_vivant as espace
 from espaces_travail import EspaceErreur, utilisateur
 from interface_flux import carte_pour_utilisateur
@@ -67,8 +67,9 @@ def accueil():
         etat = _etat(conn, user)
     jour = aujourd_hui()
     date_texte = f"{jour.day} {NOMS_MOIS[jour.month].lower()} {jour.year}"
-    return render_template('espace/accueil.html', etat=etat, models=get_available_models(),
-                           bonjour=session.pop('espace_bonjour', False), date_texte=date_texte)
+    return render_template('espace/accueil.html', etat=etat,
+                           bonjour=session.pop('espace_bonjour', False), date_texte=date_texte,
+                           **contexte_modeles(user['profil']))
 
 
 @espace_bp.route('/api/espace/etat')

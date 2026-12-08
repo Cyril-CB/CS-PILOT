@@ -61,7 +61,12 @@
     </main>
     <aside class="ev-droite" aria-label="Assistant personnel et boîte de réception">
         <header><span class="ev-etincelle" aria-hidden="true">✦</span><div><h2>Mon second cerveau</h2><p>Un coup de main, à tout moment.</p></div><a href="{{ url_for('assistant_bp.assistant') }}" title="Ouvrir l’assistant complet">›</a></header>
-        <label class="ev-modele" for="evModele">Mon modèle</label><select id="evModele" {% if not models %}disabled{% endif %}>{% for m in models %}<option value="{{ m.id }}">{{ m.provider_name }} — {{ m.label }}</option>{% else %}<option>Aucun fournisseur configuré</option>{% endfor %}</select>
+        <label class="ev-modele" for="evModele">Mon modèle</label>
+        <select id="evModele" data-defaut="{{ '1' if modele_defaut else '0' }}" {% if not models or modele_impose %}disabled{% endif %}>
+            {% for m in models %}<option value="{{ m.id }}" {% if m.id == modele_defaut %}selected{% endif %}>{{ m.provider_name }} — {{ m.label }}</option>
+            {% else %}<option value="">{% if modele_impose %}Modèle configuré indisponible{% else %}Aucun fournisseur configuré{% endif %}</option>{% endfor %}
+        </select>
+        {% if modele_impose and models %}<p class="ev-aide">Modèle défini pour votre profil dans les réglages du centre.</p>{% endif %}
         <form id="evDepot" class="ev-depot" method="post" enctype="multipart/form-data" action="{{ url_for('assistant_bp.deposer_document') }}" autocomplete="off">
             <label for="evFichier" class="ev-depot-cible" id="evZoneDepot"><span aria-hidden="true">↓</span><strong>Un document à traiter ?</strong><small>Déposez un PDF ou cliquez ici</small><input type="file" id="evFichier" name="fichier" accept=".pdf,application/pdf" required></label>
             <p class="ev-aide">PDF original avec du texte · 16 Mo max.<br>Les annexes scannées sont conservées et signalées.</p>
@@ -71,7 +76,7 @@
             <div id="evDepotResultat"></div>
         </form>
         <section class="ev-mini-chat"><div class="ev-mini-titre"><h3>On fait le point ?</h3><span>Conversation personnelle</span></div>
-            {% if not models %}<p class="ev-aide">La direction peut configurer une clé API pour activer le dialogue.</p>{% endif %}
+            {% if not models %}<p class="ev-aide">La direction ou la comptabilité peut configurer un fournisseur disponible pour activer le dialogue.</p>{% endif %}
             <div id="evMessages" aria-live="polite"><p class="ev-aide">Retrouvez vos priorités ou préparez votre prochain rendez-vous.</p></div>
             <form id="evChat" autocomplete="off"><label for="evQuestion" class="ev-sr">Votre question à l’assistant</label><textarea id="evQuestion" name="espace_assistant_question" rows="2" maxlength="2000" placeholder="Qu’est-ce qui m’attend ?" required {% if not models %}disabled{% endif %}></textarea><button type="submit" id="evEnvoyer" title="Envoyer la question" {% if not models %}disabled{% endif %}>↑</button></form>
             <p class="ev-aide">Les informations utiles sont transmises au fournisseur choisi. Les créations de rendez-vous et tâches se confirment dans l’assistant.</p>

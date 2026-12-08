@@ -10,8 +10,32 @@ import requests
 from assistant_stockage import AssistantErreur
 from blueprints.api_keys import (AI_PROVIDERS, MODEL_TO_PROVIDER, anthropic_response_text,
                                  anthropic_supports_temperature, get_openai_reasoning_effort,
+                                 get_assistant_default_model, get_available_models,
                                  groq_reasoning_parameters)
 from utils import get_setting
+
+
+def contexte_modeles(profil):
+    defaut = get_assistant_default_model()
+    impose = bool(defaut) and profil == 'salarie'
+    models = get_available_models()
+    disponible = any(modele['id'] == defaut for modele in models)
+    return {
+        'models': [modele for modele in models if modele['id'] == defaut] if impose else models,
+        'modele_defaut': defaut if disponible else None,
+        'modele_impose': impose,
+    }
+
+
+def modele_effectif(profil, modele, *, depot=False):
+    if not isinstance(modele, str) or len(modele) > 100:
+        raise AssistantErreur('Modèle invalide.')
+    if depot and not modele:
+        return ''  # La réception peut conserver un PDF pour analyse ultérieure.
+    defaut = get_assistant_default_model()
+    if defaut and (profil == 'salarie' or not modele):
+        return defaut
+    return modele
 
 
 def cle_pour(model):

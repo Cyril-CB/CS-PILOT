@@ -48,6 +48,10 @@
     .ak-icon-anthropic { color: #d97706; }
 
     .ak-spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid #fff; border-top-color: transparent; border-radius: 50%; animation: ak-spin 0.6s linear infinite; vertical-align: middle; margin-right: 6px; }
+    .ak-modele-assistant form { display: grid; gap: .75rem; }
+    .ak-modele-assistant label { font-weight: 600; }
+    .ak-modele-assistant select { font: inherit; color: var(--gray-900); background: var(--white); }
+    .ak-modele-assistant button { justify-self: start; }
     @keyframes ak-spin { to { transform: rotate(360deg); } }
 </style>
 
@@ -63,6 +67,29 @@
         Seuls les profils <strong>directeur</strong> et <strong>comptable</strong> ont acces a cette page.<br>
         Le modele IA utilise sur la page Pesee ALISFA dependra des cles configurees ici.
     </div>
+
+    <section class="ak-card ak-modele-assistant" aria-labelledby="akAssistantTitre">
+        <h3 id="akAssistantTitre">Modèle par défaut de l’assistant</h3>
+        <p>Le modèle est présélectionné pour le dialogue et l’analyse des PDF. Lorsqu’un modèle est défini, les comptes de profil Salarié utilisent ce choix.</p>
+        <form method="post" action="{{ url_for('api_keys_bp.gestion_cles_api') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label for="akAssistantModele">Fournisseur et modèle</label>
+            <select id="akAssistantModele" name="modele_assistant" class="ak-key-input">
+                <option value="" {% if not modele_assistant %}selected{% endif %}>Aucun modèle imposé</option>
+                {% for fournisseur in providers_status.values() if fournisseur.has_key %}
+                <optgroup label="{{ fournisseur.name }}">
+                    {% for modele in fournisseur.models %}
+                    <option value="{{ modele.id }}" {% if modele.id == modele_assistant %}selected{% endif %}>{{ fournisseur.name }} — {{ modele.label }}</option>
+                    {% endfor %}
+                </optgroup>
+                {% endfor %}
+                {% if modele_assistant and not modele_assistant_disponible %}
+                <option value="{{ modele_assistant }}" selected disabled>{{ modele_assistant }} (indisponible)</option>
+                {% endif %}
+            </select>
+            <button type="submit" class="btn btn-primary">Enregistrer le modèle par défaut</button>
+        </form>
+    </section>
 
     <!-- OpenAI (ChatGPT) -->
     <div class="ak-card" id="akCard_openai">

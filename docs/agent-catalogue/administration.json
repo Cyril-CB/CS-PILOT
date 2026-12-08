@@ -528,6 +528,7 @@
         "Consultation du statut configuré/non configuré des fournisseurs OpenAI, Anthropic et Groq et des modèles déclarés dans le code.",
         "Test de la clé par un appel minimal au fournisseur avant son enregistrement chiffré ; suppression d’une clé.",
         "Liste des modèles disponibles filtrée selon les fournisseurs possédant une clé configurée.",
+        "Choix ou retrait d’un fournisseur et modèle par défaut pour le dialogue et les PDF de l’assistant personnel. Un modèle exige une clé configurée au moment de l’enregistrement.",
         "Réglage global openai_reasoning_effort parmi low, medium, high et xhigh ; défaut medium.",
         "Helpers partagés pour résoudre fournisseur/modèle et adapter les paramètres des modèles de raisonnement OpenAI et des modèles Anthropic ; compatibilité avec anciens identifiants persistés.",
         "Catalogue OpenAI généraliste depuis GPT-5.4, sans mini ni Astra ; Claude Sonnet/Opus/Haiku 5.5, sans Fable ; Groq GPT-OSS 120B et Qwen 3.8 27B (préversion).",
@@ -557,6 +558,7 @@
         "tests": [
           "tests/test_administration_acces.py",
           "tests/test_ai_models.py",
+          "tests/test_assistant_modele_defaut.py",
           "tests/test_chatbot.py",
           "tests/test_autofill_ia.py"
         ],
@@ -589,6 +591,7 @@
       "related_features": [
         "administration.options_centre",
         "administration.resilience_hors_ligne",
+        "interface.assistant_personnel",
         "finances.factures",
         "rh.assistant_rh"
       ],

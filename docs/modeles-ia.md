@@ -15,6 +15,13 @@ configurées. Les anciennes valeurs admises par les modules métier passent à u
 modèle actuel du même fournisseur. Le choix d’un modèle inconnu reste refusé.
 Il n’y a pas de migration de base pour cette évolution.
 
+Dans **Clés API → Modèle par défaut de l’assistant**, la direction et la
+comptabilité peuvent sélectionner un modèle parmi les fournisseurs configurés.
+Le modèle est présélectionné pour le dialogue et l’analyse des PDF, sur la page
+assistant et sur le nouvel accueil. Les comptes de profil Salarié utilisent
+obligatoirement ce modèle tant que le réglage est actif. Sélectionner **Aucun
+modèle imposé** rend le choix à chaque utilisateur qui a accès à l’assistant.
+
 OpenAI utilise `max_completion_tokens` et l’effort configuré (medium par défaut),
 sans température ni seed pour GPT-5/6. Les appels structurés demandent du JSON.
 Claude 5.5 omet temperature/top_p/top_k ; seuls les blocs texte sont lus, même
