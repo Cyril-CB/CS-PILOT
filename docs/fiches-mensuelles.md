@@ -313,3 +313,18 @@ Contrôle du 9 septembre 2026 : le navigateur distant refuse le serveur local
 sur l'environnement de recette ; les parcours HTTP, le HTML utile et les PDF
 sont contrôlés par les tests. Aucun déploiement n'a été effectué pour cette
 vérification.
+
+
+## Régulariser un solde d’heures
+
+Dans le tableau ou le calendrier de la fiche du **mois en cours**, la direction
+et la comptabilité peuvent ajouter une régularisation en heures décimales
+positives ou négatives, avec un commentaire obligatoire visible sur la fiche
+et son PDF après verrouillage. L’action est journalisée. Ne renseignez pas de
+données sensibles dans ce commentaire.
+
+Une régularisation n’ajoute pas d’heures travaillées, ne modifie pas les
+anciennes fiches et ne génère pas d’écriture de paie. Elle s’ajoute au **solde
+cumulé** du mois et passe dans le solde antérieur des mois suivants. En cas
+d’erreur sur une régularisation, saisissez l’ajustement inverse avec un motif
+plutôt que d’effacer l’écriture. Une fiche verrouillée n’est pas modifiable.

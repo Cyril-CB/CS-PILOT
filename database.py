@@ -133,6 +133,7 @@ ALL_MIGRATION_VERSIONS = [
     ('0090', 'Soldes initiaux de congés de la direction'),
     ('0091', 'Correction des soldes de congés de la direction'),
     ('0092', 'Espaces de travail : bibliothèque, projets et accueil vivant'),
+    ('0093', 'Régularisations de solde d’heures'),
 ]
 
 # Types de subvention par defaut (migration 0052)
@@ -2059,6 +2060,8 @@ def _initialiser_schema(conn, neuve):
     # Même schéma et même reprise que la migration 0065.
     from fiches_versions import creer_schema
     creer_schema(conn)
+    from regularisations_heures import creer_schema as creer_schema_regularisations
+    creer_schema_regularisations(conn)
     from fiches_circuit import creer_schema as creer_schema_circuit
     creer_schema_circuit(conn)
     from absences_coherence import creer_schema as creer_schema_absences
