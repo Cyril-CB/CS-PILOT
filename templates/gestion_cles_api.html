@@ -70,12 +70,12 @@
 
     <section class="ak-card ak-modele-assistant" aria-labelledby="akAssistantTitre">
         <h3 id="akAssistantTitre">Modèle par défaut de l’assistant</h3>
-        <p>Le modèle défini ici s’applique à tous les comptes pour le dialogue et l’analyse des PDF.</p>
+        <p>Le modèle défini ici s’applique à tous les comptes pour le dialogue et l’analyse des PDF. En sélection automatique, l’assistant utilise le premier modèle disponible.</p>
         <form method="post" action="{{ url_for('api_keys_bp.gestion_cles_api') }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <label for="akAssistantModele">Fournisseur et modèle</label>
             <select id="akAssistantModele" name="modele_assistant" class="ak-key-input">
-                <option value="" {% if not modele_assistant %}selected{% endif %}>Aucun modèle imposé</option>
+                <option value="" {% if not modele_assistant %}selected{% endif %}>Sélection automatique</option>
                 {% for fournisseur in providers_status.values() if fournisseur.has_key %}
                 <optgroup label="{{ fournisseur.name }}">
                     {% for modele in fournisseur.models %}

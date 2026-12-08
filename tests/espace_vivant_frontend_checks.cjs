@@ -126,7 +126,6 @@ async function verifierLiens() {
                             <nav id="evGroupeLiens"></nav>
                             <details id="evGroupeAutres"><summary>Autres liens</summary><nav id="evGroupeAutresLiens"></nav></details>
                         </section>
-                        <select id="evModele"></select>
                         <button id="evModuleFermer">Mon espace</button>
                         <a id="evModuleIndependant" target="_blank" rel="noopener">Ouvrir à part</a>
                         <a id="evModuleClassique" target="_blank" rel="noopener" hidden>Ouvrir en vue classique</a>

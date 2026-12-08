@@ -28,7 +28,7 @@ def assistant_required(fn):
         except AssistantErreur as exc:
             if request.path.startswith('/api/'):
                 return jsonify({'error': exc.message}), exc.statut
-            return render_template('assistant.html', interdit=exc.message, models=[]), exc.statut
+            return render_template('assistant.html', interdit=exc.message), exc.statut
     return wrapper
 
 
@@ -56,12 +56,12 @@ def etat():
 @limiter.limit('6 per minute', key_func=lambda: str(session.get('user_id')))
 def message():
     data = request.get_json(silent=True)
-    if (not isinstance(data, dict) or not {'message', 'model', 'request_id'} <= set(data)
+    if (not isinstance(data, dict) or not {'message', 'request_id'} <= set(data)
             or set(data) - {'message', 'model', 'request_id', 'document_id', 'contextes'}):
         raise AssistantErreur('Données invalides.')
     if not isinstance(data['message'], str) or not 1 <= len(data['message'].strip()) <= 2000:
         raise AssistantErreur('Votre demande doit contenir entre 1 et 2 000 caractères.')
-    modele = modele_effectif(data['model'])
+    modele = modele_effectif(data.get('model', ''))
     try:
         if str(uuid.UUID(data['request_id'])) != data['request_id']:
             raise ValueError()
@@ -148,7 +148,7 @@ def deposer_document():
     if (set(request.files) != {'fichier'} or len(request.files.getlist('fichier')) != 1
             or set(request.form) - {'commentaire', 'model', 'csrf_token'}):
         raise AssistantErreur('Déposez un seul PDF, avec un commentaire facultatif.')
-    modele = modele_effectif(request.form.get('model', ''), depot=True)
+    modele = modele_effectif(request.form.get('model'), depot=True)
     return _reponse_document(reception.recevoir, request.files['fichier'],
                              request.form.get('commentaire', ''), modele)
 
@@ -176,10 +176,10 @@ def supprimer_document(identifiant):
 @limiter.limit('6 per minute', key_func=lambda: str(session.get('user_id')))
 def analyser_document(identifiant):
     data = request.get_json(silent=True)
-    if (not isinstance(data, dict) or 'model' not in data
+    if (not isinstance(data, dict)
             or set(data) - {'model', 'commentaire', 'type_document'}):
         raise AssistantErreur('Données d’analyse invalides.')
-    modele = modele_effectif(data['model'])
+    modele = modele_effectif(data.get('model', ''))
     return _reponse_document(reception.analyser_document, str(identifiant), modele,
                              data.get('commentaire'), data.get('type_document'))
 

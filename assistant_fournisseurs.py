@@ -15,27 +15,36 @@ from blueprints.api_keys import (AI_PROVIDERS, MODEL_TO_PROVIDER, anthropic_resp
 from utils import get_setting
 
 
-def contexte_modeles():
+def _selection_modele():
     defaut = get_assistant_default_model()
     models = get_available_models()
     if defaut:
-        models = [modele for modele in models if modele['id'] == defaut]
+        return defaut, any(modele['id'] == defaut for modele in models)
+    return (models[0]['id'], True) if models else ('', False)
+
+
+def contexte_modeles():
+    modele, disponible = _selection_modele()
     return {
-        'models': models,
-        'modele_defaut': defaut if models else None,
-        'modele_impose': bool(defaut),
+        'ia_disponible': disponible,
+        'modele_indisponible': bool(modele) and not disponible,
     }
 
 
 def modele_effectif(modele, *, depot=False):
-    if not isinstance(modele, str) or len(modele) > 100:
+    if not (depot and modele is None) and (not isinstance(modele, str) or len(modele) > 100):
         raise AssistantErreur('Modèle invalide.')
-    if depot and not modele:
-        return ''  # La réception peut conserver un PDF pour analyse ultérieure.
-    return get_assistant_default_model() or modele
+    if modele and modele not in MODEL_TO_PROVIDER:
+        raise AssistantErreur('Modèle invalide.')
+    if depot and modele == '':
+        return ''  # Compatibilité avec les anciens formulaires de dépôt seul.
+    effectif, disponible = _selection_modele()
+    return '' if depot and modele is None and not disponible else effectif
 
 
 def cle_pour(model):
+    if model == '':
+        raise AssistantErreur('Aucun fournisseur IA n’est configuré.', 409)
     provider = MODEL_TO_PROVIDER.get(model) if isinstance(model, str) else None
     if provider is None:
         raise AssistantErreur('Choisissez un modèle proposé dans la liste.')

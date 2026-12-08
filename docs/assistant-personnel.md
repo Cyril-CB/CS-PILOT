@@ -18,11 +18,11 @@ ses accès personnels et ses éventuelles délégations.
 
 Le dialogue utilise les clés API déjà configurées dans l’installation. La
 direction et la comptabilité peuvent définir dans **Clés API** un modèle qui
-s’applique à tous les profils pour le dialogue et l’analyse des PDF. Sans
-modèle par défaut, chacun choisit parmi les fournisseurs configurés. Le choix
-est conservé après le dépôt d’un fichier. Si la clé du modèle imposé devient
-indisponible, les utilisateurs peuvent continuer à déposer leurs PDF pour
-analyse ultérieure et utiliser leur mémoire. Les clés restent côté serveur.
+s’applique à tous les profils pour le dialogue et l’analyse des PDF. En
+sélection automatique, le serveur utilise le premier modèle disponible dans
+l’ordre du catalogue. Si la clé du modèle imposé devient indisponible, les
+utilisateurs peuvent continuer à déposer leurs PDF pour analyse ultérieure et
+utiliser leur mémoire. Les clés restent côté serveur.
 Seules les informations utiles à la demande et les souvenirs retenus sont
 envoyés au fournisseur utilisé. Sans clé, l’écran de mémoire reste utilisable.
 Il n’y a pas de bascule automatique vers un autre fournisseur.

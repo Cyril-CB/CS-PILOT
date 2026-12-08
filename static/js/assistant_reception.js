@@ -6,7 +6,7 @@
     const list = document.getElementById('assistantDocuments');
     const errorBox = document.getElementById('assistantDocumentsErreur');
     const status = document.getElementById('assistantDocumentStatut');
-    const model = document.getElementById('assistantDocumentModele');
+    const iaDisponible = root.dataset.iaDisponible === '1';
     const csrf = document.querySelector('meta[name="csrf-token"]');
     const labels = {facture:'Facture', convention:'Convention de financement', notification:'Notification de subvention',
         contrat:'Contrat de travail', arret_maladie:'Arrêt maladie', autre:'Autre document'};
@@ -31,7 +31,7 @@
     function error(text) { errorBox.textContent = text || ''; errorBox.hidden = !text; }
     function controls() {
         root.querySelectorAll('.assistant-reception button').forEach(b => { b.disabled = busy; });
-        root.querySelectorAll('[data-needs-model]').forEach(b => { b.disabled = busy || !model.value; });
+        root.querySelectorAll('[data-needs-model]').forEach(b => { b.disabled = busy || !iaDisponible; });
         status.textContent = busy ? 'Traitement en cours… Le PDF déposé reste conservé en cas d’erreur.' : '';
     }
     async function api(url, method, body) {
@@ -128,7 +128,7 @@
             document.getElementById('assistantForm').scrollIntoView({behavior:'smooth', block:'center'});
         }));
         if (!d.analyse) {
-            const retry = button('Analyser', () => operation(() => api(root.dataset.documents + '/' + d.id + '/analyser', 'POST', {model:model.value})));
+            const retry = button('Analyser', () => operation(() => api(root.dataset.documents + '/' + d.id + '/analyser', 'POST', {})));
             retry.dataset.needsModel = '1'; actions.append(retry);
         }
         const remove = button('Supprimer le dépôt', () => {
@@ -181,7 +181,7 @@
             f.append(label,type,noteLabel,note,submit);
             f.addEventListener('submit', e => {
                 e.preventDefault();
-                const body = {model:model.value, commentaire:note.value.trim()};
+                const body = {commentaire:note.value.trim()};
                 if (type.value) body.type_document = type.value;
                 operation(() => api(root.dataset.documents + '/' + d.id + '/analyser', 'POST', body));
             });
@@ -197,16 +197,13 @@
             error('Choisissez un PDF numérique original de 16 Mo maximum.'); return;
         }
         operation(async () => {
-            const selectedModel = model.value;
-            const payload = new FormData(form);
-            payload.set('model', selectedModel);
-            const data = await api(root.dataset.documents, 'POST', payload);
-            form.reset(); model.value = selectedModel; return data;
+            const data = await api(root.dataset.documents, 'POST', new FormData(form));
+            form.reset();
+            return data;
         });
     });
     document.getElementById('assistantDocumentsActualiser').addEventListener('click', () => {
         if (!busy) load().catch(e => error(e.message));
     });
-    model.addEventListener('change', controls);
     load().catch(e => error(e.message));
 })();
