@@ -1,6 +1,5 @@
 """Préférence de centre et verrou serveur du modèle dans l’assistant."""
 from io import BytesIO
-import re
 from uuid import uuid4
 
 import pytest
@@ -42,14 +41,11 @@ def choisir(client, modele):
     return client.post(REGLAGE, data={'modele_assistant': modele})
 
 
-def message(client, modele):
-    return client.post('/api/assistant/message', json={
-        'message': 'Question synthétique', 'model': modele, 'request_id': str(uuid4()),
-    })
-
-
-def select(html, identifiant):
-    return re.search(rf'<select id="{identifiant}"[^>]*>.*?</select>', html, re.S)[0]
+def message(client, modele=None):
+    data = {'message': 'Question synthétique', 'request_id': str(uuid4())}
+    if modele is not None:
+        data['model'] = modele
+    return client.post('/api/assistant/message', json=data)
 
 
 def test_admin_et_comptable_peuvent_modifier_le_reglage(app, comptes):
@@ -86,25 +82,23 @@ def test_modele_impose_a_tous_les_profils(app, comptes, monkeypatch):
         set_option_bool('espace_vivant_actif', True)
 
     for client in comptes.values():
-        html = client.get('/assistant').get_data(as_text=True)
-        for champ in ('assistantModele', 'assistantDocumentModele'):
-            choix = select(html, champ)
-            assert f'value="{MODELE}" selected' in choix
-            assert 'disabled' in choix
-            assert f'value="{AUTRE}"' not in choix
-        choix = select(client.get('/espace').get_data(as_text=True), 'evModele')
-        assert f'value="{MODELE}" selected' in choix
-        assert 'disabled' in choix
-        assert f'value="{AUTRE}"' not in choix
+        for url in ('/assistant', '/espace'):
+            html = client.get(url).get_data(as_text=True)
+            assert 'data-ia-disponible="1"' in html
+            assert not any(champ in html for champ in ('assistantModele', 'assistantDocumentModele', 'evModele'))
+            assert MODELE not in html and AUTRE not in html
 
-        response = message(client, AUTRE)
-        assert response.status_code == 200
+        assert message(client).json == {'model': MODELE}
+        assert message(client, AUTRE).json == {'model': MODELE}
         assert appels[-1] == MODELE
 
     assert choisir(admin_client, '').status_code == 302
     for client in comptes.values():
-        assert message(client, AUTRE).json == {'model': AUTRE}
-        assert 'disabled' not in select(client.get('/assistant').get_data(as_text=True), 'assistantModele')
+        assert message(client).json == {'model': AUTRE}
+        assert message(client, MODELE).json == {'model': AUTRE}
+
+    delete_setting('openai_api_key')
+    assert message(admin_client).json == {'model': 'claude-sonnet-5-5'}
 
 
 def test_modele_impose_aux_deux_actions_pdf(comptes, monkeypatch):
@@ -114,14 +108,23 @@ def test_modele_impose_aux_deux_actions_pdf(comptes, monkeypatch):
     monkeypatch.setattr('assistant_reception.analyser_document',
                         lambda identifiant, model, *args: {'model': model})
     for client in comptes.values():
-        for modele_saisi, attendu in [(AUTRE, MODELE), ('', '')]:
+        for extra, attendu in [({}, MODELE), ({'model': AUTRE}, MODELE), ({'model': ''}, '')]:
             response = client.post('/api/assistant/documents', data={
-                'fichier': (BytesIO(b'PDF de test'), 'test.pdf'), 'model': modele_saisi,
+                'fichier': (BytesIO(b'PDF de test'), 'test.pdf'), **extra,
             })
             assert response.status_code == 200 and response.json == {'model': attendu}
 
-        response = client.post(f'/api/assistant/documents/{uuid4()}/analyser', json={'model': AUTRE})
-        assert response.status_code == 200 and response.json == {'model': MODELE}
+        for extra in ({}, {'model': AUTRE}):
+            response = client.post(f'/api/assistant/documents/{uuid4()}/analyser', json=extra)
+            assert response.status_code == 200 and response.json == {'model': MODELE}
+
+    assert choisir(admin_client, '').status_code == 302
+    response = admin_client.post('/api/assistant/documents', data={
+        'fichier': (BytesIO(b'PDF de test'), 'test.pdf'),
+    })
+    assert response.status_code == 200 and response.json == {'model': AUTRE}
+    response = admin_client.post(f'/api/assistant/documents/{uuid4()}/analyser', json={'model': MODELE})
+    assert response.status_code == 200 and response.json == {'model': AUTRE}
 
 
 def test_cle_retiree_maintient_le_verrou(app, comptes, monkeypatch):
@@ -141,3 +144,9 @@ def test_cle_retiree_maintient_le_verrou(app, comptes, monkeypatch):
         assert response.status_code == 409
         assert 'clé API' in response.json['error']
     assert get_assistant_default_model() == MODELE
+
+    monkeypatch.setattr('assistant_reception.recevoir', lambda fichier, commentaire, model: {'model': model})
+    response = comptes['directeur'].post('/api/assistant/documents', data={
+        'fichier': (BytesIO(b'PDF de test'), 'test.pdf'),
+    })
+    assert response.status_code == 200 and response.json == {'model': ''}

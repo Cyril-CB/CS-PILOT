@@ -337,11 +337,7 @@
         if(n.classList.contains('alert-success') && n.textContent.trim().startsWith('Bienvenue ')) n.remove();
         else $('evAnnonces').append(n);
     });
-    const model=$('evModele');
-    if (!model.disabled && model.dataset.defaut !== '1') {
-        try {const saved=localStorage.getItem(storageKey+'_model');if(Array.from(model.options).some(o=>o.value===saved))model.value=saved;}catch(_){}
-    }
-    model.addEventListener('change',()=>{try{localStorage.setItem(storageKey+'_model',model.value);}catch(_){}});
+    const iaDisponible = root.dataset.iaDisponible === '1';
     $('evFichier').addEventListener('change',()=>{
         const fichier=$('evFichier').files[0];
         $('evZoneDepot').querySelector('strong').textContent=fichier?fichier.name:'Un document à traiter ?';
@@ -354,12 +350,20 @@
     });
     $('evDepot').addEventListener('submit',async e=>{
         e.preventDefault();if($('evDeposer').disabled)return;
-        const form=new FormData($('evDepot'));form.set('model',model.value);
-        $('evDeposer').disabled=true;$('evFichier').disabled=true;$('evDepotStatut').textContent='Dépôt et analyse en cours…';
+        const form=new FormData($('evDepot'));
+        $('evDeposer').disabled=true;$('evFichier').disabled=true;
+        $('evDepotStatut').textContent=iaDisponible?'Dépôt et analyse en cours…':'Dépôt en cours…';
         $('evDepotResultat').replaceChildren();
         try {
             const d=await api(root.dataset.document,'POST',form);
-            $('evDepotStatut').textContent=d.statut==='traite'?'Document traité dans son circuit habituel. Ouvrez l’assistant pour le résultat.':'Document reçu. Ouvrez l’assistant pour lire l’analyse et compléter les précisions.';
+            const statut = $('evDepotStatut');
+            if (d.statut === 'traite') {
+                statut.textContent = 'Document traité dans son circuit habituel. Ouvrez l’assistant pour le résultat.';
+            } else if (d.analyse) {
+                statut.textContent = 'Document reçu. Ouvrez l’assistant pour lire l’analyse et compléter les précisions.';
+            } else {
+                statut.textContent = 'Document reçu. Vous le retrouverez dans la boîte de réception.';
+            }
             if(d.analyse) {
                 const apercu=element('div','ev-resultat-pdf');
                 apercu.append(element('strong','',d.analyse.titre),element('p','ev-aide',d.analyse.resume.slice(0,500)));
@@ -383,9 +387,9 @@
         const s=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');return s.slice(0,8)+'-'+s.slice(8,12)+'-'+s.slice(12,16)+'-'+s.slice(16,20)+'-'+s.slice(20);
     }
     $('evChat').addEventListener('submit',async e=>{
-        e.preventDefault();const question=$('evQuestion').value.trim();if(messageEnCours||!question||!model.value)return;
+        e.preventDefault();const question=$('evQuestion').value.trim();if(messageEnCours||!question||!iaDisponible)return;
         messageEnCours=true;$('evEnvoyer').disabled=true;$('evQuestion').disabled=true;erreur('');
-        try {afficherMessages(await api(root.dataset.message,'POST',{message:question,model:model.value,request_id:uuid()}));$('evQuestion').value='';}
+        try {afficherMessages(await api(root.dataset.message,'POST',{message:question,request_id:uuid()}));$('evQuestion').value='';}
         catch(e){erreur(e.message);}finally{messageEnCours=false;$('evEnvoyer').disabled=false;$('evQuestion').disabled=false;}
     });
     api(root.dataset.assistantEtat).then(afficherMessages).catch(()=>{});

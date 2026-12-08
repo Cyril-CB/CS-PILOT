@@ -4,7 +4,7 @@
     if (!root || !root.querySelector('#assistantForm')) return;
     const byId = id => root.querySelector('#' + id);
     let state = null, busy = false, mutating = false, editing = null, generation = 0;
-    const model = byId('assistantModele');
+    const iaDisponible = root.dataset.iaDisponible === '1';
     const question = byId('assistantQuestion');
     const csrf = document.querySelector('meta[name="csrf-token"]');
     let selectedDocument = null;
@@ -49,11 +49,10 @@
         byId('assistantErreur').textContent = message || '';
     }
     function controls() {
-        const locked = busy || mutating || !state || state.en_cours || !model;
+        const locked = busy || mutating || !state || state.en_cours || !iaDisponible;
         byId('assistantEnvoyer').disabled = !!locked;
         question.disabled = !!locked;
         root.querySelectorAll('[data-assistant-question]').forEach(n => { n.disabled = !!locked; });
-        if (model) model.disabled = model.dataset.impose === '1' || busy || mutating;
         root.querySelectorAll('#assistantMemoireForm button, #assistantMemoires button, #assistantNouveau, #assistantToutOublier')
             .forEach(el => { el.disabled = mutating || !state; });
         byId('assistantActualiser').disabled = busy || mutating;
@@ -142,11 +141,11 @@
     }
     byId('assistantForm').addEventListener('submit', async e => {
         e.preventDefault();
-        if (busy || mutating || !model || !question.value.trim()) return;
+        if (busy || mutating || !iaDisponible || !question.value.trim()) return;
         const message = question.value.trim(), turn = ++generation;
         busy = true; error(''); controls();
         try {
-            const payload = {message, model: model.value, request_id: requestId()};
+            const payload = {message, request_id: requestId()};
             if (selectedDocument) payload.document_id = selectedDocument;
             if (selectedContexts.documents || selectedContexts.projet) payload.contextes = selectedContexts;
             const data = await api(root.dataset.message, 'POST', payload);
