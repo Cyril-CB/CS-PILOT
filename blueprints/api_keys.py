@@ -10,6 +10,7 @@ from utils import login_required, get_setting, save_setting, delete_setting
 api_keys_bp = Blueprint('api_keys_bp', __name__)
 
 PROFILS_AUTORISES = ['directeur', 'comptable']
+ASSISTANT_DEFAULT_MODEL = 'assistant_default_model'
 
 # ── Définition des fournisseurs et modèles ──
 
@@ -175,6 +176,12 @@ def get_available_models():
     return models
 
 
+def get_assistant_default_model():
+    """Un identifiant de modèle désigne également son fournisseur."""
+    modele = get_setting(ASSISTANT_DEFAULT_MODEL)
+    return resolve_model(modele) if modele else None
+
+
 # ── Validation des clés API ──
 
 def _test_openai_key(api_key):
@@ -250,12 +257,25 @@ TEST_FUNCTIONS = {
 
 # ── Routes ──
 
-@api_keys_bp.route('/gestion_cles_api')
+@api_keys_bp.route('/gestion_cles_api', methods=['GET', 'POST'])
 @login_required
 def gestion_cles_api():
     if session.get('profil') not in PROFILS_AUTORISES:
         flash('Accès non autorisé', 'error')
         return redirect(url_for('dashboard_bp.dashboard'))
+
+    if request.method == 'POST':
+        choix = request.form.getlist('modele_assistant')
+        disponibles = {m['id'] for m in get_available_models()}
+        if choix == ['']:
+            delete_setting(ASSISTANT_DEFAULT_MODEL)
+            flash('Le modèle par défaut de l’assistant a été retiré.', 'success')
+        elif len(choix) == 1 and choix[0] in disponibles:
+            save_setting(ASSISTANT_DEFAULT_MODEL, choix[0])
+            flash('Le modèle par défaut de l’assistant a été enregistré.', 'success')
+        else:
+            flash('Choisissez un modèle d’un fournisseur dont la clé est configurée.', 'error')
+        return redirect(url_for('api_keys_bp.gestion_cles_api'))
 
     providers_status = {}
     for provider_id, info in AI_PROVIDERS.items():
@@ -266,8 +286,12 @@ def gestion_cles_api():
             'key_prefix': info['key_prefix'],
         }
 
+    modele_assistant = get_assistant_default_model()
+    fournisseur_assistant = providers_status.get(MODEL_TO_PROVIDER.get(modele_assistant))
     return render_template('gestion_cles_api.html', providers=AI_PROVIDERS,
                            providers_status=providers_status,
+                           modele_assistant=modele_assistant,
+                           modele_assistant_disponible=bool(fournisseur_assistant and fournisseur_assistant['has_key']),
                            reasoning_effort=get_openai_reasoning_effort(),
                            effort_levels=EFFORT_LEVELS)
 

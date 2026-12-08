@@ -310,7 +310,9 @@
         else $('evAnnonces').append(n);
     });
     const model=$('evModele');
-    try {const saved=localStorage.getItem(storageKey+'_model');if(Array.from(model.options).some(o=>o.value===saved))model.value=saved;}catch(_){}
+    if (!model.disabled && model.dataset.defaut !== '1') {
+        try {const saved=localStorage.getItem(storageKey+'_model');if(Array.from(model.options).some(o=>o.value===saved))model.value=saved;}catch(_){}
+    }
     model.addEventListener('change',()=>{try{localStorage.setItem(storageKey+'_model',model.value);}catch(_){}});
     $('evFichier').addEventListener('change',()=>{
         const fichier=$('evFichier').files[0];
@@ -324,7 +326,7 @@
     });
     $('evDepot').addEventListener('submit',async e=>{
         e.preventDefault();if($('evDeposer').disabled)return;
-        const form=new FormData($('evDepot'));form.set('model',model.disabled?'':model.value);
+        const form=new FormData($('evDepot'));form.set('model',model.value);
         $('evDeposer').disabled=true;$('evFichier').disabled=true;$('evDepotStatut').textContent='Dépôt et analyse en cours…';
         $('evDepotResultat').replaceChildren();
         try {
@@ -353,7 +355,7 @@
         const s=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');return s.slice(0,8)+'-'+s.slice(8,12)+'-'+s.slice(12,16)+'-'+s.slice(16,20)+'-'+s.slice(20);
     }
     $('evChat').addEventListener('submit',async e=>{
-        e.preventDefault();const question=$('evQuestion').value.trim();if(messageEnCours||!question||model.disabled)return;
+        e.preventDefault();const question=$('evQuestion').value.trim();if(messageEnCours||!question||!model.value)return;
         messageEnCours=true;$('evEnvoyer').disabled=true;$('evQuestion').disabled=true;erreur('');
         try {afficherMessages(await api(root.dataset.message,'POST',{message:question,model:model.value,request_id:uuid()}));$('evQuestion').value='';}
         catch(e){erreur(e.message);}finally{messageEnCours=false;$('evEnvoyer').disabled=false;$('evQuestion').disabled=false;}

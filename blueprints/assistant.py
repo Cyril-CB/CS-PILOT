@@ -7,7 +7,7 @@ from flask import Blueprint, jsonify, render_template, request, session, send_fi
 from assistant_stockage import (AssistantErreur, compte, transaction, lire_etat,
                                sauver_memoire, oublier)
 from assistant_agent import repondre
-from blueprints.api_keys import get_available_models
+from assistant_fournisseurs import contexte_modeles, modele_effectif
 from extensions import limiter
 from utils import login_required
 import assistant_reception as reception
@@ -42,7 +42,7 @@ def corps(cles):
 @assistant_bp.route('/assistant')
 @assistant_required
 def assistant():
-    return render_template('assistant.html', models=get_available_models(), interdit='')
+    return render_template('assistant.html', interdit='', **contexte_modeles(session.get('profil')))
 
 
 @assistant_bp.route('/api/assistant/etat')
@@ -61,8 +61,7 @@ def message():
         raise AssistantErreur('Données invalides.')
     if not isinstance(data['message'], str) or not 1 <= len(data['message'].strip()) <= 2000:
         raise AssistantErreur('Votre demande doit contenir entre 1 et 2 000 caractères.')
-    if not isinstance(data['model'], str) or len(data['model']) > 100:
-        raise AssistantErreur('Modèle invalide.')
+    modele = modele_effectif(session.get('profil'), data['model'])
     try:
         if str(uuid.UUID(data['request_id'])) != data['request_id']:
             raise ValueError()
@@ -82,7 +81,7 @@ def message():
             with transaction() as conn:
                 contextes(conn, compte(conn), selection)
         # Conserver la signature historique quand aucun contexte n'est ajouté.
-        args = (data['message'].strip(), data['model'], data['request_id'], document_id)
+        args = (data['message'].strip(), modele, data['request_id'], document_id)
         return jsonify(repondre(*args, selection=selection) if selection else repondre(*args))
     except AssistantErreur:
         raise
@@ -149,8 +148,9 @@ def deposer_document():
     if (set(request.files) != {'fichier'} or len(request.files.getlist('fichier')) != 1
             or set(request.form) - {'commentaire', 'model', 'csrf_token'}):
         raise AssistantErreur('Déposez un seul PDF, avec un commentaire facultatif.')
+    modele = modele_effectif(session.get('profil'), request.form.get('model', ''), depot=True)
     return _reponse_document(reception.recevoir, request.files['fichier'],
-                             request.form.get('commentaire', ''), request.form.get('model', ''))
+                             request.form.get('commentaire', ''), modele)
 
 
 @assistant_bp.route('/api/assistant/documents/<uuid:identifiant>')
@@ -179,7 +179,8 @@ def analyser_document(identifiant):
     if (not isinstance(data, dict) or 'model' not in data
             or set(data) - {'model', 'commentaire', 'type_document'}):
         raise AssistantErreur('Données d’analyse invalides.')
-    return _reponse_document(reception.analyser_document, str(identifiant), data['model'],
+    modele = modele_effectif(session.get('profil'), data['model'])
+    return _reponse_document(reception.analyser_document, str(identifiant), modele,
                              data.get('commentaire'), data.get('type_document'))
 
 

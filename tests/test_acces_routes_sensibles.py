@@ -136,6 +136,8 @@ ROUTES_SENSIBLES = [
     # ── Clés API (secrets) ───────────────────────────────────────────────────
     RouteSensible('cles_api_page', '/gestion_cles_api', 'GET',
                   ('directeur', 'comptable'), '/dashboard'),
+    RouteSensible('cles_api_modele_assistant', '/gestion_cles_api', 'POST',
+                  ('directeur', 'comptable'), '/dashboard'),
     RouteSensible('cles_api_enregistrer', '/api/api_keys/save', 'POST',
                   ('directeur', 'comptable'), REFUS_403),
     RouteSensible('cles_api_supprimer', '/api/api_keys/delete', 'POST',

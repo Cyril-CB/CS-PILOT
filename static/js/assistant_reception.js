@@ -197,8 +197,10 @@
             error('Choisissez un PDF numérique original de 16 Mo maximum.'); return;
         }
         operation(async () => {
-            const data = await api(root.dataset.documents, 'POST', new FormData(form));
             const selectedModel = model.value;
+            const payload = new FormData(form);
+            payload.set('model', selectedModel);
+            const data = await api(root.dataset.documents, 'POST', payload);
             form.reset(); model.value = selectedModel; return data;
         });
     });
