@@ -165,25 +165,25 @@
                         <div class="month-mobile-day-body">
                             <div class="month-mobile-day-badges">
                                 {% if j.hors_contrat %}
-                                    <span class="badge" style="background: #e9ecef; color: #6c757d;">📄 Hors contrat</span>
+                                    <span class="badge fiche-badge-neutral">📄 Hors contrat</span>
                                 {% elif j.type_saisie == 'ferie' %}
-                                    <span class="badge month-badge-ferie">🎌 Férié</span>
+                                    <span class="badge fiche-badge-ferie">🎌 Férié</span>
                                 {% elif j.non_declare %}
-                                    <span class="badge" style="background: #dc3545; color: white;">⚠️ Non déclaré</span>
+                                    <span class="badge badge-danger">⚠️ Non déclaré</span>
                                 {% elif j.type_saisie == 'absence' %}
-                                    <span class="badge" style="background: #8b5cf6; color: white;">🏥 Absence</span>
+                                    <span class="badge fiche-badge-absence">🏥 Absence</span>
                                 {% elif j.est_declare %}
-                                    <span class="badge" style="background: #3b82f6; color: white;">✅ Déclaré</span>
+                                    <span class="badge badge-info">✅ Déclaré</span>
                                 {% elif j.est_saisi %}
                                     {% if j.type_saisie == 'recup_journee' %}
-                                    <span class="badge" style="background: #ffc107; color: #000;">🏖️ Récup</span>
+                                    <span class="badge badge-warning">🏖️ Récup</span>
                                     {% else %}
                                     <span class="badge badge-success">✏️ Saisi</span>
                                     {% endif %}
                                 {% elif j.est_repos_habituel %}
-                                    <span class="badge" style="background: #e9ecef; color: #6c757d;">💤 Repos</span>
+                                    <span class="badge fiche-badge-neutral">💤 Repos</span>
                                 {% else %}
-                                    <span class="badge" style="background: #e9ecef; color: #6c757d;">-</span>
+                                    <span class="badge fiche-badge-neutral">-</span>
                                 {% endif %}
 
                                 {% if j.est_samedi %}
@@ -247,7 +247,7 @@
                         <div class="month-mobile-metric month-mobile-metric-action">
                             <span>Action</span>
                             {% if j.hors_contrat %}
-                            <strong style="color: #6c757d;">—</strong>
+                            <strong class="hour-balance-zero">—</strong>
                             {% elif peut_modifier %}
                             <a href="{{ url_for('saisie_bp.saisie_heures', date=j.date, user_id=user_id_a_afficher, next='mensuelle') }}"
                                class="month-mobile-action-link"
@@ -271,7 +271,7 @@
 
         <h1>📅 {{ nom_mois }} {{ annee }}
         {% if user_affiche.id != session.user_id %}
-        <br><small style="font-size: 0.6em; color: #888;">{{ user_affiche.prenom }} {{ user_affiche.nom }}</small>
+        <br><small style="font-size: 0.6em; color: var(--gray-500);">{{ user_affiche.prenom }} {{ user_affiche.nom }}</small>
         {% endif %}
         </h1>
 
@@ -310,7 +310,7 @@
             </div>
             <div class="stat-content">
                 <h3>{% if regularisations %}Écart des heures du mois{% else %}Solde du mois{% endif %}</h3>
-                <p class="stat-value" style="color: {% if solde_mois > 0 %}#28a745{% elif solde_mois < 0 %}#dc3545{% else %}#6c757d{% endif %};">
+                <p class="stat-value {% if solde_mois > 0 %}hour-balance-positive{% elif solde_mois < 0 %}hour-balance-negative{% else %}hour-balance-zero{% endif %}">
                     {% if solde_mois > 0 %}+{% endif %}{{ "%.2f"|format(solde_mois) }}h
                 </p>
             </div>
@@ -320,7 +320,7 @@
             <div class="stat-icon">💼</div>
             <div class="stat-content">
                 <h3>Solde cumulé</h3>
-                <p class="stat-value" style="color: {% if solde_cumule > 0 %}#28a745{% elif solde_cumule < 0 %}#dc3545{% else %}#6c757d{% endif %};">
+                <p class="stat-value {% if solde_cumule > 0 %}hour-balance-positive{% elif solde_cumule < 0 %}hour-balance-negative{% else %}hour-balance-zero{% endif %}">
                     {% if solde_cumule > 0 %}+{% endif %}{{ "%.2f"|format(solde_cumule) }}h
                 </p>
             </div>
@@ -332,7 +332,7 @@
         {% include '_regularisations_heures.html' %}
 
         {% if validation and validation.bloque %}
-        <div class="help-box" style="background: #d4edda; border-left-color: #28a745; margin-bottom: 1rem;">
+        <div class="help-box alert-success">
             <h4>🔒 Fiche verrouillée</h4>
             {% if validation.circuit_version == 3 %}
             <p>Clôture administrative automatique : toutes les journées travaillées du mois étaient couvertes par des absences validées. Aucune signature fictive et aucune confirmation de paiement. <strong>Aucune modification n'est possible.</strong></p>
@@ -344,7 +344,7 @@
         {% endif %}
         
         {% if aucun_contrat %}
-        <div class="help-box" style="background: #fef3c7; border-left-color: #d97706; margin-bottom: 1rem;">
+        <div class="help-box alert-warning">
             <h4>📄 Aucun contrat enregistré</h4>
             <p><strong>La saisie des heures est fermée tant qu'aucun contrat ne figure au dossier.</strong></p>
             <p>
@@ -357,7 +357,7 @@
         {% endif %}
 
         {% if nb_jours_non_declares > 0 %}
-        <div class="help-box" style="background: #fee2e2; border-left-color: #dc2626; margin-bottom: 1rem;">
+        <div class="help-box alert-error">
             <h4>⚠️ Jours non déclarés</h4>
             <p><strong>{{ nb_jours_non_declares }} jour(s) travaillé(s) n'est/ne sont pas déclaré(s).</strong></p>
             <p>
@@ -401,7 +401,7 @@
                         <td data-label="Jour">
                             {{ j.jour_semaine }}
                             {% if j.est_samedi %}
-                            <span style="background: #ffc107; color: #000; padding: 2px 6px; border-radius: 3px; font-size: 0.75rem; margin-left: 5px;">Exceptionnel</span>
+                            <span class="badge badge-warning">Exceptionnel</span>
                             {% endif %}
                         </td>
                         <td data-label="Période">
@@ -416,13 +416,13 @@
                         <td data-label="Heures théo.">
                             {% if afficher_horaires_vue_mensuelle %}
                                 {% if j.est_samedi %}
-                                <span style="color: #6c757d;">-</span>
+                                <span class="hour-balance-zero">-</span>
                                 {% else %}
                                 {{ j.horaires_theoriques }}
                                 {% endif %}
                             {% else %}
                                 {% if j.est_samedi %}
-                                <span style="color: #6c757d;">0h</span>
+                                <span class="hour-balance-zero">0h</span>
                                 {% else %}
                                 {{ "%.2f"|format(j.heures_theoriques) }}h
                                 {% endif %}
@@ -440,34 +440,34 @@
                         </td>
                         <td data-label="Écart">
                             {% if j.ecart > 0 %}
-                            <span style="color: #28a745; font-weight: bold;">+{{ "%.2f"|format(j.ecart) }}h</span>
+                            <span class="hour-balance-positive">+{{ "%.2f"|format(j.ecart) }}h</span>
                             {% elif j.ecart < 0 %}
-                            <span style="color: #dc3545; font-weight: bold;">{{ "%.2f"|format(j.ecart) }}h</span>
+                            <span class="hour-balance-negative">{{ "%.2f"|format(j.ecart) }}h</span>
                             {% else %}
-                            <span style="color: #6c757d;">0h</span>
+                            <span class="hour-balance-zero">0h</span>
                             {% endif %}
                         </td>
                         <td data-label="Statut">
                             {% if j.hors_contrat %}
-                                <span class="badge" style="background: #e9ecef; color: #6c757d;">📄 Hors contrat</span>
+                                <span class="badge fiche-badge-neutral">📄 Hors contrat</span>
                             {% elif j.type_saisie == 'ferie' %}
-                                <span class="badge month-badge-ferie">🎌 Férié</span>
+                                <span class="badge fiche-badge-ferie">🎌 Férié</span>
                             {% elif j.non_declare %}
-                                <span class="badge" style="background: #dc3545; color: white;">⚠️ Non déclaré</span>
+                                <span class="badge badge-danger">⚠️ Non déclaré</span>
                             {% elif j.type_saisie == 'absence' %}
-                                <span class="badge" style="background: #8b5cf6; color: white;">🏥 Absence</span>
+                                <span class="badge fiche-badge-absence">🏥 Absence</span>
                             {% elif j.est_declare %}
-                                <span class="badge" style="background: #3b82f6; color: white;">✅ Déclaré</span>
+                                <span class="badge badge-info">✅ Déclaré</span>
                             {% elif j.est_saisi %}
                                 {% if j.type_saisie == 'recup_journee' %}
-                                <span class="badge" style="background: #ffc107; color: #000;">🏖️ Récup</span>
+                                <span class="badge badge-warning">🏖️ Récup</span>
                                 {% else %}
                                 <span class="badge badge-success">✏️ Saisi</span>
                                 {% endif %}
                             {% elif j.est_repos_habituel %}
-                                <span class="badge" style="background: #e9ecef; color: #6c757d;">💤 Repos</span>
+                                <span class="badge fiche-badge-neutral">💤 Repos</span>
                             {% else %}
-                                <span class="badge" style="background: #e9ecef; color: #6c757d;">-</span>
+                                <span class="badge fiche-badge-neutral">-</span>
                             {% endif %}
                         </td>
                         <td data-label="Commentaire" class="month-comment-cell">
@@ -490,17 +490,17 @@
                     {% endfor %}
                 </tbody>
                 <tfoot>
-                    <tr style="font-weight: bold; background: #f8f9fa;">
+                    <tr>
                         <td colspan="3">TOTAL DU MOIS</td>
                         <td>{{ "%.2f"|format(total_heures_theoriques) }}h</td>
                         <td>{{ "%.2f"|format(total_heures_reelles) }}h</td>
                         <td>
                             {% if solde_mois > 0 %}
-                            <span style="color: #28a745;">+{{ "%.2f"|format(solde_mois) }}h</span>
+                            <span class="hour-balance-positive">+{{ "%.2f"|format(solde_mois) }}h</span>
                             {% elif solde_mois < 0 %}
-                            <span style="color: #dc3545;">{{ "%.2f"|format(solde_mois) }}h</span>
+                            <span class="hour-balance-negative">{{ "%.2f"|format(solde_mois) }}h</span>
                             {% else %}
-                            <span style="color: #6c757d;">0h</span>
+                            <span class="hour-balance-zero">0h</span>
                             {% endif %}
                         </td>
                         <td colspan="3"></td>
@@ -519,13 +519,13 @@
             <!-- Bouton PDF si verrouillé -->
             {% if validation and validation.bloque %}
             <a href="{{ url_for('exports_bp.export_pdf_mensuel', user_id=user_id_a_afficher, mois=mois, annee=annee) }}" 
-               class="btn" style="background: #dc3545; color: white;">
+               class="btn btn-danger">
                 📄 Télécharger PDF
             </a>
             
             <!-- Bouton de déverrouillage (directeur uniquement) -->
             {% if session.profil == 'directeur' %}
-            <button onclick="deverrouillerFiche()" class="btn" style="background: #ffc107; color: #000;">
+            <button onclick="deverrouillerFiche()" class="btn badge-warning">
                 🔓 Déverrouiller
             </button>
             {% endif %}
@@ -535,11 +535,11 @@
             {% if validation %}
             <div class="validation-status" style="text-align: right;">
                 {% if validation.bloque %}
-                <span class="badge" style="background: #28a745; color: white; padding: 0.5rem 1rem; font-size: 1rem;">
+                <span class="badge badge-success" style="padding: 0.5rem 1rem; font-size: 1rem;">
                     🔒 Fiche verrouillée
                 </span>
                 {% else %}
-                <div style="font-size: 0.85rem; color: #666;">
+                <div style="font-size: 0.85rem; color: var(--gray-500);">
                     {% if validation.validation_salarie %}✅ Salarié validé<br>{% endif %}
                     {% if validation.validation_responsable %}✅ Responsable validé<br>{% endif %}
                     {% if validation.validation_directeur %}✅ Directeur validé{% endif %}
@@ -552,7 +552,7 @@
 
             <!-- Bouton de validation -->
             {% if not mois_est_termine %}
-            <div class="help-box" style="background: #fef3c7; border-left: 4px solid #f59e0b;">
+            <div class="help-box alert-warning">
                 <h4>⏳ Mois en cours</h4>
                 <p>La validation d'un mois n'est possible qu'une fois le mois terminé.</p>
                 <p><strong>Vous pourrez valider {{ nom_mois }} {{ annee }} à partir du 1er jour du mois suivant.</strong></p>
@@ -568,9 +568,9 @@
                 </button>
             </form>
             {% elif validation and validation.bloque %}
-            <button class="btn" style="background: #28a745; color: white;" disabled>✅ Validé et verrouillé</button>
+            <button class="btn badge-success" disabled>✅ Validé et verrouillé</button>
             {% elif nb_jours_non_declares > 0 %}
-            <div class="help-box" style="background: #fee2e2; border-left: 4px solid #dc2626;">
+            <div class="help-box alert-error">
                 <h4>⚠️ Déclarations incomplètes</h4>
                 <p><strong>{{ nb_jours_non_declares }} jour(s)</strong> doit être déclaré(s) ou saisi(s) avant de pouvoir valider le mois.</p>
             </div>
@@ -583,14 +583,14 @@
         <h4>📖 Légende</h4>
         <ul>
             {% if declaration_conforme_active %}
-            <li><strong style="background: #3b82f6; color: white; padding: 2px 6px; border-radius: 3px;">✅ Déclaré</strong> : Déclaration conforme au planning théorique</li>
+            <li><strong class="badge badge-info">✅ Déclaré</strong> : Déclaration conforme au planning théorique</li>
             {% endif %}
             <li><strong>✏️ Saisi</strong> : Journée avec saisie manuelle des heures (heures sup ou différentes)</li>
             <li><strong>🏖️ Récup</strong> : Récupération journée complète</li>
-            <li><strong style="background: #8b5cf6; color: white; padding: 2px 6px; border-radius: 3px;">🏥 Absence</strong> : Arrêt maladie, congé ou autre absence saisie</li>
-            <li><strong style="background: #dc2626; color: white; padding: 2px 6px; border-radius: 3px;">⚠️ Non déclaré</strong> : Jour passé qui doit être {% if declaration_conforme_active %}saisi ou déclaré{% else %}saisi{% endif %} (empêche la validation)</li>
-            <li><strong style="background: #e9ecef; color: #6c757d; padding: 2px 6px; border-radius: 3px;">📄 Hors contrat</strong> : Jour situé avant l'embauche ou après la fin du contrat — rien n'est dû ni à saisir</li>
-            <li><strong style="background: #fff3cd; padding: 2px 6px;">Samedi</strong> : N'apparaît que s'il y a une saisie. 0h théorique = tout en heures supplémentaires</li>
+            <li><strong class="badge fiche-badge-absence">🏥 Absence</strong> : Arrêt maladie, congé ou autre absence saisie</li>
+            <li><strong class="badge badge-danger">⚠️ Non déclaré</strong> : Jour passé qui doit être {% if declaration_conforme_active %}saisi ou déclaré{% else %}saisi{% endif %} (empêche la validation)</li>
+            <li><strong class="badge fiche-badge-neutral">📄 Hors contrat</strong> : Jour situé avant l'embauche ou après la fin du contrat — rien n'est dû ni à saisir</li>
+            <li><strong class="badge badge-warning">Samedi</strong> : N'apparaît que s'il y a une saisie. 0h théorique = tout en heures supplémentaires</li>
         </ul>
         <p><strong>Solde cumulé :</strong> Inclut les mois précédents ({{ "%.2f"|format(solde_anterieur) }}h) + écart des heures de ce mois ({{ "%.2f"|format(solde_mois) }}h){% if regularisations %} + régularisations du mois (avec leur signe){% endif %}{% if hs_payees_mois %} − heures supp payées sur la paie de ce mois ({{ "%.2f"|format(hs_payees_mois) }}h){% endif %}. Les heures supp déjà payées sont déduites.</p>
         <p>
@@ -679,52 +679,46 @@ function deverrouillerFiche() {
 
 <style>
 .vue-mensuelle {
-    background: white;
     padding: 2rem;
     border-radius: 10px;
-    box-shadow: 0 5px 15px rgba(0,0,0,0.1);
-}
-
-.month-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 2rem;
-}
-
-.month-header h1 {
-    color: #667eea;
-    margin: 0;
 }
 
 .month-table {
     font-size: 0.9rem;
 }
 
-.month-table tbody tr.jour-saisi {
-    background: #f8f9fa;
+.month-table tbody tr {
+    transition-property: box-shadow;
 }
 
-.month-table tbody tr.jour-non-saisi {
-    opacity: 0.7;
+.month-table tbody tr.jour-saisi {
+    background: var(--gray-50);
 }
 
 .month-table tbody tr.jour-non-declare {
-    background: #fee2e2 !important;
-    border-left: 4px solid #dc2626;
+    background: color-mix(in srgb, var(--status-danger-bg) 65%, var(--white));
+    border-left: 4px solid var(--status-danger-text);
 }
 
 .month-table tbody tr.jour-samedi {
-    background: #fff3cd !important;
-    border-left: 4px solid #ffc107;
+    background: color-mix(in srgb, var(--status-warning-bg) 65%, var(--white));
+    border-left: 4px solid var(--status-warning-text);
 }
 
 .month-table tbody tr:hover {
-    background: #e7f3ff !important;
+    box-shadow: inset 0 0 0 2px var(--gray-300);
 }
 
-.month-table tfoot tr {
-    border-top: 3px solid #667eea;
+.month-table tbody tr:not(.jour-non-declare, .jour-samedi):hover {
+    background: var(--gray-100);
+}
+
+.month-table tfoot td {
+    border-top: 3px solid var(--gray-300);
+}
+
+.month-table .hour-balance-zero {
+    color: inherit;
 }
 
 .month-mobile-layout {
@@ -818,6 +812,10 @@ function deverrouillerFiche() {
     color: #285b4c;
 }
 
+.vue-mensuelle .month-mobile-hero a:focus-visible {
+    outline-color: #fff;
+}
+
 .month-mobile-stats {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -828,10 +826,10 @@ function deverrouillerFiche() {
 .month-mobile-stat-card,
 .month-mobile-day-card,
 .month-mobile-alert {
-    background: #fff;
-    border: 1px solid #e5e7eb;
+    background: var(--white);
+    border: 1px solid var(--gray-200);
     border-radius: 20px;
-    box-shadow: 0 12px 30px rgba(15, 23, 42, 0.08);
+    box-shadow: var(--shadow-md);
 }
 
 .month-mobile-stat-card {
@@ -844,24 +842,24 @@ function deverrouillerFiche() {
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    color: #6b7280;
+    color: var(--gray-500);
     margin-bottom: 0.35rem;
 }
 
 .month-mobile-stat-value {
     font-size: 1.9rem;
     line-height: 1;
-    color: #1f2937;
+    color: var(--gray-900);
 }
 
 .month-mobile-stat-value.is-positive,
 .month-mobile-hours-gap.is-positive {
-    color: #15803d;
+    color: var(--status-success-text);
 }
 
 .month-mobile-stat-value.is-negative,
 .month-mobile-hours-gap.is-negative {
-    color: #dc2626;
+    color: var(--status-danger-text);
 }
 
 .month-mobile-alert {
@@ -873,23 +871,23 @@ function deverrouillerFiche() {
 }
 
 .month-mobile-alert-success {
-    background: #ecfdf5;
-    border-color: #bbf7d0;
+    background: var(--status-success-bg);
+    color: var(--status-success-text);
 }
 
 .month-mobile-alert-danger {
-    background: #fef2f2;
-    border-color: #fecaca;
+    background: var(--status-danger-bg);
+    color: var(--status-danger-text);
 }
 
 .month-mobile-alert-warning {
-    background: #fffbeb;
-    border-color: #fde68a;
+    background: var(--status-warning-bg);
+    color: var(--status-warning-text);
 }
 
 .month-mobile-filter-chip {
-    background: #f8fafc;
-    color: #475569;
+    background: var(--gray-100);
+    color: var(--gray-700);
 }
 
 .month-mobile-filter-chip-active {
@@ -910,28 +908,28 @@ function deverrouillerFiche() {
     font-weight: 800;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    color: #6b7280;
+    color: var(--gray-500);
 }
 
 .month-mobile-day-card {
     padding: 1rem;
-    border-left: 4px solid #d1d5db;
+    border-left: 4px solid var(--gray-300);
 }
 
 .month-mobile-day-card-danger {
-    border-left-color: #dc2626;
+    border-left-color: var(--status-danger-text);
 }
 
 .month-mobile-day-card-declare {
-    border-left-color: #2563eb;
+    border-left-color: var(--status-info-text);
 }
 
 .month-mobile-day-card-saisi {
-    border-left-color: #16a34a;
+    border-left-color: var(--status-success-text);
 }
 
 .month-mobile-day-card-absence {
-    border-left-color: #8b5cf6;
+    border-left-color: var(--fiche-absence-text);
 }
 
 .month-mobile-day-main,
@@ -953,7 +951,7 @@ function deverrouillerFiche() {
     display: block;
     font-size: 0.75rem;
     font-weight: 700;
-    color: #6b7280;
+    color: var(--gray-500);
     letter-spacing: 0.05em;
 }
 
@@ -961,7 +959,7 @@ function deverrouillerFiche() {
     display: block;
     font-size: 2rem;
     line-height: 1;
-    color: #1f2937;
+    color: var(--gray-900);
 }
 
 .month-mobile-day-body {
@@ -981,21 +979,16 @@ function deverrouillerFiche() {
     align-items: center;
     padding: 0.2rem 0.55rem;
     border-radius: 999px;
-    background: #fef3c7;
-    color: #92400e;
+    background: var(--status-warning-bg);
+    color: var(--status-warning-text);
     font-size: 0.72rem;
     font-weight: 700;
-}
-
-.month-badge-ferie {
-    background: #ec4899;
-    color: white;
 }
 
 .month-mobile-period,
 .month-mobile-comment {
     margin: 0;
-    color: #6b7280;
+    color: var(--gray-500);
     font-size: 0.92rem;
 }
 
@@ -1012,7 +1005,7 @@ function deverrouillerFiche() {
     display: block;
     font-size: 1.35rem;
     line-height: 1;
-    color: #1f2937;
+    color: var(--gray-900);
 }
 
 .month-mobile-hours-real-schedule {
@@ -1028,13 +1021,13 @@ function deverrouillerFiche() {
     margin-top: 0.25rem;
     font-size: 0.82rem;
     font-weight: 700;
-    color: #6b7280;
+    color: var(--gray-500);
 }
 
 .month-mobile-day-footer {
     margin-top: 0.9rem;
     padding-top: 0.85rem;
-    border-top: 1px solid #e5e7eb;
+    border-top: 1px solid var(--gray-200);
     align-items: flex-end;
 }
 
@@ -1050,13 +1043,13 @@ function deverrouillerFiche() {
     font-size: 0.7rem;
     text-transform: uppercase;
     letter-spacing: 0.05em;
-    color: #94a3b8;
+    color: var(--gray-500);
     font-weight: 700;
 }
 
 .month-mobile-metric strong {
     font-size: 0.92rem;
-    color: #1f2937;
+    color: var(--gray-900);
 }
 
 .month-mobile-metric-action {
@@ -1085,7 +1078,7 @@ function deverrouillerFiche() {
     .vue-mensuelle {
         padding: 1rem;
         border-radius: 24px;
-        background: linear-gradient(180deg, #f5f8f6 0%, #edf3f0 100%);
+        background: var(--gray-50);
     }
 
     .month-mobile-layout {

@@ -3,7 +3,7 @@
 {% block title %}Saisie des heures{% endblock %}
 
 {% block content %}
-<div class="form-container">
+<div class="form-container saisie-heures">
     <h1>✏️ Saisie des heures réelles</h1>
     {% if user_cible and user_cible.id != session.user_id %}
     <p class="subtitle">Fiche de : <strong>{{ user_cible.prenom }} {{ user_cible.nom }}</strong></p>
@@ -20,7 +20,7 @@
         </div>
         
         {% if declaration_conforme_active %}
-        <div class="form-group" style="background: #e7f3ff; padding: 1rem; border-radius: 8px; border-left: 4px solid #3b82f6;">
+        <div class="form-group alert alert-info">
             <label style="display: flex; align-items: center; flex-wrap: wrap;">
                 <input type="checkbox" id="declaration_conforme" name="declaration_conforme" value="1"
                        onchange="toggleDeclaration()"
@@ -119,9 +119,9 @@
         <div style="display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; background: var(--gray-50); border-radius: 8px; margin-bottom: 1rem;">
             <span style="font-size: 1.2rem;">⏱️</span>
             <span style="font-size: 0.85rem; color: var(--gray-500);">Solde de récupération</span>
-            <span style="font-weight: 700; color: {% if solde_recup > 0 %}#28a745{% elif solde_recup < 0 %}#dc3545{% else %}var(--gray-500){% endif %};">
+            <strong class="{% if solde_recup > 0 %}hour-balance-positive{% elif solde_recup < 0 %}hour-balance-negative{% else %}hour-balance-zero{% endif %}">
                 {% if solde_recup > 0 %}+{% endif %}{{ "%.2f"|format(solde_recup) }}h
-            </span>
+            </strong>
             <span class="ctx-help" onclick="toggleCtxHelp(event, this)">?<span class="ctx-help-bubble">Ce solde représente la différence cumulée entre vos heures réellement travaillées et votre planning théorique. Un solde positif signifie que vous avez des heures à récupérer. Un solde négatif signifie que vous avez utilisé plus de récupérations que vous n'en avez acquis — cela est autorisé mais signalé.</span></span>
         </div>
 
@@ -132,17 +132,17 @@
         </div>
         
         {% if mois_verrouille %}
-        <div style="display: flex; align-items: center; gap: 0.5rem; padding: 0.75rem 1rem; background: #fee2e2; border-radius: 8px; border-left: 4px solid var(--danger); margin-bottom: 1rem;">
+        <div class="alert alert-error saisie-heures-alerte">
             <span style="font-size: 1.1rem;">🔒</span>
-            <span style="flex: 1; font-size: 0.9rem; color: #991b1b; font-weight: 500;">Mois verrouillé — modification impossible</span>
+            <span style="flex: 1;">Mois verrouillé — modification impossible</span>
             <span class="ctx-help" onclick="toggleCtxHelp(event, this)" style="background: var(--danger);">?<span class="ctx-help-bubble">Ce mois a été validé et verrouillé par la direction. Toute modification est impossible sauf demande de déverrouillage auprès de votre directeur, qui devra en indiquer le motif.</span></span>
         </div>
         {% endif %}
 
         {% if sans_contrat %}
-        <div style="display: flex; align-items: center; gap: 0.5rem; padding: 0.75rem 1rem; background: #fee2e2; border-radius: 8px; border-left: 4px solid var(--danger); margin-bottom: 1rem;">
+        <div class="alert alert-error saisie-heures-alerte">
             <span style="font-size: 1.1rem;">📄</span>
-            <span style="flex: 1; font-size: 0.9rem; color: #991b1b; font-weight: 500;">{{ message_sans_contrat }}</span>
+            <span style="flex: 1;">{{ message_sans_contrat }}</span>
             <span class="ctx-help" onclick="toggleCtxHelp(event, this)" style="background: var(--danger);">?<span class="ctx-help-bubble">Les heures alimentent la paie : elles doivent se rattacher à un contrat. Tant qu'aucun contrat ne couvre cette date, la saisie reste fermée. Les heures déjà enregistrées, elles, restent en place et modifiables. Le planning théorique n'est pas requis : s'il est saisi plus tard, les heures supplémentaires se recalculent.</span></span>
         </div>
         {% endif %}
@@ -190,7 +190,7 @@
                     travaillées.
                 </p>
                 <ul style="line-height:1.6;margin:0;padding-left:1.25rem;">
-                    <li style="color:#991b1b;margin-bottom:0.75rem;">
+                    <li style="color:var(--status-danger-text);margin-bottom:0.75rem;">
                         <strong>Cette case ne doit jamais être utilisée pour enregistrer une pause
                         fictive.</strong> Si l'organisation du travail ne vous a pas permis de
                         prendre votre pause, n'en saisissez pas une uniquement pour régulariser
