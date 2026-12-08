@@ -72,10 +72,10 @@
                 {% for m in models %}<option value="{{ m.id }}" {% if m.id == modele_defaut %}selected{% endif %}>{{ m.provider_name }} — {{ m.label }}</option>{% endfor %}
                 </select>
             </label>
-            {% if modele_impose %}<p class="assistant-aide">Modèle défini pour votre profil dans les réglages du centre.</p>{% endif %}
+            {% if modele_impose %}<p class="assistant-aide">Modèle défini dans les réglages du centre.</p>{% endif %}
             <p class="assistant-aide">Les informations utiles à votre demande sont transmises au fournisseur sélectionné. Les consultations respectent vos accès habituels.</p>
             {% else %}
-            <div class="assistant-notice">{% if modele_impose %}Le modèle défini pour votre profil est indisponible.{% else %}Aucune clé API n’est configurée.{% endif %} Contactez la direction pour activer le dialogue. Votre mémoire personnelle reste disponible.</div>
+            <div class="assistant-notice">{% if modele_impose %}Le modèle défini dans les réglages du centre est indisponible.{% else %}Aucune clé API n’est configurée.{% endif %} Contactez la direction pour activer le dialogue. Votre mémoire personnelle reste disponible.</div>
             {% endif %}
             <div id="assistantMessages" aria-live="polite" aria-relevant="additions text"></div>
             <div id="assistantVide" class="assistant-vide">

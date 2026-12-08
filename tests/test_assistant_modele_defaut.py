@@ -74,10 +74,8 @@ def test_admin_et_comptable_peuvent_modifier_le_reglage(app, comptes):
     assert get_assistant_default_model() is None
 
 
-def test_modele_preselectionne_et_salariat_verrouille(app, comptes, monkeypatch):
+def test_modele_impose_a_tous_les_profils(app, comptes, monkeypatch):
     admin_client = comptes['directeur']
-    auth_client = comptes['salarie']
-    resp_client = comptes['responsable']
     assert choisir(admin_client, MODELE).status_code == 302
     appels = []
     def simuler(message, model, request_id, document_id=None):
@@ -87,52 +85,59 @@ def test_modele_preselectionne_et_salariat_verrouille(app, comptes, monkeypatch)
     with app.app_context():
         set_option_bool('espace_vivant_actif', True)
 
-    for client in (admin_client, resp_client, auth_client):
+    for client in comptes.values():
         html = client.get('/assistant').get_data(as_text=True)
         for champ in ('assistantModele', 'assistantDocumentModele'):
             choix = select(html, champ)
             assert f'value="{MODELE}" selected' in choix
-            assert ('disabled' in choix) == (client is auth_client)
-            assert (f'value="{AUTRE}"' in choix) == (client is not auth_client)
+            assert 'disabled' in choix
+            assert f'value="{AUTRE}"' not in choix
         choix = select(client.get('/espace').get_data(as_text=True), 'evModele')
         assert f'value="{MODELE}" selected' in choix
-        assert ('disabled' in choix) == (client is auth_client)
+        assert 'disabled' in choix
+        assert f'value="{AUTRE}"' not in choix
 
         response = message(client, AUTRE)
         assert response.status_code == 200
-        assert appels[-1] == (MODELE if client is auth_client else AUTRE)
+        assert appels[-1] == MODELE
 
     assert choisir(admin_client, '').status_code == 302
-    assert message(auth_client, AUTRE).json == {'model': AUTRE}
-    assert 'disabled' not in select(auth_client.get('/assistant').get_data(as_text=True), 'assistantModele')
+    for client in comptes.values():
+        assert message(client, AUTRE).json == {'model': AUTRE}
+        assert 'disabled' not in select(client.get('/assistant').get_data(as_text=True), 'assistantModele')
 
 
 def test_modele_impose_aux_deux_actions_pdf(comptes, monkeypatch):
     admin_client = comptes['directeur']
-    auth_client = comptes['salarie']
     assert choisir(admin_client, MODELE).status_code == 302
     monkeypatch.setattr('assistant_reception.recevoir', lambda fichier, commentaire, model: {'model': model})
     monkeypatch.setattr('assistant_reception.analyser_document',
                         lambda identifiant, model, *args: {'model': model})
-    for modele_saisi, attendu in [(AUTRE, MODELE), ('', '')]:
-        response = auth_client.post('/api/assistant/documents', data={
-            'fichier': (BytesIO(b'PDF de test'), 'test.pdf'), 'model': modele_saisi,
-        })
-        assert response.status_code == 200 and response.json == {'model': attendu}
+    for client in comptes.values():
+        for modele_saisi, attendu in [(AUTRE, MODELE), ('', '')]:
+            response = client.post('/api/assistant/documents', data={
+                'fichier': (BytesIO(b'PDF de test'), 'test.pdf'), 'model': modele_saisi,
+            })
+            assert response.status_code == 200 and response.json == {'model': attendu}
 
-    response = auth_client.post(f'/api/assistant/documents/{uuid4()}/analyser', json={'model': AUTRE})
-    assert response.status_code == 200 and response.json == {'model': MODELE}
+        response = client.post(f'/api/assistant/documents/{uuid4()}/analyser', json={'model': AUTRE})
+        assert response.status_code == 200 and response.json == {'model': MODELE}
 
 
-def test_cle_retiree_maintient_le_verrou(app, comptes):
-    admin_client = comptes['directeur']
-    auth_client = comptes['salarie']
-    assert choisir(admin_client, MODELE).status_code == 302
+def test_cle_retiree_maintient_le_verrou(app, comptes, monkeypatch):
+    assert choisir(comptes['directeur'], MODELE).status_code == 302
     with app.app_context():
         delete_setting('anthropic_api_key')
+    def appel_interdit(*args, **kwargs):
+        pytest.fail('Aucun fournisseur ne doit être appelé')
+    monkeypatch.setattr('assistant_fournisseurs.requests.post', appel_interdit)
 
-    assert 'indisponible' in auth_client.get('/assistant').get_data(as_text=True)
-    response = message(auth_client, AUTRE)
-    assert response.status_code == 409
-    assert 'clé API' in response.json['error']
+    for client in comptes.values():
+        assert 'Le modèle défini dans les réglages du centre est indisponible.' in client.get('/assistant').get_data(as_text=True)
+        response = message(client, AUTRE)
+        assert response.status_code == 409
+        assert 'clé API' in response.json['error']
+        response = client.post(f'/api/assistant/documents/{uuid4()}/analyser', json={'model': AUTRE})
+        assert response.status_code == 409
+        assert 'clé API' in response.json['error']
     assert get_assistant_default_model() == MODELE

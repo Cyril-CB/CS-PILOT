@@ -69,7 +69,7 @@ def accueil():
     date_texte = f"{jour.day} {NOMS_MOIS[jour.month].lower()} {jour.year}"
     return render_template('espace/accueil.html', etat=etat,
                            bonjour=session.pop('espace_bonjour', False), date_texte=date_texte,
-                           **contexte_modeles(user['profil']))
+                           **contexte_modeles())
 
 
 @espace_bp.route('/api/espace/etat')

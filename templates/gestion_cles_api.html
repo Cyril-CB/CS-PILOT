@@ -70,7 +70,7 @@
 
     <section class="ak-card ak-modele-assistant" aria-labelledby="akAssistantTitre">
         <h3 id="akAssistantTitre">Modèle par défaut de l’assistant</h3>
-        <p>Le modèle est présélectionné pour le dialogue et l’analyse des PDF. Lorsqu’un modèle est défini, les comptes de profil Salarié utilisent ce choix.</p>
+        <p>Le modèle défini ici s’applique à tous les comptes pour le dialogue et l’analyse des PDF.</p>
         <form method="post" action="{{ url_for('api_keys_bp.gestion_cles_api') }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <label for="akAssistantModele">Fournisseur et modèle</label>
