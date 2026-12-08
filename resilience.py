@@ -123,6 +123,7 @@ TABLES_REQUISES = {
     '0091': ('forfait_conges_corrections',),
     '0092': ('bibliotheque_documents', 'projets', 'projet_membres',
              'espace_preferences', 'espace_visites'),
+    '0093': ('heures_regularisations',),
 }
 
 TABLES_RETIREES = {

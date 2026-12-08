@@ -298,6 +298,7 @@
         "Pour une fiche ordinaire (circuit 2), signature salarié puis responsable puis direction ; verrouillage après les trois accords sur la même version.",
         "Un responsable signant sa propre fiche enregistre deux accords distincts salarié/responsable ; un directeur responsable applicable peut signer responsable/direction après accord salarié.",
         "Vue d’ensemble des validations avec étape attendue, navigation mensuelle et accès aux actions de relance selon droits.",
+        "Régularisation datée et motivée du solde d’heures sur la fiche du mois en cours : montant signé, affiché aussi dans le PDF et repris dans le cumul, sans modifier les heures travaillées.",
         "Réouverture direction avec motif, conservation des preuves précédentes et retrait des approbations actives.",
         "Liste distincte des anciennes fiches verrouillées et confirmation personnelle a posteriori de leur instantané, sans modifier la clôture historique.",
         "Exception administrative (circuit 3) : après fin du mois, clôture idempotente sans aucune signature simulée si toutes les journées normalement travaillées sous contrat sont couvertes par des absences enregistrées et projetées, sans saisie manuelle ni heure travaillée. Exclut le mi-temps thérapeutique, une fiche déjà engagée ou réouverte ; la clôture ne prouve pas le paiement.",
@@ -305,6 +306,7 @@
       ],
       "entry_points": [
         "validation_bp.valider_mois",
+        "validation_bp.regulariser_heures",
         "validation_bp.deverrouiller_mois",
         "validation_bp.vue_ensemble_validation",
         "validation_bp.confirmer_fiche_historique",
@@ -317,6 +319,7 @@
         "service_files": [
           "fiches_circuit.py",
           "fiches_versions.py",
+          "regularisations_heures.py",
           "fiches_contenu.py",
           "fiches_db.py",
           "sessions_securite.py",
@@ -328,6 +331,7 @@
           "templates/fiches_historiques.html",
           "templates/vue_mensuelle.html",
           "templates/_fiche_signatures.html",
+          "templates/_regularisations_heures.html",
           "templates/vue_calendrier.html"
         ],
         "tables": [
@@ -339,11 +343,13 @@
           "historique_modifications",
           "journal_actions",
           "absences",
-          "heures_reelles"
+          "heures_reelles",
+          "heures_regularisations"
         ],
         "tests": [
           "tests/test_circuit_fiches.py",
           "tests/test_validation.py",
+          "tests/test_regularisations_heures.py",
           "tests/test_fiches_versions.py",
           "tests/test_perimetres_sessions.py",
           "tests/test_fiches_absences.py"
@@ -353,7 +359,7 @@
         ]
       },
       "access": {
-        "summary": "Connexion requise ; rôle et session relus sous transaction de signature/réouverture. Signature personnelle salarié ; responsable pour son équipe ; direction pour accord final d’autrui. Le comptable suit les fiches mais ne signe pas celles d’autrui. Réouverture : directeur uniquement. Vue d’ensemble : directeur/comptable/responsable ou délégation MISSION_SUIVI_VALIDATIONS_RELANCES ; cette délégation étend le suivi sans donner accès aux fiches ni le pouvoir de signature. Confirmation historique : propriétaire uniquement.",
+        "summary": "Connexion requise ; rôle et session relus sous transaction de signature/réouverture. Signature personnelle salarié ; responsable pour son équipe ; direction pour accord final d’autrui. Le comptable suit les fiches mais ne signe pas celles d’autrui. Réouverture : directeur uniquement. Régularisation d’heures : direction ou comptabilité, mois en cours et fiche non verrouillée. Vue d’ensemble : directeur/comptable/responsable ou délégation MISSION_SUIVI_VALIDATIONS_RELANCES ; cette délégation étend le suivi sans donner accès aux fiches ni le pouvoir de signature. Confirmation historique : propriétaire uniquement.",
         "scope": "Fiches du salarié ; équipe pour responsable ; ensemble des actifs hors directeur/prestataire dans la vue globale. Directeur/comptable voient l’ensemble des confirmations historiques attendues, les autres uniquement leurs propres fiches.",
         "conditions": [
           "Mois terminé et aucune journée attendue non déclarée.",
@@ -405,6 +411,7 @@
         "PDF des heures de Cyril en août"
       ],
       "capabilities": [
+        "Les régularisations du mois et leurs commentaires sont imprimés depuis la version verrouillée de la fiche.",
         "PDF paysage avec détail quotidien, totaux, soldes et heures payées déduites ; les signatures sont imprimées uniquement pour les circuits de signature.",
         "Mention du circuit historique ou ordonné et, si présente, de la confirmation salarié a posteriori ; pour le circuit 3, mention de la clôture automatique pour absence complète, sans aucune zone de signature, ni attestation de paiement.",
         "Signalement explicite des fiches anciennes dont le contenu exact au moment des signatures initiales n’est pas vérifiable."

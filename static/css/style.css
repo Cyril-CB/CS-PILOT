@@ -4968,3 +4968,30 @@ body.flx .main-content {
     body:not(.flx) .stagiaires-page > .proposition-entete h1 { padding-left: 44px; }
 }
 .stagiaires-lecture { border: 0; margin: 0; padding: 0; min-width: 0; }
+
+/* Régularisations de solde dans les deux présentations de la fiche. */
+.fiche-regularisations {
+    padding: 1rem;
+    margin: 0.75rem 0 1rem;
+    border: 1px solid var(--gray-200);
+    border-radius: var(--radius-sm);
+    background: var(--white);
+}
+.fiche-regularisations-liste { margin: 0 0 0.5rem; padding-left: 1.15rem; }
+.fiche-regularisations-liste li + li { margin-top: 0.5rem; }
+.fiche-regularisations-commentaire { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }
+.fiche-regularisations summary { cursor: pointer; color: var(--primary); font-weight: 600; }
+.fiche-regularisations form { margin-top: 0.85rem; }
+.fiche-regularisations form input[type="number"] {
+    box-sizing: border-box;
+    display: block;
+    width: 100%;
+    max-width: 20rem;
+    padding: 0.75rem;
+    border: 1px solid var(--gray-300);
+    border-radius: 6px;
+    background: var(--white);
+    color: var(--gray-900);
+    font-size: 0.95rem;
+}
+.fiche-regularisations form textarea { display: block; font-family: inherit; }

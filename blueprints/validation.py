@@ -1,9 +1,11 @@
 """
 Blueprint validation_bp.
 """
-from flask import Blueprint, render_template, request, redirect, url_for, session, flash
+from flask import Blueprint, abort, render_template, request, redirect, url_for, session, flash
 from datetime import datetime, timedelta
 import json
+import re
+from uuid import uuid4
 from database import get_db
 from sessions_securite import verifier_action
 from fiches_circuit import (planifier_signature, roles_applicables, etape_courante,
@@ -11,13 +13,14 @@ from fiches_circuit import (planifier_signature, roles_applicables, etape_couran
                             fiches_historiques_a_confirmer)
 from blueprints.delegations import MISSION_SUIVI_VALIDATIONS_RELANCES, user_has_delegation
 from utils import (login_required, get_user_info, est_dans_equipe_responsable,
-                   maintenant)
+                   aujourd_hui, maintenant)
 from app_options import get_option_bool
 from fiches_contenu import calculer_contenu
-from fiches_versions import (enregistrer_version, empreinte, evenement,
+from fiches_versions import (FicheVerrouillee, enregistrer_version, empreinte, evenement,
                              lire_contenu, presenter_validation)
 from access_log import (journaliser_action, ACTION_VALIDATION_MOIS,
-                        ACTION_DEVERROUILLAGE_MOIS)
+                        ACTION_DEVERROUILLAGE_MOIS, ACTION_REGULARISATION_HEURES)
+from regularisations_heures import lire_centiemes
 
 validation_bp = Blueprint('validation_bp', __name__)
 
@@ -353,7 +356,7 @@ def _get_vue_mensuelle_data(redirect_route='validation_bp.vue_mensuelle'):
     annee_param = request.args.get('annee', type=int)
     user_id_param = request.args.get('user_id', type=int)
 
-    now = datetime.now()
+    now = aujourd_hui()
     mois = mois_param if mois_param else now.month
     annee = annee_param if annee_param else now.year
 
@@ -461,6 +464,7 @@ def _get_vue_mensuelle_data_impl(conn, mois, annee, user_id_param, redirect_rout
     noms_mois = ['', 'Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin',
                  'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre']
 
+    date_locale = aujourd_hui()
     template_data = dict(
         empreinte_fiche=(conn.execute('SELECT empreinte FROM fiches_versions WHERE id=?',
                                       (validation['version_courante_id'],)).fetchone()[0]
@@ -483,6 +487,14 @@ def _get_vue_mensuelle_data_impl(conn, mois, annee, user_id_param, redirect_rout
         solde_anterieur=contenu['solde_anterieur'],
         solde_cumule=contenu['solde_cumule'],
         hs_payees_mois=contenu['hs_payees_mois'],
+        regularisations=contenu.get('regularisations', []),
+        peut_regulariser=(session.get('profil') in ('directeur', 'comptable')
+                           and user_affiche['actif']
+                           and user_affiche['profil'] in ('salarie', 'responsable', 'comptable')
+                           and (annee, mois) == (date_locale.year, date_locale.month)
+                           and not (validation and validation['bloque'])),
+        regularisation_operation_id=uuid4().hex,
+        vue_regularisation='calendrier' if redirect_route == 'validation_bp.vue_calendrier' else 'mensuelle',
         mois_precedent=mois_precedent,
         annee_precedente=annee_precedente,
         mois_suivant=mois_suivant,
@@ -506,6 +518,85 @@ def _get_vue_mensuelle_data_impl(conn, mois, annee, user_id_param, redirect_rout
     )
 
     return template_data, None
+
+
+@validation_bp.route('/regulariser_heures', methods=['POST'])
+@login_required
+def regulariser_heures():
+    """Ajoute une écriture au solde du mois en cours, sans saisie d'heures."""
+    if session.get('profil') not in ('directeur', 'comptable'):
+        abort(403)
+
+    user_id = request.form.get('user_id', type=int)
+    mois = request.form.get('mois', type=int)
+    annee = request.form.get('annee', type=int)
+    operation_id = request.form.get('operation_id', '')
+    commentaire = request.form.get('commentaire', '').strip()
+    retour = ('validation_bp.vue_calendrier' if request.form.get('vue') == 'calendrier'
+              else 'validation_bp.vue_mensuelle')
+
+    conn = get_db()
+    try:
+        conn.execute('BEGIN IMMEDIATE')
+        refus = verifier_action(conn)
+        if refus is not None:
+            return refus
+        if session.get('profil') not in ('directeur', 'comptable'):
+            abort(403)
+
+        today = aujourd_hui()
+        if (annee, mois) != (today.year, today.month):
+            flash('La régularisation doit être saisie sur la fiche du mois en cours.', 'error')
+            return redirect(url_for(retour, user_id=user_id, mois=today.month, annee=today.year))
+        retour_fiche = url_for(retour, user_id=user_id, mois=mois, annee=annee)
+        if conn.execute(
+            """SELECT 1 FROM users WHERE id = ? AND actif = 1
+               AND profil IN ('salarie', 'responsable', 'comptable')""", (user_id,)
+        ).fetchone() is None:
+            abort(404)
+        if not re.fullmatch(r'[0-9a-f]{32}', operation_id):
+            abort(400)
+        if not 1 <= len(commentaire) <= 500 or any(
+            ord(c) < 32 and c not in '\n\r\t' for c in commentaire
+        ):
+            flash('Saisissez un commentaire de 1 à 500 caractères.', 'error')
+            return redirect(retour_fiche)
+        try:
+            centiemes = lire_centiemes(request.form.get('heures', ''))
+        except ValueError as exc:
+            flash(str(exc), 'error')
+            return redirect(retour_fiche)
+
+        bloque = conn.execute(
+            'SELECT 1 FROM validations WHERE user_id = ? AND annee = ? AND mois = ? AND bloque = 1',
+            (user_id, annee, mois),
+        ).fetchone()
+        if bloque:
+            flash('La fiche est verrouillée. La direction doit d’abord la réouvrir.', 'error')
+            return redirect(retour_fiche)
+
+        cur = conn.execute("""
+            INSERT INTO heures_regularisations
+                (operation_id, user_id, annee, mois, centiemes, commentaire, auteur_id, cree_le)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT (operation_id) DO NOTHING
+        """, (operation_id, user_id, annee, mois, centiemes, commentaire,
+              session['user_id'], maintenant().isoformat(timespec='seconds')))
+        if cur.rowcount != 1:
+            flash('Ce formulaire a déjà été envoyé. Vérifiez la fiche avant une nouvelle saisie.', 'info')
+            return redirect(retour_fiche)
+
+        journaliser_action(conn, ACTION_REGULARISATION_HEURES, cible_type='user', cible_id=user_id,
+                           details=f"régularisation #{cur.lastrowid} ({mois:02d}/{annee})")
+        try:
+            conn.commit()
+        except FicheVerrouillee as exc:
+            flash(str(exc), 'error')
+            return redirect(retour_fiche)
+        flash('Régularisation d’heures enregistrée.', 'success')
+        return redirect(retour_fiche)
+    finally:
+        conn.close()
 
 
 @validation_bp.route('/vue_mensuelle')

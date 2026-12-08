@@ -817,6 +817,11 @@ def calculer_solde_recup(user_id):
         # compteur ») : payées, donc plus à récupérer.
         solde -= total_hs_payees(conn, user_id)
 
+        from regularisations_heures import lire_regularisations
+        ajustements = sum(r['centiemes'] for r in lire_regularisations(conn, user_id))
+        if ajustements:
+            solde += ajustements / 100
+
         return solde
     finally:
         conn.close()

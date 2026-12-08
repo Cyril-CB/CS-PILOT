@@ -5,6 +5,8 @@ Les opérations en cours sont lues dans la transaction fournie par l'appelant.
 """
 from datetime import date, datetime, timedelta
 
+from regularisations_heures import lire_regularisations
+
 from utils import (calculer_heures_reelles_jour, duree_pause_meridienne,
                    slot_horaire, get_heures_theoriques_jour, get_type_periode,
                    get_planning_valide_a_date, periodes_contrat, est_hors_contrat,
@@ -251,11 +253,24 @@ def calculer_contenu(conn, user_id, mois, annee, aujourdhui=date.max):
     solde_anterieur -= total_hs_payees(conn, user_id,
                                        annee=annee, mois=mois, avant=True)
     hs_payees_mois = total_hs_payees(conn, user_id, annee=annee, mois=mois)
+    regularisations_mois = []
+    centiemes_anterieurs = 0
+    for ligne in lire_regularisations(conn, user_id, annee, mois):
+        if (ligne['annee'], ligne['mois']) == (annee, mois):
+            regularisations_mois.append({
+                'id': ligne['id'], 'centiemes': ligne['centiemes'], 'commentaire': ligne['commentaire'],
+            })
+        else:
+            centiemes_anterieurs += ligne['centiemes']
+    if centiemes_anterieurs:
+        solde_anterieur += centiemes_anterieurs / 100
     solde_cumule = solde_anterieur + solde_mois - hs_payees_mois
+    if regularisations_mois:
+        solde_cumule += sum(r['centiemes'] for r in regularisations_mois) / 100
 
     nb_jours_non_declares = sum(1 for j in journees if j.get('non_declare', False))
 
-    return dict(
+    contenu = dict(
         format_contenu=1, user_id=user_id, mois=mois, annee=annee,
         identite=dict(user), journees=journees,
         absences=[dict(r) for r in conn.execute(
@@ -269,3 +284,8 @@ def calculer_contenu(conn, user_id, mois, annee, aujourdhui=date.max):
         aucun_contrat=not contrats_salarie, jours_feries=jours_feries,
         premier_jour_semaine=premier_jour.weekday(), nb_jours_mois=dernier_jour.day,
     )
+    # Ne pas ajouter de clé vide : les empreintes des fiches existantes
+    # sans régularisation doivent rester strictement identiques.
+    if regularisations_mois:
+        contenu['regularisations'] = regularisations_mois
+    return contenu

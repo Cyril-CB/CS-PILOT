@@ -97,7 +97,7 @@
                 <strong class="month-mobile-stat-value">{{ "%.1f"|format(total_heures_reelles) }}h</strong>
             </div>
             <div class="month-mobile-stat-card">
-                <span class="month-mobile-stat-label">Solde mois</span>
+                <span class="month-mobile-stat-label">{% if regularisations %}Écart heures{% else %}Solde mois{% endif %}</span>
                 <strong class="month-mobile-stat-value {% if solde_mois > 0 %}is-positive{% elif solde_mois < 0 %}is-negative{% endif %}">
                     {% if solde_mois > 0 %}+{% endif %}{{ "%.2f"|format(solde_mois) }}h
                 </strong>
@@ -109,6 +109,8 @@
                 </strong>
             </div>
         </div>
+
+        {% include '_regularisations_heures.html' %}
 
         {% if validation and validation.bloque %}
         <div class="month-mobile-alert month-mobile-alert-success">
@@ -307,7 +309,7 @@
                 {% if solde_mois > 0 %}➕{% elif solde_mois < 0 %}➖{% else %}➡️{% endif %}
             </div>
             <div class="stat-content">
-                <h3>Solde du mois</h3>
+                <h3>{% if regularisations %}Écart des heures du mois{% else %}Solde du mois{% endif %}</h3>
                 <p class="stat-value" style="color: {% if solde_mois > 0 %}#28a745{% elif solde_mois < 0 %}#dc3545{% else %}#6c757d{% endif %};">
                     {% if solde_mois > 0 %}+{% endif %}{{ "%.2f"|format(solde_mois) }}h
                 </p>
@@ -327,6 +329,8 @@
     
     <!-- Tableau des journées -->
     <div class="section">
+        {% include '_regularisations_heures.html' %}
+
         {% if validation and validation.bloque %}
         <div class="help-box" style="background: #d4edda; border-left-color: #28a745; margin-bottom: 1rem;">
             <h4>🔒 Fiche verrouillée</h4>
@@ -588,7 +592,7 @@
             <li><strong style="background: #e9ecef; color: #6c757d; padding: 2px 6px; border-radius: 3px;">📄 Hors contrat</strong> : Jour situé avant l'embauche ou après la fin du contrat — rien n'est dû ni à saisir</li>
             <li><strong style="background: #fff3cd; padding: 2px 6px;">Samedi</strong> : N'apparaît que s'il y a une saisie. 0h théorique = tout en heures supplémentaires</li>
         </ul>
-        <p><strong>Solde cumulé :</strong> Inclut les mois précédents ({{ "%.2f"|format(solde_anterieur) }}h) + ce mois ({{ "%.2f"|format(solde_mois) }}h){% if hs_payees_mois %} − heures supp payées sur la paie de ce mois ({{ "%.2f"|format(hs_payees_mois) }}h){% endif %}. Les heures supp déjà payées sont déduites.</p>
+        <p><strong>Solde cumulé :</strong> Inclut les mois précédents ({{ "%.2f"|format(solde_anterieur) }}h) + écart des heures de ce mois ({{ "%.2f"|format(solde_mois) }}h){% if regularisations %} + régularisations du mois (avec leur signe){% endif %}{% if hs_payees_mois %} − heures supp payées sur la paie de ce mois ({{ "%.2f"|format(hs_payees_mois) }}h){% endif %}. Les heures supp déjà payées sont déduites.</p>
         <p>
             <strong>Important :</strong>
             {% if declaration_conforme_active %}

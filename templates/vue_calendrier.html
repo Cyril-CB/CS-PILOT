@@ -75,7 +75,7 @@
                 <strong class="calendar-mobile-stat-value">{{ "%.1f"|format(total_heures_reelles) }}h</strong>
             </div>
             <div class="calendar-mobile-stat-card">
-                <span class="calendar-mobile-stat-label">Solde mois</span>
+                <span class="calendar-mobile-stat-label">{% if regularisations %}Écart heures{% else %}Solde mois{% endif %}</span>
                 <strong class="calendar-mobile-stat-value {% if solde_mois > 0 %}is-positive{% elif solde_mois < 0 %}is-negative{% endif %}">
                     {% if solde_mois > 0 %}+{% endif %}{{ "%.2f"|format(solde_mois) }}h
                 </strong>
@@ -87,6 +87,8 @@
                 </strong>
             </div>
         </div>
+
+        {% include '_regularisations_heures.html' %}
 
         {% if validation and validation.bloque %}
         <div class="calendar-mobile-alert calendar-mobile-alert-success">
@@ -251,7 +253,7 @@
                 {% if solde_mois > 0 %}➕{% elif solde_mois < 0 %}➖{% else %}➡️{% endif %}
             </div>
             <div class="stat-content">
-                <h3>Solde du mois</h3>
+                <h3>{% if regularisations %}Écart des heures du mois{% else %}Solde du mois{% endif %}</h3>
                 <p class="stat-value" style="color: {% if solde_mois > 0 %}#28a745{% elif solde_mois < 0 %}#dc3545{% else %}#6c757d{% endif %};">
                     {% if solde_mois > 0 %}+{% endif %}{{ "%.2f"|format(solde_mois) }}h
                 </p>
@@ -267,6 +269,8 @@
             </div>
         </div>
     </div>
+
+    {% include '_regularisations_heures.html' %}
 
     {% if validation and validation.bloque %}
     <div class="help-box cal-box-locked">

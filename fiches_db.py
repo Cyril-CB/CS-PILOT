@@ -13,6 +13,7 @@ TABLES_CONTENU = frozenset({
     'heures_reelles', 'planning_theorique', 'alternance_reference', 'contrats',
     'periodes_vacances', 'jours_feries', 'users', 'variables_paie', 'validations',
     'absences', 'fiches_a_recalculer', 'paie_a_recalculer', 'rh_projections_a_verifier',
+    'heures_regularisations',
 })
 
 

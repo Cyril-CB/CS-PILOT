@@ -223,6 +223,15 @@ def export_pdf_mensuel():
     elements.append(table)
     elements.append(Spacer(1, 0.3*cm))
     
+    from xml.sax.saxutils import escape
+
+    for ajustement in contenu.get('regularisations', []):
+        heures = f"{ajustement['centiemes'] / 100:+g}".replace('.', ',')
+        commentaire = escape(ajustement['commentaire']).replace('\n', '<br/>')
+        elements.append(Paragraph(
+            f"<b>Régularisation d’heures : {heures} h</b> · {commentaire}", compact_style,
+        ))
+
     # Créer un bloc "bas de page" qui reste ensemble (soldes + signatures)
     bas_page = []
     
