@@ -12,13 +12,21 @@ d'eux arrive sur son secteur.
 | Direction | lecture et écriture de toutes les fiches |
 | Comptabilité | lecture et écriture de toutes les fiches |
 | Responsable | lecture et écriture de toutes les fiches ; carte dans son fil pour son secteur |
-| Salarié, prestataire | aucun accès, y compris par URL directe |
+| Salarié | lecture du planning des présences à venir ; aucun accès aux fiches ou à leur modification |
+| Prestataire | aucun accès, y compris par URL directe |
 
 Les fiches ne sont pas cloisonnées par secteur : un stagiaire passe d'un
 secteur à l'autre au fil de la semaine, son emploi du temps se construit donc à
 plusieurs. La page se trouve dans la zone **Vie associative** (interface sans
 menu), dans le menu latéral (**🎓 Stagiaires**) et par la barre intelligente
 (« stagiaires », « stage de 3e », « tuteur du stagiaire »…).
+
+Les salariés ouvrent **Planning des stagiaires** dans le menu, ou dans
+**Vie associative** et via la recherche si leur interface est sans menu.
+La page liste les demi-journées renseignées d’aujourd’hui et à venir, avec
+le prénom, l’initiale du nom et le secteur. Elle n’affiche ni les stages
+terminés, ni le nom complet, les études, l’établissement ou le tuteur.
+Les gestionnaires peuvent prévisualiser ce planning depuis leur liste.
 
 ## La fiche
 

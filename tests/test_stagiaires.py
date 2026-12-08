@@ -111,6 +111,63 @@ def test_page_dans_la_carte_des_gestionnaires_seulement(app, sample_users):
     for profil in ('directeur', 'comptable', 'responsable'):
         assert 'stagiaires_bp.liste' in endpoints(profil)
     assert 'stagiaires_bp.liste' not in endpoints('salarie')
+    assert 'stagiaires_bp.planning' in endpoints('salarie')
+    assert 'stagiaires_bp.planning' not in endpoints('prestataire')
+
+
+def test_planning_salarie_ne_montre_que_les_presences_a_venir(
+    auth_client, db, sample_users, monkeypatch
+):
+    monkeypatch.setattr('blueprints.stagiaires.aujourd_hui', lambda: date(2026, 10, 7))
+    courant = _stagiaire(db, nom='DupontConfidentiel', prenom='Camille',
+                        etudes='Niveau confidentiel', etablissement='Établissement confidentiel',
+                        tuteur_id=sample_users['responsable_id'])
+    autre = _autre_secteur(db, 'Atelier test')
+    _creneau(db, courant, '2026-10-06', 'matin', autre)
+    _creneau(db, courant, '2026-10-07', 'apres_midi', autre)
+    _creneau(db, courant, '2026-10-07', 'matin', sample_users['secteur_id'])
+    futur = _stagiaire(db, debut='2026-10-10', fin='2026-10-12', nom='ExempleConfidentiel', prenom='Noa')
+    _creneau(db, futur, '2026-10-10', 'matin', autre)
+    masque = _stagiaire(db, debut='2026-10-12', fin='2026-10-13', prenom='Masqué-test')
+    _creneau(db, masque, '2026-10-12', 'matin', autre)
+    db.execute("UPDATE stagiaires SET anonymise_le = '2026-10-01' WHERE id = ?", (masque,))
+    db.commit()
+
+    planning = auth_client.get('/stagiaires/planning')
+    assert planning.status_code == 200
+    assert 'no-store' in planning.headers['Cache-Control']
+    html = planning.get_data(as_text=True)
+    assert 'Planning des stagiaires' in html
+    assert 'class="sidebar-link">🎓 Planning des stagiaires' in html
+    assert 'Mercredi 7 octobre 2026' in html and 'Samedi 10 octobre 2026' in html
+    assert 'Camille D.' in html and 'Noa E.' in html
+    assert html.index('stagiaires-presences-moment">Matin') < html.index('stagiaires-presences-moment">Après-midi')
+    assert 'Atelier test' in html and 'Secteur Test' in html
+    for secret in ('Mardi 6 octobre', 'Masqué-test', 'DupontConfidentiel', 'ExempleConfidentiel',
+                   'Niveau confidentiel', 'Établissement confidentiel', 'Enregistrer la fiche',
+                   'Ajouter un stagiaire', 'Retour à la gestion des stagiaires'):
+        assert secret not in html
+    assert auth_client.get(f'/stagiaires/{courant}').status_code == 403
+    assert _creneaux(db, courant) == {
+        ('2026-10-06', 'matin', autre), ('2026-10-07', 'apres_midi', autre),
+        ('2026-10-07', 'matin', sample_users['secteur_id']),
+    }
+
+
+def test_planning_reste_inaccessible_aux_visiteurs_et_prestataires(client, prestataire_client):
+    # La fixture prestataire authentifie le client Flask partagé.
+    assert prestataire_client.get('/stagiaires/planning').status_code == 403
+    with client.session_transaction() as session:
+        session.clear()
+    response = client.get('/stagiaires/planning')
+    assert response.status_code == 302 and '/login' in response.location
+
+
+def test_planning_vide_et_retour_gestionnaire(admin_client):
+    html = admin_client.get('/stagiaires/planning').get_data(as_text=True)
+    assert 'Aucune présence de stagiaire' in html
+    assert 'Retour à la gestion des stagiaires' in html
+    assert 'Voir le planning en lecture seule' in admin_client.get('/stagiaires').get_data(as_text=True)
 
 
 # ── Fiche ──────────────────────────────────────────────────────────────────
