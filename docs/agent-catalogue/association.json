@@ -401,11 +401,13 @@
         "Anonymisation automatique le jour où six mois calendaires sont écoulés depuis le dernier jour : nom remplacé par « Stagiaire-<id> », prénom et lieu d'études effacés, niveau, période, tuteur et secteurs conservés ; fiche ensuite en lecture seule (suppression possible). Déclenchée une fois par jour à la première requête applicative. Toute création ou modification déjà échue est anonymisée dans la même transaction, même après le passage quotidien.",
         "Carte « Aujourd'hui/Demain/Lundi…, accueil d’un(e) stagiaire sur votre secteur : Prénom Nom » dans le fil du responsable du secteur d'accueil et dans « Actions à faire » de son tableau de bord classique ; fenêtre jusqu'au prochain jour du lundi au vendredi, deux cartes nommées puis « et N autres ».",
         "Accès par la zone Vie associative, la barre intelligente et le menu latéral des trois profils gestionnaires.",
+        "Planning en lecture seule pour les salariés : présences renseignées à partir d’aujourd’hui, demi-journée, prénom, initiale et secteur ; aucune donnée de dossier ni modification.",
         "Migration 0075 idempotente et schéma neuf commun ; tables couvertes par le diagnostic et la sauvegarde de résilience.",
         "Bouton « J’ai lu » individuel dans les deux interfaces ; la carte groupée liste les accueils acquittés. La lecture persiste par utilisateur, secteur, stagiaire et date, sans modifier la fiche ni les annonces des autres responsables. Migration 0076 et schéma neuf commun."
       ],
       "entry_points": [
         "stagiaires_bp.liste",
+        "stagiaires_bp.planning",
         "stagiaires_bp.nouveau",
         "stagiaires_bp.fiche",
         "stagiaires_bp.modifier",
@@ -433,6 +435,7 @@
         ],
         "templates": [
           "templates/stagiaires_liste.html",
+          "templates/stagiaires_planning.html",
           "templates/stagiaire_fiche.html",
           "templates/_flux_actions.html",
           "templates/base.html",
@@ -460,7 +463,7 @@
         ]
       },
       "access": {
-        "summary": "Direction, comptabilité et responsables : lecture et écriture de toutes les fiches. Salarié, prestataire et visiteur : refus (403 ou connexion), même par URL directe.",
+        "summary": "Direction, comptabilité et responsables : lecture et écriture de toutes les fiches et accès à la vue planning. Salarié : uniquement la vue planning. Prestataire et visiteur : aucun accès (403 ou connexion).",
         "scope": "Toutes les fiches du centre, sans cloisonnement par secteur : un stagiaire passe d'un secteur à l'autre. La carte du fil est limitée au responsable dont le secteur (users.secteur_id) accueille une demi-journée.",
         "conditions": [
           "Compte actif et session courante ; session et profil revérifiés sous BEGIN IMMEDIATE pour chaque écriture.",

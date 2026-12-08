@@ -328,6 +328,11 @@ def test_la_direction_arrive_sur_son_forfait_jour(app, db, sample_users):
             '/calendrier_forfait_jour'), requete
 
 
+def test_planning_stagiaires_en_tete_pour_un_salarie(app, db, sample_users):
+    for requete in ('planning des stagiaires', 'emploi du temps des stagiaires'):
+        assert _premiere_destination(app, db, 'salarie', requete) == '/stagiaires/planning'
+
+
 def test_la_saisie_reste_atteignable_par_son_nom(app, db, sample_users):
     """Qui demande explicitement le formulaire l'obtient."""
     assert _premiere_destination(app, db, 'salarie',

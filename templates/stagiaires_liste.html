@@ -36,7 +36,10 @@
             <h1>Stagiaires</h1>
             <p>Les stagiaires accueillis au centre, leur tuteur et les secteurs qui les reçoivent, demi-journée par demi-journée.</p>
         </div>
-        <a class="btn btn-primary" href="{{ url_for('stagiaires_bp.nouveau') }}">Ajouter un stagiaire</a>
+        <div class="stagiaires-gestion-actions">
+            <a class="btn btn-secondary" href="{{ url_for('stagiaires_bp.planning') }}">Voir le planning en lecture seule</a>
+            <a class="btn btn-primary" href="{{ url_for('stagiaires_bp.nouveau') }}">Ajouter un stagiaire</a>
+        </div>
     </div>
 
     {% if aucun %}

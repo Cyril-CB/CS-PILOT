@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Planning des stagiaires — CS PILOT{% endblock %}
+{% block content %}
+<div class="stagiaires-page">
+    <header class="proposition-entete">
+        <h1>Planning des stagiaires</h1>
+        <p>Les présences prévues au centre à partir d’aujourd’hui, par demi-journée et par secteur.</p>
+    </header>
+
+    {% if gestionnaire %}
+    <p class="stagiaires-retour"><a class="btn btn-secondary btn-sm" href="{{ url_for('stagiaires_bp.liste') }}">Retour à la gestion des stagiaires</a></p>
+    {% endif %}
+
+    {% for jour in jours %}
+    <section class="proposition-carte" aria-labelledby="stagiaires-{{ jour.date_iso }}">
+        <h2 id="stagiaires-{{ jour.date_iso }}"><time datetime="{{ jour.date_iso }}">{{ jour.libelle }}</time></h2>
+        <ul class="stagiaires-presences">
+            {% for creneau in jour.creneaux %}
+            <li>
+                <span class="stagiaires-presences-moment">{{ creneau.moment }}</span>
+                <strong>{{ creneau.prenom }}{% if creneau.initiale %} {{ creneau.initiale|upper }}.{% endif %}</strong>
+                <span>{{ creneau.secteur }}</span>
+            </li>
+            {% endfor %}
+        </ul>
+    </section>
+    {% else %}
+    <div class="proposition-carte">
+        <p>Aucune présence de stagiaire n’est prévue pour le moment.</p>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

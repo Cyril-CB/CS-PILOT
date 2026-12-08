@@ -3,7 +3,8 @@
 Direction, comptabilité et responsables consultent et tiennent les fiches de
 tous les stagiaires : un stagiaire passe d'un secteur à l'autre pendant son
 stage, son emploi du temps se construit donc à plusieurs. Les autres profils
-n'y ont pas accès, même par URL directe.
+n'ont pas accès aux fiches, même par URL directe. Les salariés disposent
+d'une vue séparée des présences prévues, sans les détails des dossiers.
 
 Chaque demi-journée est rattachée au secteur qui accueille le stagiaire ; le
 responsable de ce secteur en est averti dans son fil d'actions
@@ -15,6 +16,8 @@ création ou modification dont la période est déjà échue ; elle ne peut plus
 alors qu'être consultée ou supprimée.
 """
 from contextlib import closing
+from datetime import date
+from itertools import groupby
 import json
 import logging
 import sqlite3
@@ -195,6 +198,45 @@ def liste():
                            groupes=[('En cours', en_cours), ('À venir', a_venir)],
                            termines=termines, secteurs=secteurs,
                            aucun=not rows)
+
+
+@stagiaires_bp.route('/stagiaires/planning')
+@login_required
+def planning():
+    """Vue interne en lecture seule des demi-journées prévues dès aujourd'hui."""
+    profil = session.get('profil')
+    if profil != 'salarie' and profil not in service.GESTIONNAIRES:
+        abort(403)
+
+    today = aujourd_hui().isoformat()
+    with closing(get_db()) as conn:
+        creneaux = conn.execute("""
+            SELECT c.date, c.demi_journee, s.prenom, substr(s.nom, 1, 1) AS initiale,
+                   se.nom AS secteur
+            FROM stagiaires_creneaux c
+            JOIN stagiaires s ON s.id = c.stagiaire_id
+            JOIN secteurs se ON se.id = c.secteur_id
+            WHERE c.date >= ? AND s.anonymise_le IS NULL
+              AND c.date BETWEEN s.date_debut AND s.date_fin
+            ORDER BY c.date, CASE c.demi_journee WHEN 'matin' THEN 0 ELSE 1 END,
+                     se.nom COLLATE NOCASE, s.prenom COLLATE NOCASE, s.id
+        """, (today,)).fetchall()
+
+    jours = []
+    for date_iso, lignes in groupby(creneaux, key=lambda ligne: ligne['date']):
+        jour = date.fromisoformat(date_iso)
+        jours.append({
+            'date_iso': date_iso,
+            'libelle': f'{service.libelle_jour(jour)} {jour.year}',
+            'creneaux': [{
+                'moment': service.LIBELLES_DEMI_JOURNEES[ligne['demi_journee']],
+                'prenom': ligne['prenom'],
+                'initiale': ligne['initiale'],
+                'secteur': ligne['secteur'],
+            } for ligne in lignes],
+        })
+    return render_template('stagiaires_planning.html', jours=jours,
+                           gestionnaire=profil in service.GESTIONNAIRES)
 
 
 @stagiaires_bp.route('/stagiaires/nouveau', methods=['GET', 'POST'])

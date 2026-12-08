@@ -4995,3 +4995,17 @@ body.flx .main-content {
     font-size: 0.95rem;
 }
 .fiche-regularisations form textarea { display: block; font-family: inherit; }
+
+.stagiaires-presences { list-style: none; margin: 0; padding: 0; }
+.stagiaires-presences li {
+    display: grid;
+    grid-template-columns: minmax(7rem, 0.75fr) minmax(0, 1fr) minmax(0, 2fr);
+    gap: 0.4rem 1rem;
+    padding: 0.65rem 0;
+}
+.stagiaires-presences li + li { border-top: 1px solid var(--gray-200); }
+.stagiaires-presences-moment { color: var(--gray-700); }
+@media (max-width: 600px) {
+    .stagiaires-presences li { grid-template-columns: 1fr; }
+}
+.stagiaires-gestion-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
