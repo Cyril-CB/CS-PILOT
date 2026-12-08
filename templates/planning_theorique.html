@@ -3,7 +3,7 @@
 {% block title %}Planning théorique{% endblock %}
 
 {% block content %}
-<div class="form-container">
+<div class="form-container planning-theorique">
     {% if user_cible and user_cible.id != session.user_id %}
     <h1>Planning théorique — {{ user_cible.prenom }} {{ user_cible.nom }}</h1>
     <p class="subtitle">Définissez les horaires habituels de ce salarié selon les périodes (par jour de la semaine)</p>
@@ -29,11 +29,11 @@
     {% endif %}
 
     {% if semaine_actuelle and semaine_actuelle != 'fixe' %}
-    <div class="planning-alternance-banner">
-        <h3 style="color: var(--primary-dark); margin-bottom: 0.5rem;">
+    <div class="planning-alternance-banner alert-info">
+        <h3 style="margin-bottom: 0.5rem;">
             🔄 Planning alterné activé
         </h3>
-        <p style="color: var(--gray-700); font-size: 1.1rem; margin: 0;">
+        <p style="font-size: 1.1rem; margin: 0;">
             <strong>Cette semaine :</strong> 
             <span style="background: var(--primary); color: white; padding: 0.25rem 1rem; border-radius: 4px; font-size: 1rem;">
                 {% if semaine_actuelle == 'semaine_1' %}
@@ -44,7 +44,7 @@
             </span>
         </p>
         {% if references %}
-        <p style="color: var(--gray-600); font-size: 0.9rem; margin-top: 0.5rem; margin-bottom: 0;">
+        <p style="font-size: 0.9rem; margin-top: 0.5rem; margin-bottom: 0;">
             Date de référence (début semaine 1) : {{ references[0].date_reference }}
         </p>
         {% endif %}
@@ -64,8 +64,8 @@
         </p>
         {% for p in plannings %}
         {% set est_actif = (p.date_debut_validite <= date_actuelle) %}
-        <div class="planning-history-card" style="background: {% if est_actif %}#dbeafe{% else %}var(--gray-50){% endif %}; border-left: 4px solid {% if est_actif %}var(--primary){% else %}var(--gray-300){% endif %};">
-            <h3 style="color: var(--primary-dark); margin-bottom: 0.5rem;">
+        <div class="planning-history-card{% if est_actif %} alert-info{% endif %}">
+            <h3 style="margin-bottom: 0.5rem;">
                 {% if p.type_alternance and p.type_alternance != 'fixe' %}
                     {% if p.type_alternance == 'semaine_1' %}
                     🔄 Semaine 1 - 
@@ -81,7 +81,7 @@
                 {% if est_actif %}
                 <span class="planning-history-badge" style="background: var(--primary); color: white; padding: 0.25rem 0.75rem; border-radius: 4px; font-size: 0.8rem; margin-left: 0.5rem;">✓ ACTIF</span>
                 {% else %}
-                <span class="planning-history-badge" style="background: var(--gray-400); color: white; padding: 0.25rem 0.75rem; border-radius: 4px; font-size: 0.8rem; margin-left: 0.5rem;">Historique</span>
+                <span class="planning-history-badge badge" style="background: var(--gray-100); color: var(--gray-700); margin-left: 0.5rem;">Historique</span>
                 {% endif %}
             </h3>
             <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.5rem;">
@@ -475,30 +475,28 @@
 
 <!-- Modale de confirmation de suppression -->
 <div id="modal-suppression" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.5); z-index:1000; align-items:center; justify-content:center;">
-    <div style="background:white; border-radius:8px; padding:2rem; max-width:500px; width:90%; box-shadow:0 10px 40px rgba(0,0,0,0.3);">
-        <h3 style="color:#dc2626; margin-top:0;">&#9888;&#65039; Supprimer ce planning ?</h3>
-        <div style="background:#fef2f2; border:1px solid #fecaca; border-radius:6px; padding:1rem; margin-bottom:1rem;">
-            <p style="margin:0 0 0.75rem 0; font-weight:600; color:#991b1b;">
+    <div style="background:var(--white); border-radius:8px; padding:2rem; max-width:500px; width:90%; box-shadow:var(--shadow-lg);">
+        <h3 style="color: var(--status-danger-text); margin-top:0;">&#9888;&#65039; Supprimer ce planning ?</h3>
+        <div class="alert alert-error">
+            <p style="margin:0 0 0.75rem 0; font-weight:600;">
                 La suppression est définitive et ne doit être effectuée qu'en cas d'erreur de saisie.
             </p>
-            <p style="margin:0; color:#7f1d1d;">
+            <p style="margin:0;">
                 &#128204; Si vos horaires ont changé, <strong>ne supprimez pas ce planning</strong>.
                 Créez plutôt un <strong>nouveau planning</strong> en indiquant la date à partir de laquelle les nouveaux horaires s'appliquent.
             </p>
         </div>
-        <p style="color:#374151; margin-bottom:1.5rem;">
+        <p style="color:var(--gray-700); margin-bottom:1.5rem;">
             Vous allez supprimer le planning valable à partir du <strong id="modal-date-planning"></strong>.
             Cette action est irréversible.
         </p>
         <form id="form-suppression" method="POST" style="display:inline;">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div style="display:flex; gap:1rem; justify-content:flex-end;">
-                <button type="button" onclick="fermerModaleSuppression()"
-                        style="background:#6b7280; color:white; border:none; padding:0.6rem 1.25rem; border-radius:4px; cursor:pointer; font-size:0.95rem;">
+                <button type="button" onclick="fermerModaleSuppression()" class="btn btn-secondary btn-sm">
                     Annuler
                 </button>
-                <button type="submit"
-                        style="background:#dc2626; color:white; border:none; padding:0.6rem 1.25rem; border-radius:4px; cursor:pointer; font-size:0.95rem; font-weight:600;">
+                <button type="submit" class="btn btn-danger btn-sm">
                     Confirmer la suppression
                 </button>
             </div>

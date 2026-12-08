@@ -51,7 +51,8 @@
           "tests/test_equipe_responsable.py",
           "tests/test_creneau_soir.py",
           "tests/test_fiches_versions.py",
-          "tests/test_export_plannings_actifs_pdf.py"
+          "tests/test_export_plannings_actifs_pdf.py",
+          "tests/contraste_temps_browser_checks.cjs"
         ],
         "docs": [
           "docs/fiches-mensuelles.md"
@@ -140,7 +141,8 @@
           "tests/test_creneau_soir.py",
           "tests/test_coherence_rh.py",
           "tests/test_fiches_versions.py",
-          "tests/test_solidarite.py"
+          "tests/test_solidarite.py",
+          "tests/contraste_temps_browser_checks.cjs"
         ],
         "docs": [
           "docs/fiches-mensuelles.md",
@@ -243,7 +245,8 @@
           "tests/test_fiches_versions.py",
           "tests/test_equipe_responsable.py",
           "tests/test_pause_remuneree.py",
-          "tests/test_fiches_absences.py"
+          "tests/test_fiches_absences.py",
+          "tests/contraste_temps_browser_checks.cjs"
         ],
         "docs": [
           "docs/fiches-mensuelles.md"

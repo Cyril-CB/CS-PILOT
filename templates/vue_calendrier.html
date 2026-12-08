@@ -254,7 +254,7 @@
             </div>
             <div class="stat-content">
                 <h3>{% if regularisations %}Écart des heures du mois{% else %}Solde du mois{% endif %}</h3>
-                <p class="stat-value" style="color: {% if solde_mois > 0 %}#28a745{% elif solde_mois < 0 %}#dc3545{% else %}#6c757d{% endif %};">
+                <p class="stat-value {% if solde_mois > 0 %}hour-balance-positive{% elif solde_mois < 0 %}hour-balance-negative{% else %}hour-balance-zero{% endif %}">
                     {% if solde_mois > 0 %}+{% endif %}{{ "%.2f"|format(solde_mois) }}h
                 </p>
             </div>
@@ -263,7 +263,7 @@
             <div class="stat-icon">💼</div>
             <div class="stat-content">
                 <h3>Solde cumule</h3>
-                <p class="stat-value" style="color: {% if solde_cumule > 0 %}#28a745{% elif solde_cumule < 0 %}#dc3545{% else %}#6c757d{% endif %};">
+                <p class="stat-value {% if solde_cumule > 0 %}hour-balance-positive{% elif solde_cumule < 0 %}hour-balance-negative{% else %}hour-balance-zero{% endif %}">
                     {% if solde_cumule > 0 %}+{% endif %}{{ "%.2f"|format(solde_cumule) }}h
                 </p>
             </div>
@@ -273,14 +273,14 @@
     {% include '_regularisations_heures.html' %}
 
     {% if validation and validation.bloque %}
-    <div class="help-box cal-box-locked">
+    <div class="help-box alert-success">
         <h4>🔒 Fiche verrouillee</h4>
         <p>Cette fiche a ete validee par le responsable et le directeur. <strong>Aucune modification n'est possible.</strong></p>
     </div>
     {% endif %}
 
     {% if nb_jours_non_declares > 0 %}
-    <div class="help-box cal-box-danger">
+    <div class="help-box alert-error">
         <h4>⚠️ {{ nb_jours_non_declares }} jour(s) non declare(s)</h4>
         <p>Cliquez sur un jour rouge pour le saisir ou le declarer.</p>
     </div>
@@ -289,35 +289,35 @@
     <!-- Legende -->
     <div class="cal-legende">
         <div class="cal-legende-item">
-            <div class="cal-swatch" style="background: #d1fae5; border: 1px solid #6ee7b7;"></div>
+            <div class="cal-swatch cal-cell-declare"></div>
             <span>Declare conforme</span>
         </div>
         <div class="cal-legende-item">
-            <div class="cal-swatch" style="background: #dbeafe; border: 1px solid #93c5fd;"></div>
+            <div class="cal-swatch cal-cell-saisi"></div>
             <span>Saisi (heures modifiees)</span>
         </div>
         <div class="cal-legende-item">
-            <div class="cal-swatch" style="background: #fef3c7; border: 1px solid #fcd34d;"></div>
+            <div class="cal-swatch cal-cell-recup"></div>
             <span>Recup journee</span>
         </div>
         <div class="cal-legende-item">
-            <div class="cal-swatch" style="background: #ede9fe; border: 1px solid #c4b5fd;"></div>
+            <div class="cal-swatch cal-cell-absence"></div>
             <span>Absence (arret/conge)</span>
         </div>
         <div class="cal-legende-item">
-            <div class="cal-swatch" style="background: #fee2e2; border: 1px solid #fca5a5;"></div>
+            <div class="cal-swatch cal-cell-non-declare"></div>
             <span>Non declare</span>
         </div>
         <div class="cal-legende-item">
-            <div class="cal-swatch" style="background: #e9ecef; border: 1px solid #ced4da;"></div>
+            <div class="cal-swatch cal-cell-hors-contrat"></div>
             <span>Hors contrat</span>
         </div>
         <div class="cal-legende-item">
-            <div class="cal-swatch" style="background: #fce7f3; border: 1px solid #f9a8d4;"></div>
+            <div class="cal-swatch cal-cell-ferie"></div>
             <span>Jour ferie</span>
         </div>
         <div class="cal-legende-item">
-            <div class="cal-swatch" style="background: #f1f5f9; border: 1px solid #cbd5e1;"></div>
+            <div class="cal-swatch cal-cell-weekend"></div>
             <span>Weekend / Non travaille</span>
         </div>
     </div>
@@ -347,7 +347,7 @@
             {% if j.est_dimanche %}
                 {% set cls = cls + ' cal-cell-dimanche' %}
             {% elif d and d.hors_contrat %}
-                {% set cls = cls + ' cal-cell-vide' %}
+                {% set cls = cls + ' cal-cell-hors-contrat' %}
             {% elif j.est_ferie %}
                 {% set cls = cls + ' cal-cell-ferie' %}
             {% elif j.est_weekend and not d %}
@@ -380,16 +380,16 @@
                 <div class="cal-cell-numero">{{ j.jour }}</div>
 
                 {% if j.est_ferie and not (d and d.hors_contrat) %}
-                <div class="cal-cell-badge cal-badge-ferie">{{ j.libelle_ferie }}</div>
+                <div class="cal-cell-badge fiche-badge-ferie">{{ j.libelle_ferie }}</div>
                 {% endif %}
 
                 {% if j.est_dimanche %}
                     {# Rien a afficher pour les dimanches #}
                 {% elif d %}
                     {% if d.hors_contrat %}
-                    <div class="cal-cell-badge" style="background:#e9ecef;color:#6c757d;">📄 Hors contrat</div>
+                    <div class="cal-cell-badge fiche-badge-neutral">📄 Hors contrat</div>
                     {% elif d.type_saisie == 'absence' %}
-                    <div class="cal-cell-badge cal-badge-absence">🏥 Absence</div>
+                    <div class="cal-cell-badge fiche-badge-absence">🏥 Absence</div>
                     <div class="cal-cell-info">
                         <span class="cal-cell-heures">{{ "%.1f"|format(d.heures_reelles) }}h</span>
                     </div>
@@ -412,7 +412,7 @@
                     {% elif d.non_declare %}
                     <div class="cal-cell-badge cal-badge-alerte">⚠️</div>
                     {% elif d.est_repos_habituel %}
-                    <div class="cal-cell-badge" style="background:#e9ecef;color:#6c757d;">💤 Repos</div>
+                    <div class="cal-cell-badge fiche-badge-neutral">💤 Repos</div>
                     {% else %}
                     <div class="cal-cell-info">
                         <span class="cal-cell-heures cal-heures-theo">{{ "%.1f"|format(d.heures_theoriques) }}h</span>
@@ -436,11 +436,11 @@
         <div style="display: flex; gap: 1rem; align-items: center;">
             {% if validation and validation.bloque %}
             <a href="{{ url_for('exports_bp.export_pdf_mensuel', user_id=user_id_a_afficher, mois=mois, annee=annee) }}"
-               class="btn" style="background: #dc3545; color: white;">
+               class="btn btn-danger">
                 📄 Telecharger PDF
             </a>
             {% if session.profil == 'directeur' %}
-            <button onclick="deverrouillerFiche()" class="btn" style="background: #ffc107; color: #000;">
+            <button onclick="deverrouillerFiche()" class="btn badge-warning">
                 🔓 Deverrouiller
             </button>
             {% endif %}
@@ -449,11 +449,11 @@
             {% if validation %}
             <div class="validation-status" style="text-align: right;">
                 {% if validation.bloque %}
-                <span class="badge" style="background: #28a745; color: white; padding: 0.5rem 1rem; font-size: 1rem;">
+                <span class="badge badge-success" style="padding: 0.5rem 1rem; font-size: 1rem;">
                     🔒 Fiche verrouillee
                 </span>
                 {% else %}
-                <div style="font-size: 0.85rem; color: #666;">
+                <div style="font-size: 0.85rem; color: var(--gray-500);">
                     {% if validation.validation_salarie %}✅ Salarie valide<br>{% endif %}
                     {% if validation.validation_responsable %}✅ Responsable valide<br>{% endif %}
                     {% if validation.validation_directeur %}✅ Directeur valide{% endif %}
@@ -465,7 +465,7 @@
             {% include '_fiche_signatures.html' %}
 
             {% if not mois_est_termine %}
-            <div class="help-box cal-box-warning">
+            <div class="help-box alert-warning">
                 <h4>⏳ Mois en cours</h4>
                 <p>La validation sera possible a partir du 1er jour du mois suivant.</p>
             </div>
@@ -480,9 +480,9 @@
                 </button>
             </form>
             {% elif validation and validation.bloque %}
-            <button class="btn" style="background: #28a745; color: white;" disabled>✅ Valide et verrouille</button>
+            <button class="btn badge-success" disabled>✅ Valide et verrouille</button>
             {% elif nb_jours_non_declares > 0 %}
-            <div class="help-box cal-box-danger" style="margin: 0;">
+            <div class="help-box alert-error" style="margin: 0;">
                 <p><strong>{{ nb_jours_non_declares }} jour(s)</strong> a declarer avant validation.</p>
             </div>
             {% endif %}
@@ -528,26 +528,26 @@ function deverrouillerFiche() {
 
 <style>
 .calendar-user-selector {
-    background: #f8fafc;
+    background: var(--gray-50);
     padding: 1rem;
     border-radius: 18px;
     margin-bottom: 1.5rem;
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--gray-200);
 }
 
 .calendar-user-selector-label {
     display: inline-block;
     margin-right: 1rem;
     font-weight: 600;
-    color: #334155;
+    color: var(--gray-700);
 }
 
 .calendar-user-select {
     padding: 0.6rem 0.8rem;
-    border: 1px solid #cbd5e1;
+    border: 1px solid var(--gray-300);
     border-radius: 12px;
     font-size: 1rem;
-    background: #fff;
+    background: var(--white);
 }
 
 .calendar-mobile-layout {
@@ -562,8 +562,8 @@ function deverrouillerFiche() {
     padding: 1.15rem;
     border-radius: 28px;
     margin-bottom: 1rem;
-    background: linear-gradient(180deg, #fdf2f8 0%, #f8fafc 100%);
-    border: 1px solid #fbcfe8;
+    background: linear-gradient(180deg, var(--fiche-ferie-bg), var(--gray-50));
+    border: 1px solid var(--gray-300);
     box-shadow: 0 22px 45px rgba(15, 23, 42, 0.08);
 }
 
@@ -573,7 +573,7 @@ function deverrouillerFiche() {
     font-weight: 800;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    color: #9d174d;
+    color: var(--fiche-ferie-text);
 }
 
 .calendar-mobile-nav {
@@ -590,8 +590,8 @@ function deverrouillerFiche() {
     width: 2.8rem;
     height: 2.8rem;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.94);
-    color: #1f2937;
+    background: var(--white);
+    color: var(--gray-900);
     text-decoration: none;
     font-size: 1.5rem;
     box-shadow: 0 10px 24px rgba(15, 23, 42, 0.1);
@@ -606,12 +606,12 @@ function deverrouillerFiche() {
 .calendar-mobile-title {
     margin: 0;
     font-size: 1.45rem;
-    color: #0f172a;
+    color: var(--gray-900);
 }
 
 .calendar-mobile-user {
     margin: 0.25rem 0 0;
-    color: #64748b;
+    color: var(--gray-700);
     font-size: 0.92rem;
 }
 
@@ -632,11 +632,11 @@ function deverrouillerFiche() {
     min-height: 2.4rem;
     padding: 0.5rem 0.95rem;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.72);
-    color: #475569;
+    background: var(--white);
+    color: var(--gray-700);
     text-decoration: none;
     font-weight: 700;
-    box-shadow: inset 0 0 0 1px rgba(226, 232, 240, 0.9);
+    box-shadow: inset 0 0 0 1px var(--gray-200);
 }
 
 .calendar-mobile-chip-active {
@@ -656,10 +656,10 @@ function deverrouillerFiche() {
 .calendar-mobile-board,
 .calendar-mobile-alert,
 .calendar-mobile-legend {
-    background: #fff;
-    border: 1px solid #e5e7eb;
+    background: var(--white);
+    border: 1px solid var(--gray-200);
     border-radius: 22px;
-    box-shadow: 0 14px 34px rgba(15, 23, 42, 0.08);
+    box-shadow: var(--shadow-md);
 }
 
 .calendar-mobile-stat-card {
@@ -673,23 +673,23 @@ function deverrouillerFiche() {
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    color: #6b7280;
+    color: var(--gray-500);
 }
 
 .calendar-mobile-stat-value {
     font-size: 1.85rem;
     line-height: 1;
-    color: #111827;
+    color: var(--gray-900);
 }
 
 .calendar-mobile-stat-value.is-positive,
 .calendar-mobile-hours-gap.is-positive {
-    color: #15803d;
+    color: var(--status-success-text);
 }
 
 .calendar-mobile-stat-value.is-negative,
 .calendar-mobile-hours-gap.is-negative {
-    color: #dc2626;
+    color: var(--status-danger-text);
 }
 
 .calendar-mobile-alert {
@@ -701,18 +701,18 @@ function deverrouillerFiche() {
 }
 
 .calendar-mobile-alert-success {
-    background: #ecfdf5;
-    border-color: #bbf7d0;
+    background: var(--status-success-bg);
+    color: var(--status-success-text);
 }
 
 .calendar-mobile-alert-danger {
-    background: #fef2f2;
-    border-color: #fecaca;
+    background: var(--status-danger-bg);
+    color: var(--status-danger-text);
 }
 
 .calendar-mobile-alert-warning {
-    background: #fffbeb;
-    border-color: #fde68a;
+    background: var(--status-warning-bg);
+    color: var(--status-warning-text);
 }
 
 .calendar-mobile-board {
@@ -735,8 +735,8 @@ function deverrouillerFiche() {
     height: 2.2rem;
     border-radius: 999px;
     text-decoration: none;
-    background: #edf3ef;
-    color: #2d6a58;
+    background: var(--gray-100);
+    color: var(--accent-text);
     font-size: 1.25rem;
     font-weight: 700;
 }
@@ -749,7 +749,7 @@ function deverrouillerFiche() {
 .calendar-mobile-board-title {
     margin: 0;
     font-size: 1.2rem;
-    color: #0f172a;
+    color: var(--gray-900);
 }
 
 .calendar-mobile-weekdays {
@@ -763,7 +763,7 @@ function deverrouillerFiche() {
     text-align: center;
     font-size: 0.73rem;
     font-weight: 700;
-    color: #6b7280;
+    color: var(--gray-500);
 }
 
 .calendar-mobile-grid {
@@ -777,50 +777,41 @@ function deverrouillerFiche() {
     min-height: 4.35rem;
     padding: 0.42rem 0.35rem 0.32rem;
     border-radius: 14px;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+    background: var(--gray-50);
+    border: 1px solid var(--gray-200);
 }
 
 .calendar-mobile-cell-empty {
     background: transparent;
     border-color: transparent;
-    box-shadow: none;
 }
 
 .calendar-mobile-cell-weekend {
-    background: #f4efe8;
-    border-color: #ece2d4;
+    background: var(--gray-100);
 }
 
 .calendar-mobile-cell-declare {
-    background: #eef6ff;
-    border-color: #bfdbfe;
+    background: var(--status-info-bg);
 }
 
 .calendar-mobile-cell-saisi {
-    background: #ecfdf5;
-    border-color: #a7f3d0;
+    background: var(--status-success-bg);
 }
 
 .calendar-mobile-cell-recup {
-    background: #fff7dd;
-    border-color: #fcd34d;
+    background: var(--status-warning-bg);
 }
 
 .calendar-mobile-cell-absence {
-    background: #f6ecff;
-    border-color: #d8b4fe;
+    background: var(--fiche-absence-bg);
 }
 
 .calendar-mobile-cell-ferie {
-    background: #fff1f7;
-    border-color: #f9a8d4;
+    background: var(--fiche-ferie-bg);
 }
 
 .calendar-mobile-cell-danger {
-    background: #fff1f2;
-    border-color: #fda4af;
+    background: var(--status-danger-bg);
 }
 
 .calendar-mobile-cell-top {
@@ -833,7 +824,7 @@ function deverrouillerFiche() {
 .calendar-mobile-cell-day {
     font-size: 1rem;
     font-weight: 700;
-    color: #0f172a;
+    color: var(--gray-900);
 }
 
 .calendar-mobile-cell-dot {
@@ -845,35 +836,35 @@ function deverrouillerFiche() {
 
 .calendar-mobile-cell-dot-declare,
 .calendar-mobile-legend-dot-declare {
-    background: #2563eb;
+    background: var(--status-info-text);
 }
 
 .calendar-mobile-cell-dot-saisi,
 .calendar-mobile-legend-dot-saisi {
-    background: #10b981;
+    background: var(--status-success-text);
 }
 
 .calendar-mobile-cell-dot-recup,
 .calendar-mobile-legend-dot-recup {
-    background: #f59e0b;
+    background: var(--status-warning-text);
 }
 
 .calendar-mobile-cell-dot-absence,
 .calendar-mobile-legend-dot-absence {
-    background: #c084fc;
+    background: var(--fiche-absence-text);
 }
 
 .calendar-mobile-cell-dot-ferie {
-    background: #ec4899;
+    background: var(--fiche-ferie-text);
 }
 
 .calendar-mobile-cell-dot-danger,
 .calendar-mobile-legend-dot-danger {
-    background: #ef4444;
+    background: var(--status-danger-text);
 }
 
 .calendar-mobile-legend-dot-weekend {
-    background: #d6bfa3;
+    background: var(--gray-500);
 }
 
 .calendar-mobile-cell-main {
@@ -881,28 +872,27 @@ function deverrouillerFiche() {
     font-size: 0.86rem;
     font-weight: 700;
     line-height: 1.1;
-    color: #334155;
+    color: var(--gray-700);
 }
 
 .calendar-mobile-cell-main-label {
-    color: #9d174d;
+    color: var(--fiche-ferie-text);
 }
 
 .calendar-mobile-cell-note {
-    position: absolute;
-    left: 0.35rem;
-    bottom: 0.28rem;
+    margin-top: 0.15rem;
     font-size: 0.64rem;
     font-weight: 700;
-    color: #64748b;
+    line-height: 1.15;
+    color: var(--gray-700);
 }
 
 .calendar-mobile-cell-note-pos {
-    color: #15803d;
+    color: var(--status-success-text);
 }
 
 .calendar-mobile-cell-note-neg {
-    color: #dc2626;
+    color: var(--status-danger-text);
 }
 
 .calendar-mobile-legend {
@@ -918,7 +908,7 @@ function deverrouillerFiche() {
     align-items: center;
     gap: 0.35rem;
     font-size: 0.78rem;
-    color: #475569;
+    color: var(--gray-700);
 }
 
 .calendar-mobile-legend-dot {
@@ -986,36 +976,42 @@ function deverrouillerFiche() {
 
 .cal-cell-dimanche {
     background: var(--gray-50);
-    opacity: 0.5;
 }
 
 .cal-cell-weekend {
-    background: #f8fafc;
+    background: var(--gray-50);
 }
 
 .cal-cell-ferie {
-    background: #fce7f3;
+    background: var(--fiche-ferie-bg);
 }
 
 .cal-cell-declare {
-    background: #d1fae5;
+    background: var(--status-success-bg);
 }
 
 .cal-cell-saisi {
-    background: #dbeafe;
+    background: var(--status-info-bg);
 }
 
 .cal-cell-recup {
-    background: #fef3c7;
+    background: var(--status-warning-bg);
 }
 
 .cal-cell-absence {
-    background: #ede9fe;
+    background: var(--fiche-absence-bg);
 }
 
 .cal-cell-non-declare {
-    background: #fee2e2;
+    background: var(--status-danger-bg);
+}
+
+.cal-cell.cal-cell-non-declare {
     animation: pulse-red 2s infinite;
+}
+
+.cal-cell-hors-contrat {
+    background: var(--gray-100);
 }
 
 .cal-cell-vide {
@@ -1023,8 +1019,8 @@ function deverrouillerFiche() {
 }
 
 @keyframes pulse-red {
-    0%, 100% { background: #fee2e2; }
-    50% { background: #fecaca; }
+    0%, 100% { background: var(--status-danger-bg); }
+    50% { background: color-mix(in srgb, var(--status-danger-bg), var(--status-danger-text) 12%); }
 }
 
 /* Numero du jour */
@@ -1072,13 +1068,13 @@ function deverrouillerFiche() {
 }
 
 .cal-ecart-pos {
-    color: #065f46;
-    background: #d1fae5;
+    color: var(--status-success-text);
+    background: var(--status-success-bg);
 }
 
 .cal-ecart-neg {
-    color: #991b1b;
-    background: #fee2e2;
+    color: var(--status-danger-text);
+    background: var(--status-danger-bg);
 }
 
 /* Badges */
@@ -1092,18 +1088,11 @@ function deverrouillerFiche() {
 }
 
 .cal-badge-recup {
-    background: #fef3c7;
-    color: #92400e;
+    background: var(--status-warning-bg);
+    color: var(--status-warning-text);
 }
 
-.cal-badge-absence {
-    background: #ede9fe;
-    color: #5b21b6;
-}
-
-.cal-badge-ferie {
-    background: #fce7f3;
-    color: #9d174d;
+.cal-cell-badge.fiche-badge-ferie {
     font-size: 0.65rem;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1117,7 +1106,7 @@ function deverrouillerFiche() {
 
 .cal-cell-periode {
     font-size: 0.65rem;
-    color: var(--gray-500);
+    color: var(--gray-700);
     position: absolute;
     bottom: 2px;
     right: 4px;
@@ -1143,73 +1132,8 @@ function deverrouillerFiche() {
     color: var(--gray-700);
 }
 
-/* Help-box variants */
-.cal-box-locked {
-    background: #d4edda;
-    border-left-color: #28a745;
-    margin-bottom: 1rem;
-}
-.cal-box-danger {
-    background: #fee2e2;
-    border-left-color: #dc2626;
-    margin-bottom: 1rem;
-}
-.cal-box-warning {
-    background: #fef3c7;
-    border-left: 4px solid #f59e0b;
-    margin: 0;
-}
-
-/* Dark theme */
-[data-theme="dark"] .cal-box-locked {
-    background: #064e3b;
-    border-left-color: #10b981;
-    color: #d1fae5;
-}
-[data-theme="dark"] .cal-box-locked h4,
-[data-theme="dark"] .cal-box-locked p,
-[data-theme="dark"] .cal-box-locked strong {
-    color: #d1fae5;
-}
-[data-theme="dark"] .cal-box-danger {
-    background: #7f1d1d;
-    border-left-color: #ef4444;
-    color: #fecaca;
-}
-[data-theme="dark"] .cal-box-danger h4,
-[data-theme="dark"] .cal-box-danger p,
-[data-theme="dark"] .cal-box-danger strong {
-    color: #fecaca;
-}
-[data-theme="dark"] .cal-box-warning {
-    background: #78350f;
-    border-left-color: #f59e0b;
-    color: #fef3c7;
-}
-[data-theme="dark"] .cal-box-warning h4,
-[data-theme="dark"] .cal-box-warning p {
-    color: #fef3c7;
-}
-
-[data-theme="dark"] .cal-cell-absence { background: #4c1d95; }
-[data-theme="dark"] .cal-cell-declare { background: #064e3b; }
-[data-theme="dark"] .cal-cell-saisi { background: #1e3a5f; }
-[data-theme="dark"] .cal-cell-recup { background: #78350f; }
-[data-theme="dark"] .cal-cell-non-declare { background: #7f1d1d; }
-[data-theme="dark"] .cal-cell-ferie { background: #831843; }
-[data-theme="dark"] .cal-cell-weekend { background: var(--gray-50); }
-[data-theme="dark"] .cal-ecart-pos { background: #064e3b; color: #6ee7b7; }
-[data-theme="dark"] .cal-ecart-neg { background: #7f1d1d; color: #fca5a5; }
-[data-theme="dark"] .cal-badge-absence { background: #4c1d95; color: #c4b5fd; }
-[data-theme="dark"] .cal-badge-recup { background: #78350f; color: #fcd34d; }
-[data-theme="dark"] .cal-badge-ferie { background: #831843; color: #f9a8d4; }
-
-@keyframes pulse-red-dark {
-    0%, 100% { background: #7f1d1d; }
-    50% { background: #991b1b; }
-}
-[data-theme="dark"] .cal-cell-non-declare {
-    animation: pulse-red-dark 2s infinite;
+.cal-swatch {
+    border: 1px solid var(--gray-300);
 }
 
 /* Responsive */
@@ -1217,7 +1141,7 @@ function deverrouillerFiche() {
     .vue-mensuelle {
         padding: 1rem;
         border-radius: 24px;
-        background: linear-gradient(180deg, #f8fafc 0%, #eef4f1 100%);
+        background: var(--gray-50);
     }
 
     .calendar-user-selector {
