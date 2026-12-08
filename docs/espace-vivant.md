@@ -116,7 +116,10 @@ purgées à la visite suivante.
 La page d’accueil reste l’ossature et charge les pages natives dans un cadre de
 même origine. Leurs scripts et formulaires gardent leurs contrôles de droits et
 CSRF. L’URL extérieure conserve le module pour les retours précédent/suivant.
-**Ouvrir à part** ouvre une page indépendante, qui n’hérite pas du plein écran.
+**Ouvrir à part** affiche le module seul dans un nouvel onglet. Le module
+conserve son habillage, ses formulaires et son thème. **Mon espace** retourne
+à l’accueil du nouvel espace. Si le module ne peut pas s’afficher dans le cadre,
+le lien **Ouvrir en vue classique** donne accès à sa page habituelle.
 Les téléchargements et liens externes gardent leur fonctionnement habituel.
 Sur petit ordinateur, on peut revenir au menu classique.
 

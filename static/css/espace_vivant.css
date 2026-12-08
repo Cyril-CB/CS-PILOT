@@ -121,3 +121,26 @@ html[data-theme=dark]:has(body.espace-vivant, body.espace-module) {
     color: var(--ev-muted);
     opacity: 1;
 }
+
+/* La vue indépendante laisse tout l’onglet au module. */
+#espaceVivant.ev-module-seul {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: minmax(0, 1fr);
+    height: 100dvh;
+    min-height: 0;
+}
+.ev-module-seul .ev-gauche,
+.ev-module-seul .ev-entete:not(:has(.flx-ouverte)),
+.ev-module-seul .ev-entete :is(.ev-marque, .ev-identite) { display: none; }
+.ev-module-seul .ev-entete {
+    display: flex;
+    justify-content: center;
+    position: fixed;
+    inset: 0 0 auto;
+    min-height: 88px;
+    background: var(--ev-bg);
+    z-index: 60;
+}
+.ev-module-seul .ev-centre { padding: clamp(12px, 2vw, 24px); }
+.ev-module-seul .ev-module iframe { flex: 1; height: auto; min-height: 0; }

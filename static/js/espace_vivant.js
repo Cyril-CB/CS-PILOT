@@ -13,6 +13,8 @@
     const carte = JSON.parse($('flxSocle').dataset.carte);
     const pages = carte.zones.concat(carte.directs).flatMap(g => g.pages);
     const frame = $('evModuleCadre');
+    const statutModule = $('evModuleChargement');
+    const lienClassique = $('evModuleClassique');
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     function element(tag, cls, text) {
@@ -205,24 +207,49 @@
     }
     function historique(url, replace=false) {
         const u=new URL(location.href);
-        if(url) u.searchParams.set('module',url); else u.searchParams.delete('module');
+        if (url) u.searchParams.set('module', url);
+        else {
+            u.searchParams.delete('module');
+            u.searchParams.delete('vue');
+        }
         if(!replace && u.href===location.href) return;
         if(replace) history.replaceState({},'',u); else history.pushState({},'',u);
+    }
+    function definirLiensModule(path) {
+        const onglet = new URL(root.dataset.accueil, location.origin);
+        onglet.searchParams.set('module', path);
+        onglet.searchParams.set('vue', 'module');
+        $('evModuleIndependant').href = onglet.href;
+        definirLienInterne(lienClassique, path);
+    }
+    function moduleIndisponible() {
+        frame.hidden = true;
+        statutModule.textContent = 'Le module ne peut pas être affiché dans cette vue.';
+        statutModule.hidden = false;
+        $('evModuleIndependant').hidden = true;
+        lienClassique.hidden = false;
     }
     function ouvrir(value, push=true) {
         const url=urlInterne(value); if(!url) return;
         if(url.pathname==='/espace' || url.pathname==='/accueil') { fermerModule(push); return; }
         if(/^\/(login|logout|setup|changer_mot_de_passe)(\/|$)/.test(url.pathname)) {location.href=url.href;return;}
         const path=url.pathname+url.search+url.hash;
+        const seul = new URLSearchParams(location.search).get('vue') === 'module';
         $('evAccueil').hidden=true; $('evModule').hidden=false; root.classList.add('ev-en-module'); moduleActif=true;
+        root.classList.toggle('ev-module-seul', seul);
         $('evModuleTitre').textContent=pages.find(p=>p.lien===path)?.label || 'Module CSPILOT';
-        $('evModuleIndependant').href=path; $('evModuleChargement').hidden=false;
+        definirLiensModule(path);
+        lienClassique.hidden = true;
+        $('evModuleIndependant').hidden = seul;
+        frame.hidden = false;
+        statutModule.textContent = 'Chargement du module…';
+        statutModule.hidden = false;
         if(push) historique(path);
-        if(!chargerCadre(path)) $('evModuleChargement').hidden=true;
+        if(!chargerCadre(path)) statutModule.hidden=true;
     }
     window.cspilotEspaceOuvrir=ouvrir;
     function fermerModule(push=true) {
-        moduleActif=false; $('evModule').hidden=true; $('evAccueil').hidden=false; root.classList.remove('ev-en-module');
+        moduleActif=false; $('evModule').hidden=true; $('evAccueil').hidden=false; root.classList.remove('ev-en-module', 'ev-module-seul');
         chargerCadre('about:blank'); document.title='Mon espace — CS-PILOT'; if(push) historique(null);
         $('evAccueil').tabIndex=-1; $('evAccueil').focus({preventScroll:true});
     }
@@ -241,18 +268,19 @@
             if(u.href==='about:blank') return;
             if(u.pathname==='/espace' || u.pathname==='/accueil') {fermerModule();return;}
             if(['/login','/setup'].includes(u.pathname)) {location.href=u.href;return;}
-            if(u.origin!==location.origin || !urlInterne(u.href)) {chargerCadre('about:blank');erreur('Ce lien doit être ouvert dans un onglet indépendant.');return;}
-            $('evModuleChargement').hidden=true;
+            if(!urlInterne(u.href)) {chargerCadre('about:blank');moduleIndisponible();return;}
+            statutModule.hidden=true;
             const doc=frame.contentDocument;
             if(doc.getElementById('sidebar') || doc.body.classList.contains('flx')) {location.href=u.href;return;}
             if(doc.body.dataset.user && doc.body.dataset.user!==root.dataset.user) {location.reload();return;}
             synchroniserTheme();
             $('evModuleTitre').textContent=doc.title.replace(/\s*[—–-]\s*CS[- ]?PILOT.*$/i,'') || 'Module CSPILOT';
-            $('evModuleIndependant').href=u.pathname+u.search+u.hash;
-            document.title=doc.title; historique(u.pathname+u.search+u.hash,true);
+            const path = u.pathname + u.search + u.hash;
+            definirLiensModule(path);
+            document.title=doc.title; historique(path,true);
             const endpoint=doc.body.dataset.endpoint;
             if(pages.some(p=>p.endpoint===endpoint)) api(root.dataset.visite,'POST',{endpoint}).catch(()=>{});
-        } catch (_) {erreur('Le module ne peut pas être affiché. Utilisez « Ouvrir à part ».');}
+        } catch (_) {moduleIndisponible();}
     });
     function synchroniserTheme() {
         if(!moduleActif || !frame.contentDocument) return;
@@ -374,7 +402,10 @@
             changerGroupe(1);
         }
     }, 120000);
-    if(root.dataset.bonjour==='1'||data.equipe_a_voir){
+    const parametres = new URLSearchParams(location.search);
+    if (parametres.get('vue') === 'module' && urlInterne(parametres.get('module'))) {
+        terminerIntro();
+    } else if(root.dataset.bonjour==='1'||data.equipe_a_voir){
         intro=true;root.inert=true;$('evIntro').hidden=false;$('evIntro').focus();
         if(root.dataset.bonjour==='1'){$('evBonjour').hidden=false;$('evEquipeMatin').hidden=true;}
         if(root.dataset.bonjour==='1'){
