@@ -1107,6 +1107,7 @@
         "Option espace_vivant_actif désactivée par défaut ; direction, comptabilité, responsables et salariés Pilotage sur ordinateur. Les autres salariés, y compris délégués, et les téléphones gardent le menu classique.",
         "Bonjour et logo pendant cinq secondes après connexion ; synthèse du secteur au premier accès quotidien avec acquittement personnel. Présences prévues ou horaires renseignés distingués ; motifs et commentaires d’absence toujours masqués.",
         "Synthèse d’équipe en une à trois colonnes selon la largeur. Noms, horaires, statuts et textes d’aide bénéficient d’une typographie agrandie et de couleurs contrastées dans les thèmes clair et sombre.",
+        "Thème clair par défaut. L’espace et ses modules suivent le choix enregistré dans le navigateur.",
         "Deux colonnes de quatre briques ; droits et urgences réelles avant période du mois, repère saisonnier, travail récent et découverte. Liens vers les modules natifs, sans réimplémenter les circuits.",
         "Briques non urgentes renouvelables toutes les 90 secondes ; un groupe de modules à la fois, renouvelé toutes les deux minutes. Rotation suspendue pendant le survol, la sélection, l’ouverture d’un module, dans un onglet masqué, avec la réduction des animations ou quand l’espace est figé. Épingles individuelles et actualisation manuelle.",
         "Au quotidien démarre replié ; favoris visibles en liste. Choix direct d’un groupe et flèches de navigation. Jusqu’à trois liens mis en avant ; les autres se déplient sur demande. Un groupe à un seul lien affiche directement ce lien. La rotation attend la fin de la navigation clavier ou de la consultation des autres liens.",
@@ -1152,6 +1153,7 @@
         "tests": [
           "tests/test_espace_vivant.py",
           "tests/espace_vivant_frontend_checks.cjs",
+          "tests/contraste_temps_browser_checks.cjs",
           "tests/test_interface_flux.py"
         ],
         "docs": [

@@ -14,7 +14,7 @@
         <a class="ev-marque" href="{{ url_for('espace_bp.accueil') }}"><img src="{{ url_for('static',filename='img/petit-logo.png') }}" alt=""><span>CS<span class="ev-accent">PILOT</span><small>La plateforme des centres sociaux</small></span></a>
         <div class="flx-recherche ev-recherche"><form class="flx-barre" id="flxBarre" role="search" autocomplete="off" onsubmit="return false;"><span aria-hidden="true">⌕</span><input type="search" id="flxChamp" name="cspilot_navigation_query" autocomplete="off" data-lpignore="true" data-1p-ignore="true" aria-label="Rechercher une page ou une information" placeholder="Que voulez-vous faire ?"><kbd>Ctrl K</kbd></form></div>
         <div class="ev-identite"><a href="{{ url_for('accueil_bp.mon_espace') }}" title="Mon espace personnel"><span>{{ session.prenom }} {{ session.nom }}<small>{{ nav_identite.fonction }}</small></span><b>{{ nav_identite.initiales }}</b></a>
-        <button type="button" class="ev-icone" id="themeToggle" onclick="toggleTheme()" title="Changer le thème">☀</button>
+        <button type="button" class="ev-icone" id="themeToggle" onclick="toggleTheme()" title="Changer le thème">🌙</button>
         <button type="button" class="ev-icone" id="evPleinEcran" title="Passer en plein écran" aria-label="Passer en plein écran">⛶</button>
         <a class="ev-icone" href="{{ url_for('auth.logout') }}" title="Déconnexion">⎋</a></div>
     </header>

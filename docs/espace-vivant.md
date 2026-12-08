@@ -126,6 +126,10 @@ le lien **Ouvrir en vue classique** donne accès à sa page habituelle.
 Les téléchargements et liens externes gardent leur fonctionnement habituel.
 Sur petit ordinateur, on peut revenir au menu classique.
 
+L’espace et ses modules s’affichent en thème clair par défaut. Le bouton de
+thème dans l’en-tête change leur apparence et mémorise le choix dans le
+navigateur.
+
 ## Bibliothèque commune
 
 Direction et comptabilité ajoutent et modifient les documents ; les utilisateurs

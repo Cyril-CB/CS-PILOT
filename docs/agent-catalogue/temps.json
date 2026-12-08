@@ -202,6 +202,7 @@
         "Affichage du théorique, du réel, des pauses, des absences, jours fériés, repos et périodes hors contrat.",
         "Totaux mensuels, solde antérieur, heures supplémentaires payées dans le mois et solde cumulé.",
         "Indication des journées attendues non déclarées, de l’absence de contrat, du prochain rôle de signature et de l’historique des événements.",
+        "Les journées non déclarées sont signalées par un libellé ou un pictogramme et un repère ambré sobre, dans le tableau et le calendrier.",
         "Une fiche verrouillée est lue depuis son instantané conservé.",
         "Affichage explicite du statut clôturée automatiquement pour absence complète, distinct de la signature ordinaire, en tableau, calendrier et historique."
       ],
