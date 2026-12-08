@@ -134,9 +134,11 @@ Le texte est affiché échappé, sans HTML actif et sans récupération d’URL.
 
 Dans l’assistant, choisir au maximum **trois documents et un projet**. Les textes
 choisis sont réellement envoyés au fournisseur avec la question et peuvent être
-cités C1, C2… Les outils existants conservent leurs sources S1, S2… Un document
-de contexte ne doit pas dépasser 16 000 caractères ; l’ensemble est borné à
-28 000 caractères sérialisés. Scinder les longs textes en chapitres.
+cités C1, C2… Les outils existants conservent leurs sources S1, S2… Chaque
+chapitre peut aller jusqu’à la limite de la bibliothèque (60 000 caractères).
+Le contexte sélectionné est limité à 160 000 caractères après mise en forme
+(JSON, métadonnées comprises). Au-delà, retirez un document ou le projet :
+l’assistant ne coupe pas les chapitres pour les faire tenir.
 L’assistant ne consulte pas automatiquement toute la bibliothèque.
 
 Aucun chapitre de convention collective n’est prérempli ni certifié à jour.

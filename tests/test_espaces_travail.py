@@ -237,14 +237,45 @@ def test_contextes_selectionnes_frais_cites_et_idempotents(app, db, admin_client
     assert question(admin_client,selection,rid).status_code == 409
 
 
+def test_deux_chapitres_longs_transmis_integraux(app, admin_client, monkeypatch):
+    chapitres = [
+        ('# Congés\n' + 'Règles de congés et conditions.\n' * 2100)[:59995] + ' FIN1',
+        ('# Durée du travail\n' + 'Repos et horaires prévus.\n' * 2500)[:59995] + ' FIN2',
+    ]
+    assert [len(chapitre) for chapitre in chapitres] == [60000, 60000]
+    ids = [
+        creer_doc(admin_client, titre=titre, texte=chapitre)
+        for titre, chapitre in zip(['Congés', 'Durée du travail'], chapitres)
+    ]
+    appels = []
+
+    def fournisseur(model, messages):
+        sources = json.loads(messages[-1]['content'])['contextes_selectionnes']
+        appels.append([(source['id'], source['texte']) for source in sources])
+        return {'consultations': [], 'reponse': 'Voir C1 et C2.', 'resume': 'Deux chapitres.'}
+
+    config_ia(app, monkeypatch, fournisseur)
+    r = question(admin_client, {'documents': ids})
+    assert r.status_code == 200, r.json
+    assert appels == [list(zip(['C1', 'C2'], chapitres))]
+    assert [source['id'] for source in r.json['messages'][-1]['sources']] == ['C1', 'C2']
+
+
 def test_contexte_interdit_ou_trop_grand_sans_appel(app, admin_client, monkeypatch):
-    did=creer_doc(admin_client,texte='x'*16001)
-    pid=creer_projet(admin_client)
-    resp_client=connecter(app,'resp_test','resp123')
-    def interdit(*args,**kwargs): raise AssertionError('Pas d’envoi du contexte interdit')
-    config_ia(app,monkeypatch,interdit)
-    assert question(resp_client,{'projet':pid}).status_code == 404
-    assert question(resp_client,{'documents':[did]}).status_code == 400
+    ids = [creer_doc(admin_client, texte='x'*60000) for _ in range(3)]
+    pid = creer_projet(admin_client)
+    resp_client = connecter(app, 'resp_test', 'resp123')
+
+    def interdit(*args, **kwargs):
+        raise AssertionError('Pas d’envoi du contexte interdit')
+
+    config_ia(app, monkeypatch, interdit)
+    assert question(resp_client, {'projet': pid}).status_code == 404
+    r = question(resp_client, {'documents': ids})
+    assert r.status_code == 400
+    assert '160 000 caractères' in r.json['error']
+    assert question(client=app.test_client(), contextes={'documents': ids}).status_code in (302, 401, 403)
+    assert question(connecter(app, 'salarie_test', 'sal123'), {'documents': ids}).status_code == 403
     for selection in [{'documents':['../secret']},{'documents':[str(uuid.uuid4())]*4},{'user_id':1},
                       {'documents':'tout'}, {'projet':0}, {'projet':None}, {'projet':{}}]:
         assert question(resp_client,selection).status_code == 400

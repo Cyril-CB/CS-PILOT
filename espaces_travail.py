@@ -18,6 +18,11 @@ from sessions_securite import verifier_session
 from utils import aujourd_hui
 
 
+# Deux chapitres au maximum de la bibliothèque (60 000 caractères chacun),
+# avec une marge pour les métadonnées et l’échappement JSON du Markdown.
+CONTEXTE_MAX_CARACTERES = 160_000
+
+
 class EspaceErreur(AssistantErreur):
     pass
 
@@ -316,8 +321,6 @@ def contextes(conn, user, selection):
     items, sources, revisions = [], [], []
     for doc_id in ids:
         d = document(conn, user, identifiant(doc_id))
-        if len(d['texte']) > 16000:
-            raise EspaceErreur('Ce chapitre dépasse le contexte autorisé (16 000 caractères). Scindez-le dans la bibliothèque.')
         sid = f'C{len(items)+1}'
         items.append({'id': sid, 'titre': d['titre'], 'categorie': d['categorie'], 'version': d['version'],
                       'source': d['source'], 'resume': d['resume'], 'texte': d['texte']})
@@ -334,7 +337,9 @@ def contextes(conn, user, selection):
         sources.append({'id': sid, 'titre': p['titre'], 'url': url_for('espaces_bp.projet_page', projet_id=p['id'])})
         revisions.append(('projet', p['id'], p['revision'], refs))
     serialise = json.dumps(items, ensure_ascii=False)
-    if len(serialise) > 28000:
-        raise EspaceErreur('Le contexte est trop volumineux. Retirez des documents ou choisissez un projet plus court.')
+    if len(serialise) > CONTEXTE_MAX_CARACTERES:
+        limite = f'{CONTEXTE_MAX_CARACTERES:,}'.replace(',', ' ')
+        raise EspaceErreur(f'Le contexte sélectionné dépasse {limite} caractères après mise en forme. '
+                           'Retirez un document ou le projet, puis réessayez.')
     empreinte = hashlib.sha256(json.dumps(revisions, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
     return items, sources, empreinte
