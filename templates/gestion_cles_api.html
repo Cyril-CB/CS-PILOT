@@ -91,6 +91,28 @@
         </form>
     </section>
 
+    <section class="ak-card ak-modele-assistant" aria-labelledby="akContexteTitre">
+        <h3 id="akContexteTitre">Contexte documentaire de l’assistant</h3>
+        <p id="akContexteAide">Ces plafonds s’appliquent aux chapitres et au projet sélectionnés dans l’assistant.
+           Le total inclut les titres et les autres informations qui accompagnent les textes.
+           Les chapitres ne sont pas coupés. La limite du modèle utilisé peut être inférieure.</p>
+        <form method="post" action="{{ url_for('api_keys_bp.gestion_cles_api') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label for="akContexteChapitre">Plafond par chapitre (caractères)</label>
+            <input id="akContexteChapitre" name="plafond_chapitre" class="ak-key-input" type="number"
+                   min="1" max="{{ maximum_chapitre }}" step="1" required value="{{ plafonds_contexte[0] }}"
+                   aria-describedby="akChapitreBornes">
+            <small id="akChapitreBornes">Maximum : {{ '{:,}'.format(maximum_chapitre).replace(',', ' ') }} · Défaut : {{ '{:,}'.format(plafonds_defaut[0]).replace(',', ' ') }}</small>
+            <label for="akContexteTotal">Plafond de la sélection (caractères)</label>
+            <input id="akContexteTotal" name="plafond_contexte" class="ak-key-input" type="number"
+                   min="1" max="{{ maximum_contexte }}" step="1" required value="{{ plafonds_contexte[1] }}"
+                   aria-describedby="akTotalBornes akContexteAide">
+            <small id="akTotalBornes">Maximum : {{ '{:,}'.format(maximum_contexte).replace(',', ' ') }} · Défaut : {{ '{:,}'.format(plafonds_defaut[1]).replace(',', ' ') }}</small>
+            <button type="submit" class="btn btn-primary" name="action_contexte" value="enregistrer">Enregistrer les plafonds</button>
+            <button type="submit" class="btn btn-secondary" name="action_contexte" value="defauts" formnovalidate>Rétablir les plafonds par défaut</button>
+        </form>
+    </section>
+
     <!-- OpenAI (ChatGPT) -->
     <div class="ak-card" id="akCard_openai">
         <div class="ak-provider-head">

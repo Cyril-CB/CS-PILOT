@@ -1200,7 +1200,7 @@
       "capabilities": [
         "Création et modification direction/comptabilité ; lecture par les utilisateurs de l’assistant, dont Pilotage.",
         "Quatre niveaux de catégories, titre, résumé, source et version/date ; saisie ou import Markdown UTF-8 de 60 Ko, texte limité à 60 000 caractères, téléchargement texte.",
-        "Trois documents et un projet maximum dans une question ; chapitre entier jusqu’à la limite de la bibliothèque (60 000 caractères) et contexte total borné à 160 000 caractères sérialisés, sans troncature. Sources serveur C1, C2… et contrôle des révisions avant chaque phase et avant restitution.",
+        "Trois documents et un projet maximum dans une question ; plafonds sans troncature réglables dans Clés API (60 000 par chapitre et 160 000 caractères sérialisés par sélection par défaut). Sources serveur C1, C2… et contrôle des révisions avant chaque phase et avant restitution.",
         "Contenus chiffrés en SQLite ; schéma initial, migration 0092 et rechiffrement de restauration communs."
       ],
       "entry_points": [

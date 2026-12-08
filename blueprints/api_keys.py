@@ -264,7 +264,33 @@ def gestion_cles_api():
         flash('Accès non autorisé', 'error')
         return redirect(url_for('dashboard_bp.dashboard'))
 
+    from espaces_travail import (ASSISTANT_LIMITES_CONTEXTE, CONTEXTE_MAX_CARACTERES,
+                                 DOCUMENT_MAX_CARACTERES, LIMITES_CONTEXTE_DEFAUT,
+                                 limites_contexte, valider_limites_contexte)
+
     if request.method == 'POST':
+        actions = request.form.getlist('action_contexte')
+        if actions:
+            chapitre = request.form.getlist('plafond_chapitre')
+            total = request.form.getlist('plafond_contexte')
+            if actions == ['defauts']:
+                delete_setting(ASSISTANT_LIMITES_CONTEXTE)
+                flash('Les plafonds de contexte par défaut ont été rétablis.', 'success')
+            elif actions == ['enregistrer']:
+                try:
+                    if len(chapitre) != 1 or len(total) != 1:
+                        raise ValueError('Plafonds manquants ou répétés')
+                    chapitre, total = valider_limites_contexte(chapitre[0], total[0])
+                except ValueError:
+                    flash('Indiquez deux plafonds entiers dans les limites affichées. '
+                          'Le total doit être au moins égal au plafond par chapitre.', 'error')
+                else:
+                    save_setting(ASSISTANT_LIMITES_CONTEXTE, f'{chapitre}:{total}')
+                    flash('Les plafonds de contexte ont été enregistrés.', 'success')
+            else:
+                flash('Action de réglage inconnue.', 'error')
+            return redirect(url_for('api_keys_bp.gestion_cles_api'))
+
         choix = request.form.getlist('modele_assistant')
         disponibles = {m['id'] for m in get_available_models()}
         if choix == ['']:
@@ -292,6 +318,10 @@ def gestion_cles_api():
                            providers_status=providers_status,
                            modele_assistant=modele_assistant,
                            modele_assistant_disponible=bool(fournisseur_assistant and fournisseur_assistant['has_key']),
+                           plafonds_contexte=limites_contexte(),
+                           plafonds_defaut=LIMITES_CONTEXTE_DEFAUT,
+                           maximum_chapitre=DOCUMENT_MAX_CARACTERES,
+                           maximum_contexte=CONTEXTE_MAX_CARACTERES,
                            reasoning_effort=get_openai_reasoning_effort(),
                            effort_levels=EFFORT_LEVELS)
 
