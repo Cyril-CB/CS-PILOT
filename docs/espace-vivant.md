@@ -115,7 +115,10 @@ purgées à la visite suivante.
 
 La page d’accueil reste l’ossature et charge les pages natives dans un cadre de
 même origine. Leurs scripts et formulaires gardent leurs contrôles de droits et
-CSRF. L’URL extérieure conserve le module pour les retours précédent/suivant.
+CSRF. Les pages ouvertes depuis un groupe de la **Vue d’ensemble** restent
+dans le même cadre, comme les raccourcis directs. Les gestes du navigateur
+pour ouvrir un lien dans un autre onglet restent disponibles. L’URL extérieure
+conserve le module pour les retours précédent/suivant.
 **Ouvrir à part** affiche le module seul dans un nouvel onglet. Le module
 conserve son habillage, ses formulaires et son thème. **Mon espace** retourne
 à l’accueil du nouvel espace. Si le module ne peut pas s’afficher dans le cadre,

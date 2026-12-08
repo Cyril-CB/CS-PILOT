@@ -1111,7 +1111,7 @@
         "Briques non urgentes renouvelables toutes les 90 secondes ; un groupe de modules à la fois, renouvelé toutes les deux minutes. Rotation suspendue pendant le survol, la sélection, l’ouverture d’un module, dans un onglet masqué, avec la réduction des animations ou quand l’espace est figé. Épingles individuelles et actualisation manuelle.",
         "Au quotidien démarre replié ; favoris visibles en liste. Choix direct d’un groupe et flèches de navigation. Jusqu’à trois liens mis en avant ; les autres se déplient sur demande. Un groupe à un seul lien affiche directement ce lien. La rotation attend la fin de la navigation clavier ou de la consultation des autres liens.",
         "Favoris explicites et fréquence personnelle sur trente jours inclusifs, dédoublonnage des visites à dix minutes. Un favori appris retiré peut être masqué ; reprise récente et rapprochement budget/subventions/bilans.",
-        "Cadre de même origine avec pages natives, scripts et CSRF inchangés ; historique du module dans l’URL. Ouvrir à part conserve l’habillage et affiche le module seul dans un nouvel onglet, avec un repli vers la vue classique si le cadre échoue. Plein écran demandé sur clic, sortie par Échap ou par le bouton de l’en-tête.",
+        "Cadre de même origine avec pages natives, scripts et CSRF inchangés ; les accès directs et les liens de groupe de la Vue d’ensemble conservent le cadre et l’historique du module. Ouvrir à part conserve l’habillage et affiche le module seul dans un nouvel onglet, avec un repli vers la vue classique si le cadre échoue. Plein écran demandé sur clic, sortie par Échap ou par le bouton de l’en-tête.",
         "Dépôt PDF avec commentaire et mini-dialogue via les API de l’assistant existant ; aucun appel IA pour la disposition ou la navigation."
       ],
       "entry_points": [
@@ -1135,6 +1135,7 @@
           "schema_espaces.py",
           "migrations/0092_espaces_travail.py",
           "static/js/espace_vivant.js",
+          "static/js/flux.js",
           "static/js/espace_module.js",
           "static/css/espace_vivant.css"
         ],
