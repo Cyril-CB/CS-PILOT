@@ -98,7 +98,7 @@
         {% endif %}
 
         {% if nb_jours_non_declares > 0 %}
-        <div class="calendar-mobile-alert calendar-mobile-alert-danger">
+        <div class="calendar-mobile-alert fiche-alerte-non-declare">
             <strong>{{ nb_jours_non_declares }} jour(s) non déclaré(s)</strong>
             <span>Cliquez sur un jour en alerte pour le saisir ou le déclarer.</span>
         </div>
@@ -139,7 +139,7 @@
 
             {% for j in jours_calendrier %}
             {% set d = j.donnees %}
-            <div class="calendar-mobile-cell {% if d and d.hors_contrat %}calendar-mobile-cell-weekend{% elif d and d.non_declare %}calendar-mobile-cell-danger{% elif d and d.type_saisie == 'absence' %}calendar-mobile-cell-absence{% elif d and d.type_saisie == 'recup_journee' %}calendar-mobile-cell-recup{% elif j.est_ferie %}calendar-mobile-cell-ferie{% elif d and d.est_declare %}calendar-mobile-cell-declare{% elif d and d.est_saisi %}calendar-mobile-cell-saisi{% elif j.est_weekend %}calendar-mobile-cell-weekend{% endif %}"
+            <div class="calendar-mobile-cell {% if d and d.hors_contrat %}calendar-mobile-cell-weekend{% elif d and d.non_declare %}calendar-mobile-cell-non-declare{% elif d and d.type_saisie == 'absence' %}calendar-mobile-cell-absence{% elif d and d.type_saisie == 'recup_journee' %}calendar-mobile-cell-recup{% elif j.est_ferie %}calendar-mobile-cell-ferie{% elif d and d.est_declare %}calendar-mobile-cell-declare{% elif d and d.est_saisi %}calendar-mobile-cell-saisi{% elif j.est_weekend %}calendar-mobile-cell-weekend{% endif %}"
                  {% if d and peut_modifier and not j.est_dimanche and not d.hors_contrat %}
                  onclick="window.location.href='{{ url_for('saisie_bp.saisie_heures', date=j.date, user_id=user_id_a_afficher, next='calendrier') }}'"
                  onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); window.location.href='{{ url_for('saisie_bp.saisie_heures', date=j.date, user_id=user_id_a_afficher, next='calendrier') }}'; }"
@@ -157,7 +157,7 @@
                     {% elif j.est_ferie %}
                     <span class="calendar-mobile-cell-dot calendar-mobile-cell-dot-ferie"></span>
                     {% elif d and d.non_declare %}
-                    <span class="calendar-mobile-cell-dot calendar-mobile-cell-dot-danger"></span>
+                    <span class="calendar-mobile-cell-dot calendar-mobile-cell-dot-non-declare"></span>
                     {% elif d and d.type_saisie == 'absence' %}
                     <span class="calendar-mobile-cell-dot calendar-mobile-cell-dot-absence"></span>
                     {% elif d and d.type_saisie == 'recup_journee' %}
@@ -206,7 +206,7 @@
             <span class="calendar-mobile-legend-item"><i class="calendar-mobile-legend-dot calendar-mobile-legend-dot-recup"></i>Récup</span>
             <span class="calendar-mobile-legend-item"><i class="calendar-mobile-legend-dot calendar-mobile-legend-dot-absence"></i>Absence</span>
             <span class="calendar-mobile-legend-item"><i class="calendar-mobile-legend-dot calendar-mobile-legend-dot-weekend"></i>Sam. exc.</span>
-            <span class="calendar-mobile-legend-item"><i class="calendar-mobile-legend-dot calendar-mobile-legend-dot-danger"></i>À faire</span>
+            <span class="calendar-mobile-legend-item"><i class="calendar-mobile-legend-dot calendar-mobile-legend-dot-non-declare"></i>À faire</span>
         </div>
     </div>
 
@@ -280,9 +280,9 @@
     {% endif %}
 
     {% if nb_jours_non_declares > 0 %}
-    <div class="help-box alert-error">
-        <h4>⚠️ {{ nb_jours_non_declares }} jour(s) non declare(s)</h4>
-        <p>Cliquez sur un jour rouge pour le saisir ou le declarer.</p>
+    <div class="help-box fiche-alerte-non-declare">
+        <h4>⚠️ {{ nb_jours_non_declares }} jour(s) non déclaré(s)</h4>
+        <p>Cliquez sur un jour marqué ⚠️ pour le saisir ou le déclarer.</p>
     </div>
     {% endif %}
 
@@ -306,7 +306,7 @@
         </div>
         <div class="cal-legende-item">
             <div class="cal-swatch cal-cell-non-declare"></div>
-            <span>Non declare</span>
+            <span>Non déclaré</span>
         </div>
         <div class="cal-legende-item">
             <div class="cal-swatch cal-cell-hors-contrat"></div>
@@ -482,8 +482,8 @@
             {% elif validation and validation.bloque %}
             <button class="btn badge-success" disabled>✅ Valide et verrouille</button>
             {% elif nb_jours_non_declares > 0 %}
-            <div class="help-box alert-error" style="margin: 0;">
-                <p><strong>{{ nb_jours_non_declares }} jour(s)</strong> a declarer avant validation.</p>
+            <div class="help-box fiche-alerte-non-declare" style="margin: 0;">
+                <p><strong>{{ nb_jours_non_declares }} jour(s)</strong> à déclarer avant validation.</p>
             </div>
             {% endif %}
         </div>
@@ -562,7 +562,7 @@ function deverrouillerFiche() {
     padding: 1.15rem;
     border-radius: 28px;
     margin-bottom: 1rem;
-    background: linear-gradient(180deg, var(--fiche-ferie-bg), var(--gray-50));
+    background: linear-gradient(180deg, var(--gray-100), var(--gray-50));
     border: 1px solid var(--gray-300);
     box-shadow: 0 22px 45px rgba(15, 23, 42, 0.08);
 }
@@ -573,7 +573,7 @@ function deverrouillerFiche() {
     font-weight: 800;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    color: var(--fiche-ferie-text);
+    color: var(--accent-text);
 }
 
 .calendar-mobile-nav {
@@ -705,11 +705,6 @@ function deverrouillerFiche() {
     color: var(--status-success-text);
 }
 
-.calendar-mobile-alert-danger {
-    background: var(--status-danger-bg);
-    color: var(--status-danger-text);
-}
-
 .calendar-mobile-alert-warning {
     background: var(--status-warning-bg);
     color: var(--status-warning-text);
@@ -810,8 +805,9 @@ function deverrouillerFiche() {
     background: var(--fiche-ferie-bg);
 }
 
-.calendar-mobile-cell-danger {
-    background: var(--status-danger-bg);
+.calendar-mobile-cell-non-declare {
+    background: var(--fiche-non-declare-bg);
+    border-color: var(--fiche-non-declare-accent);
 }
 
 .calendar-mobile-cell-top {
@@ -858,9 +854,9 @@ function deverrouillerFiche() {
     background: var(--fiche-ferie-text);
 }
 
-.calendar-mobile-cell-dot-danger,
-.calendar-mobile-legend-dot-danger {
-    background: var(--status-danger-text);
+.calendar-mobile-cell-dot-non-declare,
+.calendar-mobile-legend-dot-non-declare {
+    background: var(--fiche-non-declare-accent);
 }
 
 .calendar-mobile-legend-dot-weekend {
@@ -1003,11 +999,7 @@ function deverrouillerFiche() {
 }
 
 .cal-cell-non-declare {
-    background: var(--status-danger-bg);
-}
-
-.cal-cell.cal-cell-non-declare {
-    animation: pulse-red 2s infinite;
+    background: var(--fiche-non-declare-bg);
 }
 
 .cal-cell-hors-contrat {
@@ -1016,11 +1008,6 @@ function deverrouillerFiche() {
 
 .cal-cell-vide {
     background: var(--white);
-}
-
-@keyframes pulse-red {
-    0%, 100% { background: var(--status-danger-bg); }
-    50% { background: color-mix(in srgb, var(--status-danger-bg), var(--status-danger-text) 12%); }
 }
 
 /* Numero du jour */

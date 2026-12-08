@@ -120,7 +120,7 @@
         {% endif %}
 
         {% if nb_jours_non_declares > 0 %}
-        <div class="month-mobile-alert month-mobile-alert-danger">
+        <div class="month-mobile-alert fiche-alerte-non-declare">
             <strong>{{ nb_jours_non_declares }} jour(s) non déclaré(s)</strong>
             <span>
                 {% if declaration_conforme_active %}
@@ -155,7 +155,7 @@
                     {% set week_marker.current = week_number %}
                     <p class="month-mobile-week-title">Jours {{ week_start_day }} à {{ week_end_day }}</p>
                 {% endif %}
-                <article class="month-mobile-day-card {% if j.non_declare %}month-mobile-day-card-danger{% elif j.type_saisie == 'absence' %}month-mobile-day-card-absence{% elif j.type_saisie == 'ferie' %}month-mobile-day-card-declare{% elif j.est_declare %}month-mobile-day-card-declare{% elif j.est_saisi %}month-mobile-day-card-saisi{% endif %}">
+                <article class="month-mobile-day-card {% if j.non_declare %}month-mobile-day-card-non-declare{% elif j.type_saisie == 'absence' %}month-mobile-day-card-absence{% elif j.type_saisie == 'ferie' %}month-mobile-day-card-declare{% elif j.est_declare %}month-mobile-day-card-declare{% elif j.est_saisi %}month-mobile-day-card-saisi{% endif %}">
                     <div class="month-mobile-day-main">
                         <div class="month-mobile-date-block">
                             <span class="month-mobile-day-name">{{ j.jour_semaine[:3]|upper }}</span>
@@ -169,7 +169,7 @@
                                 {% elif j.type_saisie == 'ferie' %}
                                     <span class="badge fiche-badge-ferie">🎌 Férié</span>
                                 {% elif j.non_declare %}
-                                    <span class="badge badge-danger">⚠️ Non déclaré</span>
+                                    <span class="badge fiche-badge-non-declare">⚠️ Non déclaré</span>
                                 {% elif j.type_saisie == 'absence' %}
                                     <span class="badge fiche-badge-absence">🏥 Absence</span>
                                 {% elif j.est_declare %}
@@ -357,7 +357,7 @@
         {% endif %}
 
         {% if nb_jours_non_declares > 0 %}
-        <div class="help-box alert-error">
+        <div class="help-box fiche-alerte-non-declare">
             <h4>⚠️ Jours non déclarés</h4>
             <p><strong>{{ nb_jours_non_declares }} jour(s) travaillé(s) n'est/ne sont pas déclaré(s).</strong></p>
             <p>
@@ -367,7 +367,7 @@
                 Vous devez saisir tous les jours travaillés avant de pouvoir valider le mois.
                 {% endif %}
             </p>
-            <p>Pour chaque jour rouge, cliquez sur ✏️ puis :</p>
+            <p>Pour chaque jour marqué « Non déclaré », cliquez sur ✏️ puis :</p>
             <ul style="margin-bottom: 0;">
                 {% if declaration_conforme_active %}
                 <li>Cochez "✅ Je certifie avoir travaillé mes heures habituelles" si c'est le cas</li>
@@ -453,7 +453,7 @@
                             {% elif j.type_saisie == 'ferie' %}
                                 <span class="badge fiche-badge-ferie">🎌 Férié</span>
                             {% elif j.non_declare %}
-                                <span class="badge badge-danger">⚠️ Non déclaré</span>
+                                <span class="badge fiche-badge-non-declare">⚠️ Non déclaré</span>
                             {% elif j.type_saisie == 'absence' %}
                                 <span class="badge fiche-badge-absence">🏥 Absence</span>
                             {% elif j.est_declare %}
@@ -570,7 +570,7 @@
             {% elif validation and validation.bloque %}
             <button class="btn badge-success" disabled>✅ Validé et verrouillé</button>
             {% elif nb_jours_non_declares > 0 %}
-            <div class="help-box alert-error">
+            <div class="help-box fiche-alerte-non-declare">
                 <h4>⚠️ Déclarations incomplètes</h4>
                 <p><strong>{{ nb_jours_non_declares }} jour(s)</strong> doit être déclaré(s) ou saisi(s) avant de pouvoir valider le mois.</p>
             </div>
@@ -588,7 +588,7 @@
             <li><strong>✏️ Saisi</strong> : Journée avec saisie manuelle des heures (heures sup ou différentes)</li>
             <li><strong>🏖️ Récup</strong> : Récupération journée complète</li>
             <li><strong class="badge fiche-badge-absence">🏥 Absence</strong> : Arrêt maladie, congé ou autre absence saisie</li>
-            <li><strong class="badge badge-danger">⚠️ Non déclaré</strong> : Jour passé qui doit être {% if declaration_conforme_active %}saisi ou déclaré{% else %}saisi{% endif %} (empêche la validation)</li>
+            <li><strong class="badge fiche-badge-non-declare">⚠️ Non déclaré</strong> : Jour passé qui doit être {% if declaration_conforme_active %}saisi ou déclaré{% else %}saisi{% endif %} (empêche la validation)</li>
             <li><strong class="badge fiche-badge-neutral">📄 Hors contrat</strong> : Jour situé avant l'embauche ou après la fin du contrat — rien n'est dû ni à saisir</li>
             <li><strong class="badge badge-warning">Samedi</strong> : N'apparaît que s'il y a une saisie. 0h théorique = tout en heures supplémentaires</li>
         </ul>
@@ -696,8 +696,11 @@ function deverrouillerFiche() {
 }
 
 .month-table tbody tr.jour-non-declare {
-    background: color-mix(in srgb, var(--status-danger-bg) 65%, var(--white));
-    border-left: 4px solid var(--status-danger-text);
+    background: color-mix(in srgb, var(--fiche-non-declare-bg) 55%, var(--white));
+}
+
+.month-table tbody tr.jour-non-declare td:first-child {
+    box-shadow: inset 3px 0 var(--fiche-non-declare-accent);
 }
 
 .month-table tbody tr.jour-samedi {
@@ -875,11 +878,6 @@ function deverrouillerFiche() {
     color: var(--status-success-text);
 }
 
-.month-mobile-alert-danger {
-    background: var(--status-danger-bg);
-    color: var(--status-danger-text);
-}
-
 .month-mobile-alert-warning {
     background: var(--status-warning-bg);
     color: var(--status-warning-text);
@@ -916,8 +914,8 @@ function deverrouillerFiche() {
     border-left: 4px solid var(--gray-300);
 }
 
-.month-mobile-day-card-danger {
-    border-left-color: var(--status-danger-text);
+.month-mobile-day-card-non-declare {
+    border-left-color: var(--fiche-non-declare-accent);
 }
 
 .month-mobile-day-card-declare {

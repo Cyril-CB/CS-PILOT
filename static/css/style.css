@@ -932,7 +932,7 @@ a.btn-icon:-webkit-any-link {
     color: var(--gray-700);
 }
 
-.help-box:is(.alert-success, .alert-warning, .alert-error, .alert-info) :is(h4, li),
+.help-box:is(.alert-success, .alert-warning, .alert-error, .alert-info, .fiche-alerte-non-declare) :is(h4, li),
 .form-group.alert-info label,
 .planning-alternance-banner h3,
 .planning-history-card.alert-info h3 {
@@ -948,6 +948,9 @@ a.btn-icon:-webkit-any-link {
     --fiche-absence-text: #5b21b6;
     --fiche-ferie-bg: #fce7f3;
     --fiche-ferie-text: #9d174d;
+    --fiche-non-declare-bg: #f8f2e8;
+    --fiche-non-declare-text: #714a20;
+    --fiche-non-declare-accent: #997240;
 }
 
 [data-theme="dark"] .vue-mensuelle {
@@ -955,6 +958,19 @@ a.btn-icon:-webkit-any-link {
     --fiche-absence-text: #e9d5ff;
     --fiche-ferie-bg: #831843;
     --fiche-ferie-text: #fbcfe8;
+    --fiche-non-declare-bg: #2c261e;
+    --fiche-non-declare-text: #e9c999;
+    --fiche-non-declare-accent: #a78c5d;
+}
+
+.fiche-badge-non-declare,
+.vue-mensuelle .fiche-alerte-non-declare {
+    background: var(--fiche-non-declare-bg);
+    color: var(--fiche-non-declare-text);
+}
+
+.vue-mensuelle .fiche-alerte-non-declare {
+    border-left: 3px solid var(--fiche-non-declare-accent);
 }
 
 .fiche-badge-absence {
@@ -5063,7 +5079,7 @@ body.flx .main-content {
 .fiche-regularisations-liste { margin: 0 0 0.5rem; padding-left: 1.15rem; }
 .fiche-regularisations-liste li + li { margin-top: 0.5rem; }
 .fiche-regularisations-commentaire { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }
-.fiche-regularisations summary { cursor: pointer; color: var(--primary); font-weight: 600; }
+.fiche-regularisations summary { cursor: pointer; color: var(--accent-text); font-weight: 600; }
 .fiche-regularisations form { margin-top: 0.85rem; }
 .fiche-regularisations form input[type="number"] {
     box-sizing: border-box;

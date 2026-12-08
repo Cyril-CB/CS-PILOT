@@ -54,7 +54,9 @@ async function connexion(page, login) {
 
 async function verifierTableau(page, mobile) {
     for (const selecteur of mobile ? [
-        '.month-mobile-alert-danger strong',
+        '.month-mobile-alert.fiche-alerte-non-declare strong',
+        '.month-mobile-alert.fiche-alerte-non-declare span',
+        '.month-mobile-day-badges .fiche-badge-non-declare',
         '.month-mobile-stat-label',
         '.month-mobile-day-number',
         '.month-mobile-metric span',
@@ -68,7 +70,9 @@ async function verifierTableau(page, mobile) {
         '.month-table tbody .hour-balance-positive',
         '.month-table tbody .hour-balance-negative',
         '.month-desktop-layout .stat-value',
-        '.month-desktop-layout .help-box h4',
+        '.month-desktop-layout .fiche-alerte-non-declare h4',
+        '.month-desktop-layout .fiche-alerte-non-declare li',
+        '.month-table .fiche-badge-non-declare',
     ]) await verifierContraste(page, selecteur);
 
     if (!mobile) {
@@ -82,11 +86,12 @@ async function verifierTableau(page, mobile) {
 
 async function verifierCalendrier(page, mobile) {
     for (const selecteur of mobile ? [
-        '.calendar-mobile-alert-danger strong',
+        '.calendar-mobile-kicker',
+        '.calendar-mobile-alert.fiche-alerte-non-declare strong',
         '.calendar-mobile-cell-saisi .calendar-mobile-cell-day',
         '.calendar-mobile-cell-note-pos',
         '.calendar-mobile-cell-note-neg',
-        '.calendar-mobile-cell-danger .calendar-mobile-cell-day',
+        '.calendar-mobile-cell-non-declare .calendar-mobile-cell-day',
         '.calendar-mobile-stat-label',
         '.calendar-mobile-legend-item',
     ] : [
@@ -94,13 +99,16 @@ async function verifierCalendrier(page, mobile) {
         '.cal-cell.cal-cell-saisi .cal-cell-heures',
         '.cal-cell-weekend .cal-cell-numero',
         '.calendar-desktop-layout .stat-value',
-        '.calendar-desktop-layout .help-box h4',
+        '.calendar-desktop-layout .fiche-alerte-non-declare h4',
     ]) await verifierContraste(page, selecteur);
 
     if (mobile) {
         const note = page.locator('.calendar-mobile-cell-note-pos').first();
         assert.ok(await note.evaluate(el => el.previousElementSibling.getBoundingClientRect().bottom
             <= el.getBoundingClientRect().top));
+    } else {
+        const cellule = page.locator('.cal-cell.cal-cell-non-declare').first();
+        assert.equal(await cellule.evaluate(el => getComputedStyle(el).animationName), 'none');
     }
 }
 
@@ -135,22 +143,35 @@ async function verifierCalendrier(page, mobile) {
             await page.close();
         }
 
-        const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+        const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, colorScheme: 'dark' });
         await connexion(page, 'direction');
         await page.goto(`${base}/espace?vue=module&module=${encodeURIComponent('/vue_mensuelle?user_id=2&' + mois)}`);
         const cadre = page.frameLocator('#evModule iframe');
         await cadre.locator('body.espace-module').waitFor();
+        assert.equal(await page.evaluate(() => localStorage.getItem('theme')), null);
+        assert.equal(await page.locator('html').getAttribute('data-theme'), null, 'Thème clair par défaut dans l’espace');
+        assert.equal(await cadre.locator('html').getAttribute('data-theme'), null, 'Thème clair par défaut dans le module');
+        await verifierTableau(cadre, false);
+
+        await page.evaluate(() => window.toggleTheme());
         await cadre.locator('html[data-theme="dark"]').waitFor();
+        await page.reload();
+        await cadre.locator('html[data-theme="dark"] body.espace-module').waitFor();
+        assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
         await verifierTableau(cadre, false);
         await page.evaluate(() => window.toggleTheme());
         await cadre.locator('html:not([data-theme])').waitFor();
-        await verifierTableau(cadre, false);
+        await page.reload();
+        await cadre.locator('html:not([data-theme]) body.espace-module').waitFor();
+        assert.equal(await page.evaluate(() => localStorage.getItem('theme')), 'light');
 
         await page.goto(`${base}/vue_mensuelle?user_id=3&${mois}`);
         await page.evaluate(() => localStorage.setItem('theme', 'dark'));
         await page.reload();
         await verifierContraste(page, '.alert-warning h4');
         await verifierContraste(page, '.month-table .badge');
+        await page.goto(`${base}/vue_mensuelle?user_id=2`);
+        await verifierContraste(page, '.month-desktop-layout .fiche-regularisations summary');
         console.log(`${mesures} vérifications de contraste réussies (ordinateur, mobile et espace de travail).`);
     } finally {
         await browser.close();

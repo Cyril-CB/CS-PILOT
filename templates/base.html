@@ -12,7 +12,6 @@
     </script>
     {% if ui_workspace or ui_module %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/espace_vivant.css') }}?v={{ static_version['css/espace_vivant.css'] }}">
-    <script>if(!localStorage.getItem('theme'))document.documentElement.setAttribute('data-theme','dark');</script>
     {% endif %}
 </head>
 {# `flx-lecture` réserve la colonne étroite du modèle aux deux pages de
