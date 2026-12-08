@@ -42,7 +42,7 @@ def corps(cles):
 @assistant_bp.route('/assistant')
 @assistant_required
 def assistant():
-    return render_template('assistant.html', interdit='', **contexte_modeles(session.get('profil')))
+    return render_template('assistant.html', interdit='', **contexte_modeles())
 
 
 @assistant_bp.route('/api/assistant/etat')
@@ -61,7 +61,7 @@ def message():
         raise AssistantErreur('Données invalides.')
     if not isinstance(data['message'], str) or not 1 <= len(data['message'].strip()) <= 2000:
         raise AssistantErreur('Votre demande doit contenir entre 1 et 2 000 caractères.')
-    modele = modele_effectif(session.get('profil'), data['model'])
+    modele = modele_effectif(data['model'])
     try:
         if str(uuid.UUID(data['request_id'])) != data['request_id']:
             raise ValueError()
@@ -148,7 +148,7 @@ def deposer_document():
     if (set(request.files) != {'fichier'} or len(request.files.getlist('fichier')) != 1
             or set(request.form) - {'commentaire', 'model', 'csrf_token'}):
         raise AssistantErreur('Déposez un seul PDF, avec un commentaire facultatif.')
-    modele = modele_effectif(session.get('profil'), request.form.get('model', ''), depot=True)
+    modele = modele_effectif(request.form.get('model', ''), depot=True)
     return _reponse_document(reception.recevoir, request.files['fichier'],
                              request.form.get('commentaire', ''), modele)
 
@@ -179,7 +179,7 @@ def analyser_document(identifiant):
     if (not isinstance(data, dict) or 'model' not in data
             or set(data) - {'model', 'commentaire', 'type_document'}):
         raise AssistantErreur('Données d’analyse invalides.')
-    modele = modele_effectif(session.get('profil'), data['model'])
+    modele = modele_effectif(data['model'])
     return _reponse_document(reception.analyser_document, str(identifiant), modele,
                              data.get('commentaire'), data.get('type_document'))
 

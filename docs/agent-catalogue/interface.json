@@ -933,7 +933,7 @@
       ],
       "capabilities": [
         "Page /assistant autonome et accès dans la navigation autorisée ; dépôt PDF et mini-dialogue également disponibles sur le nouvel accueil optionnel.",
-        "Modèle par défaut du centre présélectionné pour le dialogue et l’analyse des PDF. Les comptes de profil Salarié utilisent ce modèle côté serveur quand il est défini. Si sa clé devient indisponible, le dépôt pour analyse ultérieure reste possible.",
+        "Modèle par défaut du centre imposé à tous les profils côté serveur pour le dialogue et l’analyse des PDF. Si sa clé devient indisponible, le dépôt pour analyse ultérieure reste possible.",
         "Accès direction, comptabilité, responsables et salariés dont le secteur est Pilotage (nom comparé après suppression des espaces extérieurs, sans distinction de casse). Prestataires externes exclus.",
         "Agent en deux appels JSON maximum : choix d’au plus trois consultations, puis réponse ; outils de recherche filtrée, priorités/horizon du profil, planificateur personnel et lecture des pages du PDF sélectionné.",
         "Planificateur : douze blocs datés maximum, d’aujourd’hui à J+14 inclus ; les rendez-vous conservent leurs horaires. Huit tâches à faire maximum, sans échéance ou avec échéance jusqu’à J+14, retards inclus ; les rendez-vous ne consomment pas ces places.",

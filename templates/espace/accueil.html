@@ -66,7 +66,7 @@
             {% for m in models %}<option value="{{ m.id }}" {% if m.id == modele_defaut %}selected{% endif %}>{{ m.provider_name }} — {{ m.label }}</option>
             {% else %}<option value="">{% if modele_impose %}Modèle configuré indisponible{% else %}Aucun fournisseur configuré{% endif %}</option>{% endfor %}
         </select>
-        {% if modele_impose and models %}<p class="ev-aide">Modèle défini pour votre profil dans les réglages du centre.</p>{% endif %}
+        {% if modele_impose and models %}<p class="ev-aide">Modèle défini dans les réglages du centre.</p>{% endif %}
         <form id="evDepot" class="ev-depot" method="post" enctype="multipart/form-data" action="{{ url_for('assistant_bp.deposer_document') }}" autocomplete="off">
             <label for="evFichier" class="ev-depot-cible" id="evZoneDepot"><span aria-hidden="true">↓</span><strong>Un document à traiter ?</strong><small>Déposez un PDF ou cliquez ici</small><input type="file" id="evFichier" name="fichier" accept=".pdf,application/pdf" required></label>
             <p class="ev-aide">PDF original avec du texte · 16 Mo max.<br>Les annexes scannées sont conservées et signalées.</p>
