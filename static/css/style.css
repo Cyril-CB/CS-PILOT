@@ -608,8 +608,12 @@ h4 {
 .stat-value {
     font-size: 1.75rem;
     font-weight: 700;
-    color: var(--accent-text);
+    color: var(--primary-dark);
     line-height: 1;
+}
+
+:where(.vue-mensuelle) .stat-value {
+    color: var(--accent-text);
 }
 
 /* === TABLEAUX === */
@@ -877,7 +881,8 @@ a.btn-icon:-webkit-any-link {
     color: var(--status-danger-text);
 }
 
-.badge-info {
+.badge-info,
+[data-theme="dark"] .badge-info {
     background: var(--status-info-bg);
     color: var(--status-info-text);
 }
@@ -910,6 +915,10 @@ a.btn-icon:-webkit-any-link {
 
 .help-box h4 {
     margin-top: 0;
+    color: var(--primary-dark);
+}
+
+:is(.vue-mensuelle, .saisie-heures) .help-box h4 {
     color: var(--accent-text);
 }
 
