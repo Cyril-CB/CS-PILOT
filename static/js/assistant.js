@@ -16,13 +16,13 @@
         byId('assistantDocumentSelection').querySelector('span').textContent = 'Document consulté : ' + e.detail.nom;
         question.focus();
     });
-    byId('assistantDocumentRetirer').addEventListener('click', () => {
-        selectedDocument = null; byId('assistantDocumentSelection').hidden = true;
-    });
+    function retirerDocument() {
+        selectedDocument = null;
+        byId('assistantDocumentSelection').hidden = true;
+    }
+    byId('assistantDocumentRetirer').addEventListener('click', retirerDocument);
     root.addEventListener('assistant:document-supprime', e => {
-        if (selectedDocument === e.detail.id) {
-            selectedDocument = null; byId('assistantDocumentSelection').hidden = true;
-        }
+        if (selectedDocument === e.detail.id) retirerDocument();
     });
     root.addEventListener('assistant:quota', async () => {
         if (busy || mutating) return;
@@ -151,6 +151,10 @@
             const data = await api(root.dataset.message, 'POST', payload);
             if (turn !== generation) return;
             question.value = ''; render(data);
+            if (payload.document_id && selectedDocument === payload.document_id) retirerDocument();
+            if (payload.contextes?.documents) {
+                root.dispatchEvent(new CustomEvent('assistant:documents-utilises', {detail: payload.contextes.documents}));
+            }
             root.dispatchEvent(new CustomEvent('assistant:actions'));
         } catch (err) { if (turn === generation) error(err.message); }
         finally { if (turn === generation) { busy = false; controls(); if (!question.disabled) question.focus(); } }

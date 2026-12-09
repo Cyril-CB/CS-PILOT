@@ -7,6 +7,12 @@ bibliothèque sont maintenant accessibles dans les menus et la barre intelligent
 des comptes autorisés. Le [nouvel accueil optionnel](espace-vivant.md) propose
 aussi un dépôt PDF et un mini-dialogue via les mêmes API et droits.
 
+Sur **Mon assistant**, les chapitres sélectionnés et le PDF éventuellement
+associé servent à la question en cours. Après une réponse réussie, ils sont
+désélectionnés ; le projet sélectionné et les échanges restent affichés.
+**Retirer les documents** vide la sélection de chapitres avant l’envoi.
+En cas d’erreur, la sélection est conservée pour réessayer.
+
 ## Accès et fournisseurs
 
 Direction, comptabilité et responsables ont accès à la page. Les salariés
