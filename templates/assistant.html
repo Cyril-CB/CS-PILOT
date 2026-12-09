@@ -81,9 +81,10 @@
             <form id="assistantForm" autocomplete="off">
                 <details class="assistant-resume" id="assistantContextes">
                     <summary>Bibliothèque et projet en contexte <span id="assistantContexteNombre"></span></summary>
-                    <p class="assistant-aide">Choisissez jusqu’à trois documents et un projet. Leur contenu sera transmis au fournisseur pour votre question. La conversation reste personnelle.</p>
+                    <p class="assistant-aide">Choisissez jusqu’à trois documents et un projet. Leur contenu est transmis au fournisseur pour répondre. Les documents sont désélectionnés après la réponse. Le projet reste sélectionné jusqu’à ce que vous le retiriez. La conversation reste personnelle.</p>
                     <label for="assistantContexteDocuments">Documents de bibliothèque (Ctrl / ⌘ pour plusieurs)</label>
                     <select id="assistantContexteDocuments" multiple size="5" aria-describedby="assistantContexteAide"></select>
+                    <button type="button" class="btn btn-secondary btn-sm" id="assistantContexteRetirerDocuments" hidden>Retirer les documents</button>
                     <label for="assistantContexteProjet">Projet partagé</label>
                     <select id="assistantContexteProjet"><option value="">Aucun projet</option></select>
                     <p id="assistantContexteAide" class="assistant-aide" role="status">Chargement des sources…</p>

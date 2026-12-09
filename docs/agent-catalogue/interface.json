@@ -960,7 +960,8 @@
         "Nouveau rendez-vous avec son bloc fixe ; nouvelle tâche placée par le moteur dans les créneaux libres selon horaires, absences et jours fériés. Aucun bloc existant déplacé ; Replanifier dans le module reste une action globale distincte.",
         "Propositions chiffrées, propriétaire et périmètre contrôlés, révision et agenda revérifiés avant exécution ; création, nouveaux blocs et résultat atomiques, rejeu unique après double clic/coupure. Correspondance métier signalée et création distincte à confirmer.",
         "Dix propositions actives maximum, validité sept jours, vingt dernières affichées. Confirmations sans appel IA et possibles après retrait de la clé ; les quotas sont ceux du dialogue. Sauvegarde et rechiffrement de restauration couvrent assistant_actions.",
-        "Sources partagées ajoutées explicitement : trois documents Markdown et un projet privé ; citations C1… et révisions contrôlées avant envoi/restitution. Un retrait de participation invalide le contexte antérieur."
+        "Sources partagées ajoutées explicitement : trois documents Markdown et un projet privé ; citations C1… et révisions contrôlées avant envoi/restitution. Un retrait de participation invalide le contexte antérieur.",
+        "Sur Mon assistant, retrait manuel des chapitres ou désélection après une réponse réussie, comme pour le PDF de réception. Projet et historique conservés."
       ],
       "entry_points": [
         "assistant_bp.assistant",
@@ -1033,7 +1034,8 @@
           "tests/test_assistant_reception.py",
           "tests/test_assistant_reception_retours.py",
           "tests/test_assistant_actions.py",
-          "tests/test_espaces_travail.py"
+          "tests/test_espaces_travail.py",
+          "tests/assistant_contextes_browser_checks.cjs"
         ],
         "docs": [
           "docs/assistant-personnel.md"
