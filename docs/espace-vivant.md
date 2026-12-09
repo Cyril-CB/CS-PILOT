@@ -51,6 +51,10 @@ selon le périmètre de Mon équipe, sous contrat à cette date. La direction vo
 également cette synthèse de son propre périmètre ; cela ne modifie pas les droits
 de la page hebdomadaire. Les motifs et commentaires d’absence sont toujours
 masqués dans cette synthèse. Un planning prévisionnel ne prouve pas une présence.
+Si le planning applicable ne prévoit aucun créneau ce jour-là, la synthèse
+affiche **Ne travaille pas aujourd’hui**. Sans planning applicable ou créneau
+complet, sans confirmation d’un jour non travaillé, elle affiche **Sans
+horaire renseigné**.
 La grille native est limitée au lundi–vendredi ; le week-end, un message invite
 à consulter les plannings, sans inventer des horaires.
 

@@ -429,6 +429,7 @@ def _construire_grille(conn, membres, lundi):
                 'aprem': None,
                 'soir': None,
                 'type_saisie': None,
+                'planning_applicable': False,
                 'commentaire': None,
             }
 
@@ -471,6 +472,7 @@ def _construire_grille(conn, membres, lundi):
                     type_p = get_type_periode(date_str)
                     planning = get_planning_valide_a_date(uid, type_p, date_str)
                     if planning:
+                        jour_info['planning_applicable'] = True
                         jour_nom = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi'][i]
                         jour_info['matin'] = (
                             planning[f'{jour_nom}_matin_debut'],
@@ -500,6 +502,7 @@ def _construire_grille(conn, membres, lundi):
                 type_p = get_type_periode(date_str)
                 planning = get_planning_valide_a_date(uid, type_p, date_str)
                 if planning:
+                    jour_info['planning_applicable'] = True
                     jour_nom = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi'][i]
                     md = planning[f'{jour_nom}_matin_debut']
                     mf = planning[f'{jour_nom}_matin_fin']
