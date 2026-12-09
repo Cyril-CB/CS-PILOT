@@ -158,11 +158,15 @@ def equipe_du_jour(conn, user, jour):
     grille = _construire_grille(conn, membres, jour-timedelta(days=jour.weekday()))
     for row in grille:
         info = row['jours'][jour.weekday()]
-        horaires = ['–'.join(p) for p in (info['matin'], info['aprem'], info['soir']) if p and all(p)]
+        creneaux = (info['matin'], info['aprem'], info['soir'])
+        horaires = ['–'.join(p) for p in creneaux if p and all(p)]
         absent = info['type_saisie'] in ('absence', 'recup')
+        jour_non_travaille = info['planning_applicable'] and not any(p and any(p) for p in creneaux)
         statut = ('Absence signalée' if absent else 'Jour férié' if info['ferie']
                   else 'Planning prévisionnel' if info['type_saisie'] == 'theorique' and horaires
-                  else 'Horaires renseignés' if horaires else 'Sans horaire renseigné')
+                  else 'Horaires renseignés' if horaires
+                  else 'Ne travaille pas aujourd’hui' if jour_non_travaille
+                  else 'Sans horaire renseigné')
         resultat['personnes'].append({'nom':f"{row['prenom']} {row['nom']}",
                                      'initiales':(row['prenom'][:1]+row['nom'][:1]).upper(),
                                      'horaires':' · '.join(horaires), 'absent':absent, 'statut':statut})

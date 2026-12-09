@@ -189,3 +189,43 @@ def test_preferences_nettoyees_apres_changement_de_droits(app, db, sample_users,
     prefs=admin_client.get('/api/espace/etat').json['preferences']
     assert prefs['favoris']==[] and prefs['briques']==[]
     assert admin_client.post('/api/espace/preferences',json=prefs).status_code==200
+
+
+@pytest.mark.parametrize('cas,statut,horaires', [
+    ('jour_libre', 'Ne travaille pas aujourd’hui', ''),
+    ('jour_libre_conforme', 'Ne travaille pas aujourd’hui', ''),
+    ('planning_manquant', 'Sans horaire renseigné', ''),
+    ('planning_futur', 'Sans horaire renseigné', ''),
+    ('planning_partiel', 'Sans horaire renseigné', ''),
+    ('previsionnel', 'Planning prévisionnel', '08:30–12:00'),
+    ('saisie_reelle', 'Horaires renseignés', '18:00–20:00'),
+])
+def test_equipe_distingue_jour_non_travaille_et_planning_manquant(
+        app, db, sample_users, sample_contrat, sample_planning, vivant, cas, statut, horaires):
+    uid = sample_users['salarie_id']
+    if cas == 'planning_manquant':
+        db.execute('DELETE FROM planning_theorique WHERE user_id = ?', (uid,))
+    elif cas == 'planning_futur':
+        db.execute("UPDATE planning_theorique SET date_debut_validite = '2027-01-01' WHERE user_id = ?", (uid,))
+    elif cas != 'previsionnel':
+        db.execute("""UPDATE planning_theorique SET lundi_matin_debut = ?, lundi_matin_fin = NULL,
+                   lundi_aprem_debut = NULL, lundi_aprem_fin = NULL WHERE user_id = ?""",
+                   ('08:30' if cas == 'planning_partiel' else None, uid))
+    if cas == 'jour_libre_conforme':
+        db.execute("""INSERT INTO heures_reelles(user_id, date, declaration_conforme)
+                      VALUES (?, ?, 1)""", (uid, vivant.isoformat()))
+    elif cas == 'saisie_reelle':
+        db.execute("""INSERT INTO heures_reelles(user_id, date, heure_debut_soir, heure_fin_soir)
+                      VALUES (?, ?, '18:00', '20:00')""", (uid, vivant.isoformat()))
+    db.commit()
+
+    client = connexion(app, 'resp_test', 'resp123')
+    r = client.get('/api/espace/etat')
+    assert r.status_code == 200
+    personne, = r.json['equipe']['personnes']
+    assert personne['statut'] == statut and not personne['absent']
+    if horaires:
+        assert horaires in personne['horaires']
+    else:
+        assert personne['horaires'] == ''
+    assert statut in client.get('/espace/equipe').get_data(as_text=True)

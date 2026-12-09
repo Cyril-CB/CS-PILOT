@@ -1106,6 +1106,7 @@
       "capabilities": [
         "Option espace_vivant_actif désactivée par défaut ; direction, comptabilité, responsables et salariés Pilotage sur ordinateur. Les autres salariés, y compris délégués, et les téléphones gardent le menu classique.",
         "Bonjour et logo pendant cinq secondes après connexion ; synthèse du secteur au premier accès quotidien avec acquittement personnel. Présences prévues ou horaires renseignés distingués ; motifs et commentaires d’absence toujours masqués.",
+        "La synthèse distingue jour non travaillé selon le planning applicable, horaire absent ou incomplet, absence, jour férié et créneaux renseignés.",
         "Synthèse d’équipe en une à trois colonnes selon la largeur. Noms, horaires, statuts et textes d’aide bénéficient d’une typographie agrandie et de couleurs contrastées dans les thèmes clair et sombre.",
         "Thème clair par défaut. L’espace et ses modules suivent le choix enregistré dans le navigateur.",
         "Deux colonnes de quatre briques ; droits et urgences réelles avant période du mois, repère saisonnier, travail récent et découverte. Liens vers les modules natifs, sans réimplémenter les circuits.",
