@@ -1,21 +1,40 @@
 {% extends 'base.html' %}
-{% block title %}Initial annuel détaillé - CS-PILOT{% endblock %}
+{% block title %}{{ 'Budget alternatif détaillé' if type_budget == 'alternatif' else 'Initial annuel détaillé' }} - CS-PILOT{% endblock %}
 {% block content %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/budget_initial.css') }}">
-<div id="initial-app" data-annee="{{ annee }}"
+<div id="initial-app" data-annee="{{ annee }}" data-type-budget="{{ type_budget }}"
      data-lecture="{{ url_for('budget_initial_bp.donnees') }}"
      data-alisfa="{{ url_for('budget_initial_bp.alisfa') }}"
      data-sauvegarde="{{ url_for('budget_initial_bp.sauvegarder') }}"
      data-report="{{ url_for('budget_initial_bp.report') }}">
   <div class="page-header">
+    {% if type_budget == 'alternatif' %}
+    <h1>Budget alternatif détaillé · {{ annee }}</h1>
+    <a class="btn btn-secondary" href="{{ url_for('budget_bp.budget_previsionnel', annee=annee, type_budget='alternatif') }}">Tableau alternatif et PDF</a>
+    {% else %}
     <h1>Initial annuel détaillé · {{ annee }}</h1>
     <a class="btn btn-primary" href="{{ url_for('budget_suivi_bp.gel', annee=annee) }}">2. Vérifier et figer l’initial</a>
     <a class="btn btn-secondary" href="{{ url_for('budget_bp.budget_previsionnel', annee=annee) }}">Tableau budgétaire et PDF</a>
+    {% endif %}
   </div>
   <p>Prévoir le fonctionnement normal : permanents sur douze mois, saisonniers et CEE selon l’activité habituelle. Les absences et remplacements imprévisibles ne sont pas inclus.</p>
+  {% if type_budget == 'alternatif' %}
+  <p>Les hypothèses et les reports s’appliquent à la copie de travail de l’exercice.</p>
+  {% else %}
   <p>Cette construction est volontaire. Vos budgets enregistrés restent consultables dans le tableau habituel. Le report ci-dessous préserve les saisies manuelles existantes et l’actualisé.</p>
+  {% endif %}
   <form method="get" class="bi-toolbar form-group">
+    {% if type_budget == 'alternatif' %}
+    <input type="hidden" name="type_budget" value="alternatif">
+    <label for="bi-year">Année</label>
+    <select id="bi-year" name="annee" class="form-select">
+      {% for a in annees_alternatives %}
+      <option value="{{ a }}" {% if a == annee %}selected{% endif %}>{{ a }}</option>
+      {% endfor %}
+    </select>
+    {% else %}
     <label for="bi-year">Année</label><input id="bi-year" name="annee" type="text" inputmode="numeric" pattern="[0-9]{4}" value="{{ annee }}" required>
+    {% endif %}
     <button class="btn btn-secondary" type="submit">Ouvrir</button>
   </form>
   <p id="bi-status" role="status" aria-live="polite">Chargement…</p>

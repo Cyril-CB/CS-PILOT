@@ -9,6 +9,8 @@ from database import get_db
 from utils import login_required
 from app_options import get_option_bool
 from sessions_securite import verifier_action
+from budget_alternatif import alternatif_existe, copier_alternatif
+from schema_budget_alternatif import TYPES_BUDGET, TYPES_INITIAUX
 from budget_calculs import (
     BudgetRefuse, appliquer_calculs, contexte_valide, donnees_reference, message_budget,
     montant as montant_budget, mois_arrete, parametres,
@@ -44,6 +46,7 @@ NOMS_MOIS = [
     '', 'Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin',
     'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'
 ]
+LIBELLES_BUDGET = {'initial': 'Initial', 'actualise': 'Actualisé', 'alternatif': 'Alternatif'}
 
 
 def _can_access_budget_previsionnel(profil):
@@ -210,16 +213,17 @@ def _compute_budget_previsionnel(conn, type_budget, annee, secteur_id=None, infl
     # le compte n'a aucune écriture FEC sur N-2..N (ex. compte tout neuf), donc
     # il n'entre jamais dans totals. On l'ajoute avec un historique à zéro.
     # En actualisé, un compte budgété à l'initial de la même année reste visible.
+    type_comparatif = 'initial' if type_budget == 'actualise' else type_budget
     if global_mode:
         lignes_manuelles = conn.execute('''
             SELECT DISTINCT compte_num FROM budget_prev_saisies
-            WHERE annee = ? AND type_budget IN ('initial', ?)
-        ''', (annee, type_budget)).fetchall()
+            WHERE annee = ? AND type_budget IN (?, ?)
+        ''', (annee, type_budget, type_comparatif)).fetchall()
     elif secteur_id:
         lignes_manuelles = conn.execute('''
             SELECT DISTINCT compte_num FROM budget_prev_saisies
-            WHERE annee = ? AND secteur_id = ? AND type_budget IN ('initial', ?)
-        ''', (annee, secteur_id, type_budget)).fetchall()
+            WHERE annee = ? AND secteur_id = ? AND type_budget IN (?, ?)
+        ''', (annee, secteur_id, type_budget, type_comparatif)).fetchall()
     else:
         lignes_manuelles = []
     comptes_manuels = set()
@@ -247,7 +251,7 @@ def _compute_budget_previsionnel(conn, type_budget, annee, secteur_id=None, infl
             m for month, m in monthly.get(compte, {}).get(annee, {}).items()
             if month <= last_month
         ), 2)
-        if type_budget == 'initial':
+        if type_budget in TYPES_INITIAUX:
             if nature == 'produits':
                 temp = n1
             elif is_salary:
@@ -345,6 +349,11 @@ def budget_previsionnel():
         # Présélection de l'année depuis la barre de recherche : ?annee=
         annee_param = request.args.get('annee', type=int)
         annee_selection = annee_param if annee_param in annees_traitement else now.year
+        annees_alternatives = []
+        if profil in ('directeur', 'comptable'):
+            annees_alternatives = [r['annee'] for r in conn.execute('SELECT annee FROM budget_alternatifs')]
+        alternatif_selectionne = (request.args.get('type_budget') == 'alternatif'
+                                  and annee_selection in annees_alternatives)
 
         annees_importees = conn.execute(
             'SELECT DISTINCT annee FROM bilan_fec_imports ORDER BY annee DESC'
@@ -358,6 +367,8 @@ def budget_previsionnel():
             'budget_previsionnel.html',
             annees_traitement=annees_traitement,
             annee_courante=annee_selection,
+            annees_alternatives=annees_alternatives,
+            alternatif_selectionne=alternatif_selectionne,
             secteurs=secteurs,
             secteur_id_defaut=secteur_id_defaut,
             annees_importees=[r['annee'] for r in annees_importees],
@@ -365,6 +376,37 @@ def budget_previsionnel():
             dernier_mois_courant_label=NOMS_MOIS[dernier_mois] if dernier_mois else '',
             profil=profil
         )
+    finally:
+        conn.close()
+
+
+@budget_bp.route('/budget-previsionnel/creer-alternatif', methods=['POST'])
+@login_required
+def creer_budget_alternatif():
+    if session.get('profil') not in ('directeur', 'comptable'):
+        return 'Accès non autorisé.', 403
+    annee = request.form.get('annee', type=int)
+    if annee is None or not 1900 <= annee <= 2200:
+        return 'Année de budget invalide.', 400
+    secteur_id = request.form.get('secteur_id', type=int)
+    conn = get_db()
+    try:
+        conn.execute('BEGIN IMMEDIATE')
+        refus = verifier_action(conn)
+        if refus is not None:
+            return refus
+        if session.get('profil') not in ('directeur', 'comptable'):
+            return 'Accès non autorisé.', 403
+        cree = copier_alternatif(conn, annee)
+        conn.commit()
+        if cree:
+            flash(f'Budget alternatif {annee} créé à partir de l’initial.', 'success')
+        return redirect(url_for('.budget_previsionnel', annee=annee, secteur_id=secteur_id,
+                                type_budget='alternatif'))
+    except sqlite3.Error:
+        conn.rollback()
+        flash('Création de la copie indisponible. Réessayez depuis le budget initial.', 'error')
+        return redirect(url_for('.budget_previsionnel', annee=annee, secteur_id=secteur_id))
     finally:
         conn.close()
 
@@ -412,7 +454,7 @@ def _budget_global(conn, type_budget, annee, inflation):
                          'commentaire': '', 'a_recalculer': False}
         if row['annee'] < annee:
             result[c][f'N-{annee - row["annee"]}'] += row['montant'] or 0
-        elif type_budget == 'initial' or any(row['mois'] <= m and _code_allowed(row['code_analytique'], c, a) for _, a, m in scopes):
+        elif type_budget in TYPES_INITIAUX or any(row['mois'] <= m and _code_allowed(row['code_analytique'], c, a) for _, a, m in scopes):
             result[c]['N'] += row['montant'] or 0
     if len(arretes) > 1:
         alerts.append('Les secteurs utilisent des mois d’arrêté différents. Harmonisez-les avant de présenter le budget global.')
@@ -450,7 +492,7 @@ def api_budget_parametres():
         typ = data['type_budget']
         p = parametres(conn, typ, annee, sid)
         mois = data.get('mois_arrete')
-        if typ == 'initial':
+        if typ in TYPES_INITIAUX:
             mois = 0
         if not isinstance(mois, int) or isinstance(mois, bool) or not 0 <= mois <= 12:
             raise BudgetRefuse('arrete_invalide')
@@ -654,14 +696,18 @@ def api_budget_previsionnel_donnees():
     inflation = request.args.get('inflation', type=float, default=0)
     global_mode = request.args.get('global') == '1'
 
-    if type_budget not in ['initial', 'actualise']:
+    if type_budget not in TYPES_BUDGET:
         return jsonify({'error': 'Type de budget invalide'}), 400
+    if type_budget == 'alternatif' and profil == 'responsable':
+        return jsonify({'error': 'Accès non autorisé'}), 403
     if not annee:
         return jsonify({'error': 'Année requise'}), 400
 
     conn = get_db()
     try:
         conn.execute('BEGIN')
+        if type_budget == 'alternatif' and not alternatif_existe(conn, annee):
+            return jsonify({'error': message_budget('alternatif_absent')}), 404
         if global_mode:
             if profil not in ['directeur', 'comptable']:
                 return jsonify({'error': 'Accès non autorisé'}), 403
@@ -721,7 +767,7 @@ def api_budget_previsionnel_save_line():
             temp = montant_budget(ligne.get('valeur_temp'), nullable=True)
             # Un effacement explicite dans l'initial concerne aussi l'ancienne
             # proposition temporaire ; une modification de commentaire ne suffit pas.
-            if typ == 'initial' and ligne.get('effacer_montant') is True and valeur is None:
+            if typ in TYPES_INITIAUX and ligne.get('effacer_montant') is True and valeur is None:
                 temp = None
             if row['mode'] in ('proportionnel', 'mensuel', 'taux_salaries') and valeur != row['def']:
                 raise BudgetRefuse('charges_pilotees' if row['mode'] == 'taux_salaries' else 'mode_manuel_requis')
@@ -833,7 +879,7 @@ def api_budget_prev_ajouter_compte():
     annee = data.get('annee')
     secteur_id = data.get('secteur_id')
     compte_num = (data.get('compte_num') or '').strip()
-    if type_budget not in ['initial', 'actualise']:
+    if type_budget not in TYPES_BUDGET:
         return jsonify({'error': 'Type de budget invalide'}), 400
     if not annee or not secteur_id or not compte_num:
         return jsonify({'error': 'Champs requis manquants'}), 400
@@ -841,13 +887,23 @@ def api_budget_prev_ajouter_compte():
         return jsonify({'error': 'Seuls les comptes de charges (6x) et de produits (7x) sont budgétables'}), 400
     conn = get_db()
     try:
+        conn.execute('BEGIN IMMEDIATE')
+        refus = verifier_action(conn)
+        if refus is not None:
+            return refus
+        if session.get('profil') not in ('directeur', 'comptable'):
+            return jsonify({'error': 'Accès non autorisé.'}), 403
+        annee, secteur_id = contexte_valide(conn, type_budget, annee, secteur_id)
         cur = conn.execute('''
             INSERT OR IGNORE INTO budget_prev_saisies
             (type_budget, annee, secteur_id, compte_num, valeur_def, updated_by, updated_at)
             VALUES (?, ?, ?, ?, NULL, ?, CURRENT_TIMESTAMP)
-        ''', (type_budget, int(annee), int(secteur_id), compte_num, user_id))
+        ''', (type_budget, annee, secteur_id, compte_num, user_id))
         conn.commit()
         return jsonify({'success': True, 'deja_present': cur.rowcount == 0})
+    except BudgetRefuse as exc:
+        conn.rollback()
+        return jsonify({'error': message_budget(exc.code)}), 409
     finally:
         conn.close()
 
@@ -865,7 +921,7 @@ def api_budget_prev_retirer_compte():
     annee = data.get('annee')
     secteur_id = data.get('secteur_id')
     compte_num = (data.get('compte_num') or '').strip()
-    if type_budget not in ['initial', 'actualise']:
+    if type_budget not in TYPES_BUDGET:
         return jsonify({'error': 'Type de budget invalide'}), 400
     if not annee or not secteur_id or not compte_num:
         return jsonify({'error': 'Champs requis manquants'}), 400
@@ -893,7 +949,7 @@ def api_budget_prev_retirer_compte():
         conn.close()
 
 
-def _comparatifs_pdf_initial(conn, annee, secteur_id, global_mode, rows):
+def _comparatifs_pdf_initial(conn, type_budget, annee, secteur_id, global_mode, rows):
     """Enrichit seulement le PDF, sans report ni recalcul des budgets passés."""
     lignes = {r['compte_num']: dict(r) for r in rows}
     secteurs = ([s['id'] for s in conn.execute('SELECT id FROM secteurs')]
@@ -905,7 +961,7 @@ def _comparatifs_pdf_initial(conn, annee, secteur_id, global_mode, rows):
             # Pour ce PDF seulement, remplacer les absences avant la somme :
             # le total de l'écran peut être None malgré des secteurs renseignés.
             for r in _compute_budget_previsionnel(
-                    conn, 'initial', annee, sid, comptes_seuls=True):
+                    conn, type_budget, annee, sid, comptes_seuls=True):
                 compte = r['compte_num']
                 initiaux_n[compte] = round(initiaux_n.get(compte, 0) + (r['def'] or 0), 2)
         comptes_enregistres = {r['compte_num'] for r in conn.execute('''
@@ -945,8 +1001,10 @@ def api_budget_previsionnel_export_pdf():
     secteur_id = request.args.get('secteur_id', type=int)
     inflation = request.args.get('inflation', type=float, default=0)
     global_mode = request.args.get('global') == '1'
-    if type_budget not in ('initial', 'actualise'):
+    if type_budget not in TYPES_BUDGET:
         return jsonify({'error': 'Type de budget invalide'}), 400
+    if type_budget == 'alternatif' and profil == 'responsable':
+        return jsonify({'error': 'Accès non autorisé'}), 403
     if not annee:
         return jsonify({'error': 'Année requise'}), 400
     if global_mode and profil not in ['directeur', 'comptable']:
@@ -956,6 +1014,9 @@ def api_budget_previsionnel_export_pdf():
 
     conn = get_db()
     try:
+        conn.execute('BEGIN')
+        if type_budget == 'alternatif' and not alternatif_existe(conn, annee):
+            return jsonify({'error': message_budget('alternatif_absent')}), 404
         if profil == 'responsable':
             user = conn.execute('SELECT secteur_id FROM users WHERE id = ?', (session.get('user_id'),)).fetchone()
             if not user or not user['secteur_id']:
@@ -980,8 +1041,8 @@ def api_budget_previsionnel_export_pdf():
         actualise = (type_budget == 'actualise')
         if not actualise:
             data['rows'] = _comparatifs_pdf_initial(
-                conn, annee, secteur_id, global_mode, data['rows'])
-        libelle_type = 'Actualisé' if actualise else 'Initial'
+                conn, type_budget, annee, secteur_id, global_mode, data['rows'])
+        libelle_type = LIBELLES_BUDGET[type_budget]
         titre = f"Budget {'global' if global_mode else 'secteur'} - {libelle_type} - {annee}"
         if secteur_id and not global_mode:
             secteur = conn.execute('SELECT nom FROM secteurs WHERE id = ?', (secteur_id,)).fetchone()
@@ -1006,14 +1067,14 @@ def api_budget_previsionnel_export_pdf():
         elif global_mode:
             colonnes_initial = ('pdf_n2', 'pdf_actualise_n1', 'pdf_initial_n')
             headers = ['Compte', 'Libellé', f'N-2\n{annee - 2}',
-                       f'N-1 actualisé\n{annee - 1}', f'Initial N\n{annee}']
+                       f'N-1 actualisé\n{annee - 1}', f'{libelle_type} N\n{annee}']
             largeurs = [2 * cm, 7.5 * cm, 3 * cm, 3 * cm, 3 * cm]
         else:
             colonnes_initial = ('pdf_n2', 'pdf_initial_n1', 'pdf_actualise_n1',
                                 'pdf_initial_n', 'pdf_ecart')
             headers = ['Compte', 'Libellé', f'N-2\n{annee - 2}',
                        f'N-1 initial\n{annee - 1}', f'N-1 actualisé\n{annee - 1}',
-                       f'Initial N\n{annee}', 'Différence\ninitial N - N-1']
+                       f'{libelle_type} N\n{annee}', f'Différence\n{libelle_type.lower()} N - N-1']
             largeurs = [1.8 * cm, 5.2 * cm, 2 * cm, 2.4 * cm, 2.6 * cm, 2.3 * cm, 2.7 * cm]
         if data.get('incomplet') or data.get('alertes'):
             elements.append(Paragraph('Budget en cours de construction — montants non saisis ou calculs à revoir.', styles['Normal']))
@@ -1187,14 +1248,15 @@ def api_budget_previsionnel_export_pdf():
             resultat_n = (None if charges_n is None or produits_n is None
                           else produits_n - charges_n)
             elements.append(Paragraph(
-                f"Résultat initial {annee} : " + (resultat_pdf(resultat_n) if resultat_n is not None else ''),
+                f"Résultat {libelle_type.lower()} {annee} : " + (resultat_pdf(resultat_n) if resultat_n is not None else ''),
                 styles['Heading3']
             ))
         doc.build(elements)
         pdf = buffer.getvalue()
         buffer.close()
         resp = current_app.response_class(pdf, mimetype='application/pdf')
-        resp.headers['Content-Disposition'] = f'attachment; filename=budget_previsionnel_{annee}.pdf'
+        fichier = 'budget_alternatif' if type_budget == 'alternatif' else 'budget_previsionnel'
+        resp.headers['Content-Disposition'] = f'attachment; filename={fichier}_{annee}.pdf'
         return resp
     finally:
         conn.close()
@@ -1699,10 +1761,14 @@ def api_ps_simulation_get():
     type_budget = request.args.get('type_budget', 'initial')
     if not compte_num or not annee or not secteur_id:
         return jsonify({'error': 'Compte, secteur et année requis'}), 400
-    if type_budget not in ('initial', 'actualise'):
+    if type_budget not in TYPES_BUDGET:
         return jsonify({'error': 'Type de budget invalide'}), 400
+    if type_budget == 'alternatif' and profil == 'responsable':
+        return jsonify({'error': 'Accès non autorisé'}), 403
     conn = get_db()
     try:
+        if type_budget == 'alternatif' and not alternatif_existe(conn, annee):
+            return jsonify({'error': message_budget('alternatif_absent')}), 404
         type_row = conn.execute(
             'SELECT type_ps FROM budget_ps_comptes WHERE compte_num = ?', (compte_num,)
         ).fetchone()
@@ -1749,7 +1815,7 @@ def api_ps_simulation_save():
 
     if not compte_num or not annee or not secteur_id:
         return jsonify({'error': 'Compte, secteur et année requis'}), 400
-    if type_budget not in ('initial', 'actualise'):
+    if type_budget not in TYPES_BUDGET:
         return jsonify({'error': 'Type de budget invalide'}), 400
     if type_ps not in PS_TYPES:
         return jsonify({'error': 'Type de PS invalide'}), 400
@@ -1758,6 +1824,13 @@ def api_ps_simulation_save():
         return jsonify({'error': 'Le simulateur PS est réservé aux comptes de produits 70x.'}), 400
     conn = get_db()
     try:
+        conn.execute('BEGIN IMMEDIATE')
+        refus = verifier_action(conn)
+        if refus is not None:
+            return refus
+        if session.get('profil') not in ('directeur', 'comptable'):
+            return jsonify({'error': 'Accès non autorisé.'}), 403
+        annee, secteur_id = contexte_valide(conn, type_budget, annee, secteur_id)
         # Le total reporté est recalculé côté serveur (source de vérité).
         if type_ps == 'eaje':
             computed = _compute_ps_eaje(donnees)
@@ -1799,6 +1872,12 @@ def api_ps_simulation_save():
 
         conn.commit()
         return jsonify({'success': True, 'total': total, 'reported': True, 'computed': computed})
+    except BudgetRefuse as exc:
+        conn.rollback()
+        return jsonify({'error': message_budget(exc.code)}), 409
+    except sqlite3.Error:
+        conn.rollback()
+        return jsonify({'error': 'Enregistrement indisponible. Rechargez le budget avant de réessayer.'}), 503
     finally:
         conn.close()
 
@@ -1849,8 +1928,8 @@ def _fiche_contexte(conn, compte_num, annee, secteur_id, type_budget='actualise'
 
     init_row = conn.execute('''
         SELECT valeur_def FROM budget_prev_saisies
-        WHERE type_budget = 'initial' AND annee = ? AND secteur_id = ? AND compte_num = ?
-    ''', (annee, secteur_id, compte_num)).fetchone()
+        WHERE type_budget = ? AND annee = ? AND secteur_id = ? AND compte_num = ?
+    ''', ('initial' if type_budget == 'actualise' else type_budget, annee, secteur_id, compte_num)).fetchone()
     budget_initial = float(init_row['valeur_def'] or 0) if init_row else 0.0
 
     return {
@@ -1917,9 +1996,11 @@ def _compute_fiche_travail(donnees, contexte):
     }
 
 
-def _fiche_commentaire_auto(computed, last_month):
+def _fiche_commentaire_auto(computed, last_month, type_budget):
     """Commentaire de traçabilité écrit sur le compte au report du total."""
     label = FICHE_METHODES.get(computed['methode'], computed['methode'])
+    if type_budget == 'alternatif' and computed['methode'] == 'solde_initial':
+        label = 'solde du budget alternatif'
     if last_month:
         base = f"Fiche : réel à fin {NOMS_MOIS[last_month].lower()} + {label}"
     else:
@@ -1942,8 +2023,10 @@ def api_fiche_travail_get():
     annee = request.args.get('annee', type=int)
     secteur_id = request.args.get('secteur_id', type=int)
     type_budget = request.args.get('type_budget', 'actualise')
-    if type_budget not in ('initial', 'actualise'):
+    if type_budget not in TYPES_BUDGET:
         return jsonify({'error': 'Type de budget invalide.'}), 400
+    if type_budget == 'alternatif' and profil == 'responsable':
+        return jsonify({'error': 'Accès non autorisé'}), 403
 
     conn = get_db()
     try:
@@ -1957,6 +2040,8 @@ def api_fiche_travail_get():
             secteur_id = user['secteur_id']
         if not compte_num or not annee or not secteur_id:
             return jsonify({'error': 'Compte, secteur et année requis'}), 400
+        if type_budget == 'alternatif' and not alternatif_existe(conn, annee):
+            return jsonify({'error': message_budget('alternatif_absent')}), 404
 
         contexte = _fiche_contexte(conn, compte_num, annee, secteur_id, type_budget)
         row = conn.execute('''
@@ -2014,7 +2099,7 @@ def api_fiche_travail_save():
         donnees = {}
     if not compte_num or not annee or not secteur_id:
         return jsonify({'error': 'Compte, secteur et année requis'}), 400
-    if type_budget not in ('initial', 'actualise'):
+    if type_budget not in TYPES_BUDGET:
         return jsonify({'error': 'Type de budget invalide.'}), 400
 
     conn = get_db()
@@ -2030,7 +2115,7 @@ def api_fiche_travail_save():
         contexte = _fiche_contexte(conn, compte_num, annee, secteur_id, type_budget)
         computed = _compute_fiche_travail(donnees, contexte)
         total = montant_budget(computed['total'])
-        commentaire = _fiche_commentaire_auto(computed, contexte['last_month'])
+        commentaire = _fiche_commentaire_auto(computed, contexte['last_month'], type_budget)
 
         conn.execute('''
             INSERT INTO budget_fiches_travail
@@ -2575,9 +2660,13 @@ def api_paie_simulation_get():
     type_budget = request.args.get('type_budget', 'initial')
     if not annee or not secteur_id:
         return jsonify({'error': 'Année et secteur requis'}), 400
+    if type_budget not in TYPES_BUDGET:
+        return jsonify({'error': 'Type de budget invalide.'}), 400
     conn = get_db()
     try:
         conn.execute('BEGIN')
+        if type_budget == 'alternatif' and not alternatif_existe(conn, annee):
+            return jsonify({'error': message_budget('alternatif_absent')}), 404
         row = conn.execute('''
             SELECT donnees, total, updated_at FROM budget_paie_simulations
             WHERE annee = ? AND secteur_id = ? AND type_budget = ?
@@ -2589,7 +2678,7 @@ def api_paie_simulation_get():
         except (ValueError, TypeError):
             donnees = None
         return jsonify({'found': True, 'donnees': donnees, 'total': row['total'],
-                        'reference_budget': reference_budget(conn, type_budget, annee, secteur_id) if type_budget == 'initial' else None,
+                        'reference_budget': reference_budget(conn, type_budget, annee, secteur_id) if type_budget in TYPES_INITIAUX else None,
                         'updated_at': row['updated_at']})
     finally:
         conn.close()
@@ -2598,21 +2687,22 @@ def api_paie_simulation_get():
 @budget_bp.route('/api/budget-previsionnel/paie-simulation/abandonner', methods=['POST'])
 @login_required
 def api_paie_simulation_abandonner():
-    """Abandon explicite de l'initial : conserve saisies, modes et commentaires."""
+    """Abandon explicite de la simulation : conserve saisies, modes et commentaires."""
     data = request.get_json() or {}
-    if not isinstance(data, dict) or data.get('type_budget') != 'initial' or data.get('confirmer') is not True:
-        return jsonify({'error': 'Confirmez l’abandon de la simulation du budget initial sélectionné.'}), 400
+    if not isinstance(data, dict) or data.get('type_budget') not in TYPES_INITIAUX or data.get('confirmer') is not True:
+        return jsonify({'error': 'Confirmez l’abandon de la simulation du budget sélectionné.'}), 400
     conn = get_db()
     try:
         refus = _budget_ecriture(conn, data)
         if refus is not None:
             return refus
-        annee, sid = contexte_valide(conn, 'initial', data.get('annee'), data.get('secteur_id'))
+        type_budget = data['type_budget']
+        annee, sid = contexte_valide(conn, type_budget, data.get('annee'), data.get('secteur_id'))
         # Ne pas déduire l'abandon du JSON, du total ou de montants vides.
         # Aucun recalcul ni restauration d'anciennes saisies : les valeurs
         # actuelles restent protégées jusqu'à leur modification explicite.
         conn.execute("""DELETE FROM budget_paie_simulations
-            WHERE type_budget='initial' AND annee=? AND secteur_id=?""", (annee, sid))
+            WHERE type_budget=? AND annee=? AND secteur_id=?""", (type_budget, annee, sid))
         conn.commit()
         return jsonify({'success': True})
     except BudgetRefuse as exc:
@@ -2646,7 +2736,7 @@ def api_paie_simulation_save():
         donnees = {}
     if not annee or not secteur_id:
         return jsonify({'error': 'Année et secteur requis'}), 400
-    if type_budget not in ('initial', 'actualise'):
+    if type_budget not in TYPES_BUDGET:
         return jsonify({'error': 'Type de budget invalide'}), 400
 
     conn = get_db()

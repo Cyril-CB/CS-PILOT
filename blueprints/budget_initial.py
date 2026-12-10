@@ -7,6 +7,8 @@ from flask import Blueprint, jsonify, render_template, request, session
 from database import get_db
 from utils import login_required
 from sessions_securite import verifier_action
+from budget_alternatif import alternatif_existe
+from schema_budget_alternatif import TYPES_INITIAUX
 from budget_initial import (
     InitialRefuse, message_initial, calculer, charger, enregistrer, preparer_report, reporter, serialisable,
 )
@@ -32,17 +34,25 @@ def _autorise():
     return session.get('profil') in ('directeur', 'comptable')
 
 
+def _verifier_type(conn, annee, type_budget):
+    if type_budget not in TYPES_INITIAUX:
+        raise InitialRefuse('type_budget_invalide')
+    if type_budget == 'alternatif' and not alternatif_existe(conn, annee):
+        raise InitialRefuse('alternatif_absent')
+    return type_budget
+
+
 def _comptes(conn):
     return [dict(r) for r in conn.execute(
         'SELECT compte_num, libelle FROM plan_comptable_general ORDER BY compte_num')]
 
 
-def _verifier_comptes(conn, annee, ligne):
+def _verifier_comptes(conn, annee, ligne, type_budget):
     """Filtrer les nouveaux choix sans bloquer la reprise des anciens comptes."""
     if not isinstance(ligne, dict) or not isinstance(ligne.get('donnees'), dict):
         raise InitialRefuse('ligne_invalide')
     d = ligne['donnees']
-    ancienne = next((l['donnees'] for l in charger(conn, annee)['lignes']
+    ancienne = next((l['donnees'] for l in charger(conn, annee, type_budget)['lignes']
                      if l['id'] == ligne.get('id')), {})
     codes = {r['compte_num'] for r in _comptes(conn)}
     nature, code = d.get('nature'), d.get('compte')
@@ -102,20 +112,20 @@ def alisfa():
         conn.close()
 
 
-def _contexte(conn, annee):
+def _contexte(conn, annee, type_budget):
     from blueprints.budget import _compute_budget_previsionnel
     secteurs = {str(r['id']): r['nom'] for r in conn.execute('SELECT id, nom FROM secteurs ORDER BY nom')}
     bases, charges = {}, {}
     for sid in secteurs:
-        rows = _compute_budget_previsionnel(conn, 'initial', annee, int(sid), comptes_seuls=True)
+        rows = _compute_budget_previsionnel(conn, type_budget, annee, int(sid), comptes_seuls=True)
         bases[sid] = next((r['compte_num'] for r in rows if r['compte_num'].startswith('641')), None)
         charges[sid] = next((r['compte_num'] for r in rows if r['compte_num'].startswith('645')), None)
     return secteurs, bases, charges
 
 
-def _calcul(conn, annee):
-    etat = charger(conn, annee)
-    secteurs, bases, charges = _contexte(conn, annee)
+def _calcul(conn, annee, type_budget='initial'):
+    etat = charger(conn, annee, type_budget)
+    secteurs, bases, charges = _contexte(conn, annee, type_budget)
     premier_645 = conn.execute("SELECT compte_num FROM plan_comptable_general WHERE compte_num LIKE '645%' ORDER BY compte_num LIMIT 1").fetchone()
     for sid in secteurs:
         # Garder aussi le compte d'une ancienne construction non encore reportée.
@@ -131,11 +141,17 @@ def _calcul(conn, annee):
 def construction():
     if not _autorise():
         return 'Accès non autorisé.', 403
+    conn = get_db()
     try:
         annee = _annee(request.args.get('annee', date.today().year))
+        type_budget = _verifier_type(conn, annee, request.args.get('type_budget', 'initial'))
+        annees = [r['annee'] for r in conn.execute('SELECT annee FROM budget_alternatifs ORDER BY annee DESC')]
+        return render_template('budget_initial.html', annee=annee, type_budget=type_budget,
+                               annees_alternatives=annees)
     except InitialRefuse as exc:
         return message_initial(exc.code), 400
-    return render_template('budget_initial.html', annee=annee)
+    finally:
+        conn.close()
 
 
 @budget_initial_bp.route('/api/budget-initial-detaille')
@@ -147,8 +163,9 @@ def donnees():
     try:
         conn.execute('BEGIN')
         annee = _annee(request.args.get('annee'))
-        etat, secteurs, bases, calcul = _calcul(conn, annee)
-        reports, reference = preparer_report(conn, annee, calcul)
+        type_budget = _verifier_type(conn, annee, request.args.get('type_budget', 'initial'))
+        etat, secteurs, bases, calcul = _calcul(conn, annee, type_budget)
+        reports, reference = preparer_report(conn, annee, calcul, type_budget)
         salaries = [dict(r) for r in conn.execute('SELECT id, nom, prenom, actif FROM users ORDER BY nom, prenom, id')]
         return jsonify(serialisable({**etat, 'secteurs': secteurs, 'premiers_641': bases,
                                      'salaries': salaries, 'comptes': _comptes(conn), 'calcul': calcul,
@@ -176,7 +193,8 @@ def sauvegarder():
         if not _autorise():
             return jsonify(error='Accès non autorisé.'), 403
         annee = _annee(d.get('annee'))
-        secteurs, _, _ = _contexte(conn, annee)
+        type_budget = _verifier_type(conn, annee, d.get('type_budget', 'initial'))
+        secteurs, _, _ = _contexte(conn, annee, type_budget)
         action = d.get('action')
         if action not in ('hypotheses', 'ligne', 'supprimer'):
             raise InitialRefuse('action_inconnue')
@@ -184,10 +202,10 @@ def sauvegarder():
         if kwargs[action] is None:
             raise InitialRefuse('saisie_manquante')
         if action == 'ligne':
-            _verifier_comptes(conn, annee, kwargs[action])
-        enregistrer(conn, annee, d.get('revision'), session['user_id'], secteurs, **kwargs)
+            _verifier_comptes(conn, annee, kwargs[action], type_budget)
+        enregistrer(conn, annee, d.get('revision'), session['user_id'], secteurs, type_budget=type_budget, **kwargs)
         # Refus atomique d'une ventilation incohérente, même si le client est modifié.
-        _calcul(conn, annee)
+        _calcul(conn, annee, type_budget)
         conn.commit()
         return jsonify(success=True)
     except InitialRefuse as exc:
@@ -217,8 +235,9 @@ def report():
         if not _autorise():
             return jsonify(error='Accès non autorisé.'), 403
         annee = _annee(d.get('annee'))
-        _, _, _, calcul = _calcul(conn, annee)
-        n = reporter(conn, annee, d.get('revision'), session['user_id'], calcul, d.get('reference_report'))
+        type_budget = _verifier_type(conn, annee, d.get('type_budget', 'initial'))
+        _, _, _, calcul = _calcul(conn, annee, type_budget)
+        n = reporter(conn, annee, d.get('revision'), session['user_id'], calcul, d.get('reference_report'), type_budget)
         conn.commit()
         return jsonify(success=True, reportes=n)
     except InitialRefuse as exc:

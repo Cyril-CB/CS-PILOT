@@ -2,9 +2,9 @@
 {% block title %}Budget prévisionnel - CS-PILOT{% endblock %}
 
 {% block content %}
-<p><a class="btn btn-secondary" href="{{ url_for('budget_suivi_bp.direct', annee=annee_courante) }}">Suivi en direct de l’initial figé</a></p>
+<p id="budgetLienSuivi" {% if alternatif_selectionne %}hidden{% endif %}><a class="btn btn-secondary" href="{{ url_for('budget_suivi_bp.direct', annee=annee_courante) }}">Suivi en direct de l’initial figé</a></p>
 {% if profil in ('directeur', 'comptable') %}
-<p><a class="btn btn-secondary" href="{{ url_for('budget_initial_bp.construction', annee=annee_courante) }}">Construire l’initial annuel détaillé</a></p>
+<p><a id="budgetLienConstruction" class="btn btn-secondary" href="{{ url_for('budget_initial_bp.construction', annee=annee_courante, type_budget='alternatif' if alternatif_selectionne else None) }}">{{ 'Construire le budget alternatif détaillé' if alternatif_selectionne else 'Construire l’initial annuel détaillé' }}</a></p>
 {% endif %}
 <style>
 .budget-prev-table { width: 100%; table-layout: fixed; }
@@ -249,7 +249,7 @@
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
         {% if profil in ['directeur', 'comptable'] %}
         <button class="btn btn-secondary" onclick="openAjoutCompte()">➕ Ajouter un compte au budget</button>
-        <button class="btn btn-secondary" onclick="openPsConfig()">⚙️ Paramétrer les comptes PS</button>
+        <button id="budgetParametrerPs" class="btn btn-secondary" onclick="openPsConfig()" {% if alternatif_selectionne %}style="display:none;"{% endif %}>⚙️ Paramétrer les comptes PS</button>
         {% endif %}
         <button class="btn btn-secondary" onclick="exporterPdf(false)">📄 Export PDF secteur</button>
         {% if profil in ['directeur', 'comptable'] %}
@@ -260,14 +260,17 @@
 
 <div style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;margin:16px 0;">
     <div class="form-group" style="margin:0;">
-        <label>Type de budget</label>
+        <label for="typeBudget">Type de budget</label>
         <select id="typeBudget" class="form-select" onchange="chargerBudget()">
             <option value="initial">Budget initial</option>
+            {% if profil in ('directeur', 'comptable') %}
+            <option id="budgetOptionAlternatif" value="alternatif" {% if alternatif_selectionne %}selected{% endif %} {% if annee_courante not in annees_alternatives %}hidden disabled{% endif %}>Budget alternatif</option>
+            {% endif %}
             <option value="actualise">Budget actualisé</option>
         </select>
     </div>
     <div class="form-group" style="margin:0;">
-        <label>Année du budget</label>
+        <label for="anneeBudget">Année du budget</label>
         <select id="anneeBudget" class="form-select" onchange="chargerBudget()">
             {% for a in annees_traitement %}
             <option value="{{ a }}" {% if a == annee_courante %}selected{% endif %}>{{ a }}</option>
@@ -275,7 +278,7 @@
         </select>
     </div>
     <div class="form-group" style="margin:0;">
-        <label>Secteur</label>
+        <label for="secteurBudget">Secteur</label>
         <select id="secteurBudget" class="form-select" onchange="chargerBudget()">
             {% for s in secteurs %}
             <option value="{{ s.id }}" {% if s.id == secteur_id_defaut %}selected{% endif %}>{{ s.nom }}</option>
@@ -283,9 +286,19 @@
         </select>
     </div>
     <div class="form-group" style="margin:0;">
-        <label>% inflation annuel (initial)</label>
+        <label for="inflation">% inflation annuel (initial)</label>
         <input id="inflation" class="form-control" type="number" step="0.1" value="2" onchange="chargerBudget()">
     </div>
+    {% if profil in ('directeur', 'comptable') %}
+    <form id="budgetFormAlternatif" method="post" action="{{ url_for('budget_bp.creer_budget_alternatif') }}"
+          data-annees="{{ annees_alternatives|join(',') }}" onsubmit="return preparerCopieBudget()"
+          {% if annee_courante in annees_alternatives %}hidden{% endif %}>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="annee" value="{{ annee_courante }}">
+        <input type="hidden" name="secteur_id" value="{{ secteur_id_defaut or '' }}">
+        <button type="submit" class="btn btn-secondary" id="budgetCreerAlternatif">Créer une copie alternative</button>
+    </form>
+    {% endif %}
 </div>
 
 <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
@@ -442,6 +455,7 @@ var globalLoading = 0;
 var budgetSaving = false;
 var budgetFetching = false;
 var budgetParametresEnregistres = '[]';
+const libellesBudget = {initial:'initial', actualise:'actualisé', alternatif:'alternatif'};
 
 function fmt(n){ return n === null || n === undefined ? '—' : Number(n).toLocaleString('fr-FR', {minimumFractionDigits:2, maximumFractionDigits:2}); }
 function escapeHtml(value){
@@ -471,6 +485,7 @@ function getParams(globalMode){
 
 function chargerBudget(){
     if (budgetSaving) return;
+    actualiserActionsBudget();
     const effacementEtat = document.getElementById('budgetEffacementEtat');
     if (effacementEtat) effacementEtat.textContent = '';
     closePaieSimulator(); closeFicheTravail(); closePsSimulator();
@@ -772,6 +787,38 @@ function getCurrentBudgetContext(){
         secteur_id: parseInt(document.getElementById('secteurBudget').value),
     };
 }
+function actualiserActionsBudget(){
+    const form = document.getElementById('budgetFormAlternatif');
+    if (!form) return;
+    const selection = document.getElementById('typeBudget');
+    const annee = document.getElementById('anneeBudget').value;
+    const existe = form.dataset.annees.split(',').includes(annee);
+    if (!existe && selection.value === 'alternatif') selection.value = 'initial';
+    const option = document.getElementById('budgetOptionAlternatif');
+    option.hidden = option.disabled = !existe;
+    form.hidden = selection.value !== 'initial' || existe;
+    form.elements.annee.value = annee;
+    form.elements.secteur_id.value = document.getElementById('secteurBudget').value;
+    const alternatif = selection.value === 'alternatif';
+    document.getElementById('budgetLienSuivi').hidden = alternatif;
+    document.getElementById('budgetParametrerPs').style.display = alternatif ? 'none' : '';
+    const lien = document.getElementById('budgetLienConstruction');
+    const destination = new URL(lien.href);
+    destination.searchParams.set('annee', annee);
+    if (alternatif) destination.searchParams.set('type_budget', 'alternatif');
+    else destination.searchParams.delete('type_budget');
+    lien.href = destination.href;
+    lien.textContent = alternatif ? 'Construire le budget alternatif détaillé' : 'Construire l’initial annuel détaillé';
+
+    const page = new URL(window.location.href);
+    if (alternatif || page.searchParams.has('type_budget')) {
+        page.searchParams.set('annee', annee);
+        page.searchParams.set('secteur_id', form.elements.secteur_id.value);
+        if (alternatif) page.searchParams.set('type_budget', 'alternatif');
+        else page.searchParams.delete('type_budget');
+        window.history.replaceState(window.history.state, '', page);
+    }
+}
 function marquerBudgetSale(){
     const dirty = Object.keys(budgetDirty).length > 0;
     ['typeBudget','anneeBudget','secteurBudget','inflation'].forEach(id => { document.getElementById(id).disabled = dirty || budgetSaving || budgetFetching; });
@@ -782,6 +829,8 @@ function marquerBudgetSale(){
     if (btn) btn.disabled = !dirty || budgetSaving || budgetFetching;
     const effacerBtn = document.getElementById('budgetEffacerMontants');
     if (effacerBtn) effacerBtn.disabled = budgetSaving || budgetFetching || !salaryMeta;
+    const copieBtn = document.getElementById('budgetCreerAlternatif');
+    if (copieBtn) copieBtn.disabled = budgetSaving || budgetFetching;
     const etat = document.getElementById('budgetSaveEtat');
     if (etat) etat.textContent = budgetSaving ? 'Enregistrement…' : budgetFetching ? 'Chargement…' : dirty ? 'Saisies non enregistrées' : '';
 }
@@ -799,6 +848,16 @@ function queueSave(compte, valeurDef, commentaire){
 function budgetSansSaisie(){
     if (budgetFetching) { alert('Attendez la fin du chargement du budget.'); return false; }
     if (budgetSaving || Object.keys(budgetDirty).length){ alert('Enregistrez ou annulez les saisies du tableau avant cette action.'); return false; }
+    return true;
+}
+function preparerCopieBudget(){
+    if (!budgetSansSaisie()) return false;
+    if (empreinteParametresBudget() !== budgetParametresEnregistres) {
+        alert('Enregistrez ou annulez les paramètres modifiés avant de créer la copie.');
+        return false;
+    }
+    budgetSaving = true;
+    marquerBudgetSale();
     return true;
 }
 async function budgetPost(url, payload){
@@ -833,7 +892,7 @@ async function effacerMontantsBudget(){
     }
     const ctx = getCurrentBudgetContext();
     const secteur = document.getElementById('secteurBudget').selectedOptions[0].textContent;
-    const type = ctx.type_budget === 'initial' ? 'initial' : 'actualisé';
+    const type = libellesBudget[ctx.type_budget];
     const portee = 'budget ' + type + ' — exercice ' + ctx.annee + ' — secteur « ' + secteur + ' »';
     if (!confirm('Effacer tous les montants du ' + portee + ' ?\n\n' +
         'Les montants définitifs et temporaires de tous les comptes de ce périmètre, y compris derrière « Non renseigné », seront effacés et enregistrés immédiatement.\n' +
@@ -886,7 +945,7 @@ function saveBudgetParametres(){
     const modes = {};
     document.querySelectorAll('[data-budget-mode]').forEach(el => { modes[el.dataset.budgetMode] = el.value; });
     return budgetPost('/api/budget-previsionnel/parametres', {
-        mois_arrete: ctx.type_budget === 'initial' ? 0 : Number(mois.value),
+        mois_arrete: mois ? Number(mois.value) : 0,
         annee_reference: annee ? Number(annee) : null,
         confirmer_reference_complete: document.getElementById('budgetReferenceComplete').checked,
         modes: modes
@@ -1035,7 +1094,7 @@ function openAjoutCompte(){
     if (ctxEl){
         var sel = document.getElementById('secteurBudget');
         var secteurNom = (sel && sel.selectedIndex >= 0) ? sel.options[sel.selectedIndex].text : '';
-        var type = document.getElementById('typeBudget').value === 'actualise' ? 'actualisé' : 'initial';
+        var type = libellesBudget[document.getElementById('typeBudget').value];
         ctxEl.textContent = type + ' ' + document.getElementById('anneeBudget').value +
             ' du secteur « ' + secteurNom + ' »';
     }
@@ -1127,7 +1186,8 @@ function openPsSimulator(compteNum){
     psSim = {compte: compteNum, type_ps: type, libelle: libelle, ctx: ctx, state: null, alshCtx: null};
     var instance = psSim;
     document.getElementById('psSimTitle').textContent =
-        psSimTitle(type) + ' — ' + compteNum + (libelle ? ' (' + libelle + ')' : '');
+        psSimTitle(type) + ' — ' + compteNum + (libelle ? ' (' + libelle + ')' : '') +
+        (ctx.type_budget === 'alternatif' ? ' — budget alternatif' : '');
     if (type === 'eaje'){
         fetchPsSimulation().then(function(saved){
             if (psSim !== instance) return;
@@ -1830,7 +1890,7 @@ function openFicheTravail(compteNum){
     const instance = ficheSim;
     document.getElementById('ficheTitle').textContent =
         'Fiche de travail — ' + compteNum + (ficheSim.libelle ? ' (' + ficheSim.libelle + ')' : '') +
-        ' — budget ' + ctx.type_budget + ' ' + ctx.annee;
+        ' — budget ' + libellesBudget[ctx.type_budget] + ' ' + ctx.annee;
     var url = '/api/budget-previsionnel/fiche-travail?compte_num=' + encodeURIComponent(compteNum) +
         '&annee=' + ctx.annee + '&secteur_id=' + ctx.secteur_id + '&type_budget=' + encodeURIComponent(ctx.type_budget);
     fetch(url).then(r => r.json()).then(function(d){
@@ -1891,6 +1951,9 @@ function computeFicheClient(){
             total_ajustements: totalAjust, total: totalReel + totalPrevu + totalAjust};
 }
 
+function typeReferenceFiche(){
+    return ficheSim.ctx.type_budget === 'alternatif' ? 'alternatif' : 'initial';
+}
 function renderFicheTravail(){
     var cx = ficheSim.contexte, st = ficheSim.state;
     var lastMonth = cx.last_month || 0;
@@ -1903,14 +1966,15 @@ function renderFicheTravail(){
             ? 'Réel comptabilisé jusqu\'à <strong>fin ' + escapeHtml(cx.last_month_label || '') + '</strong> (verrouillé). '
             : 'Aucun réel importé pour l\'année : toute l\'année est projetée. ') +
         'Modifier un mois projeté bascule automatiquement en « Saisie mensuelle ».<br>' +
-        'Budget initial du compte : <strong>' + fmt(cx.budget_initial) + ' €</strong> · Réalisé N-1 : ' + fmt(totN1) +
+        'Budget ' + typeReferenceFiche() + ' du compte : <strong>' + fmt(cx.budget_initial) + ' €</strong> · Réalisé N-1 : ' + fmt(totN1) +
         ' € · Réalisé N-2 : ' + fmt(totN2) + ' €</div>';
 
     html += '<div class="ps-params" style="align-items:center;gap:12px;">' +
         '<div class="ps-field" style="margin:0;"><label>Méthode de projection</label>' +
         '<select class="ps-input" id="ficheMethode" style="text-align:left;min-width:230px;"' + dis + '>' +
         Object.keys(FICHE_METHODES_JS).map(function(k){
-            return '<option value="' + k + '"' + (st.methode === k ? ' selected' : '') + '>' + FICHE_METHODES_JS[k] + '</option>';
+            const libelle = FICHE_METHODES_JS[k].replace('budget initial', 'budget ' + typeReferenceFiche());
+            return '<option value="' + k + '"' + (st.methode === k ? ' selected' : '') + '>' + libelle + '</option>';
         }).join('') + '</select></div>' +
         '<div id="ficheMethodeHint" style="font-size:.78rem;color:var(--text-muted);flex:1;min-width:200px;"></div></div>';
 
@@ -2053,7 +2117,8 @@ function recomputeFiche(){
     psSet('fiche-syn-ajust', fmt(c.total_ajustements) + ' €');
     psSet('fiche-syn-total', fmt(c.total) + ' €');
     var hint = document.getElementById('ficheMethodeHint');
-    if (hint) hint.textContent = FICHE_METHODES_HINTS[st.methode] || '';
+    if (hint) hint.textContent = (FICHE_METHODES_HINTS[st.methode] || '')
+        .replace('budget initial', 'budget ' + typeReferenceFiche());
 }
 
 function saveFicheTravail(){
@@ -2084,7 +2149,7 @@ function openPaieSimulator(compteNum){
     paieSim = {ctx: ctx, compte: compteNum, state: null, context: null};
     const instance = paieSim;
     document.getElementById('paieSimTitle').textContent =
-        'Simulateur de paie — ' + (ctx.type_budget === 'actualise' ? 'budget actualisé' : 'budget initial') +
+        'Simulateur de paie — budget ' + libellesBudget[ctx.type_budget] +
         ' ' + ctx.annee + ' — compte ' + compteNum;
     var curl = '/api/budget-previsionnel/paie-context?annee=' + ctx.annee + '&secteur_id=' + ctx.secteur_id +
         '&compte_num=' + encodeURIComponent(compteNum) + '&type_budget=' + encodeURIComponent(ctx.type_budget);
@@ -2480,14 +2545,14 @@ function recomputePaie(){
     document.getElementById('paieReporter').disabled = !!(charges && charges.erreur);
 }
 function paieAbandonButton(){
-    return paieSim && paieSim.ctx.type_budget === 'initial' && paieSim.saved && paieSim.saved.found
+    return paieSim && paieSim.ctx.type_budget !== 'actualise' && paieSim.saved && paieSim.saved.found
         ? '<button id="paieAbandonner" class="btn btn-danger" type="button" onclick="abandonnerPaieSimulator()">Abandonner cette simulation</button>' : '';
 }
 async function abandonnerPaieSimulator(){
     const instance = paieSim;
     if (!instance || instance.abandonBusy || !instance.saved || !instance.saved.found) return;
     const secteur = document.getElementById('secteurBudget').selectedOptions[0].textContent;
-    if (!confirm('Abandonner la simulation de paie du budget initial ' + instance.ctx.annee + ' — ' + secteur + ' ?\n' +
+    if (!confirm('Abandonner la simulation de paie du budget ' + libellesBudget[instance.ctx.type_budget] + ' ' + instance.ctx.annee + ' — ' + secteur + ' ?\n' +
         'La simulation enregistrée et ses taux individuels seront supprimés. Les montants déjà reportés, commentaires et modes de calcul seront conservés ; les modes précédents reprendront effet. Aucun montant antérieur ne sera restauré.\n' +
         'Pour libérer un montant encore renseigné, videz-le ensuite et enregistrez le tableau (en mode manuel si nécessaire). Les autres secteurs, exercices et budgets actualisés restent inchangés.')) return;
     instance.abandonBusy = true;

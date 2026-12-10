@@ -191,7 +191,7 @@ def test_actualise_2026_recalcul_simulation_pdf_apres_migration_et_report(cadre,
     # Reconstituer le schéma précédent sur cette seule base synthétique.
     for table in ('budget_initial_reports', 'budget_initial_lignes', 'budget_initial_hypotheses'):
         db.execute('DROP TABLE ' + table)
-    db.execute("DELETE FROM schema_migrations WHERE version='0077'")
+    db.execute("DELETE FROM schema_migrations WHERE version IN ('0077', '0094')")
     db.commit()
     tables = [r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT IN ('schema_migrations','schema_migrations_tentatives','sqlite_sequence') ORDER BY name")]
     avant = {t: [tuple(r) for r in db.execute('SELECT * FROM "' + t + '"')] for t in tables}

@@ -218,7 +218,8 @@
         return r.json();
     }
     async function load() {
-        const r = await fetch(root.dataset.lecture+'?annee='+root.dataset.annee);
+        const scope = new URLSearchParams({annee: root.dataset.annee, type_budget: root.dataset.typeBudget});
+        const r = await fetch(root.dataset.lecture+'?'+scope);
         const d = await responseData(r);
         if (!r.ok) throw new Error(d.error || 'Chargement impossible.');
         state = d; render();
@@ -229,7 +230,7 @@
         const controls=[...root.querySelectorAll('button,input,textarea,select')];
         const disabled=controls.map(c=>c.disabled); controls.forEach(c=>{c.disabled=true;});
         try {
-            const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':document.querySelector('meta[name="csrf-token"]').content},body:JSON.stringify({annee:Number(root.dataset.annee),revision:state.revision,...payload})});
+            const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':document.querySelector('meta[name="csrf-token"]').content},body:JSON.stringify({annee:Number(root.dataset.annee),type_budget:root.dataset.typeBudget,revision:state.revision,...payload})});
             const data=await responseData(r); if (!r.ok) throw new Error(data.error || 'Enregistrement refusé.');
             await load(); status(data.reportes !== undefined ? data.reportes+' compte(s) reporté(s). Vérifiez les comptes conservés avant le PDF.' : 'Enregistré et recalculé.'); return true;
         } catch(e) { status(e.message || 'Échec de connexion. Vos saisies restent affichées ; rechargez avant de réessayer.',true); return false; }

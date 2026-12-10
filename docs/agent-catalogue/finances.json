@@ -4,16 +4,18 @@
   "features": [
     {
       "id": "finances.budget_previsionnel",
-      "title": "Budget initial, actualisé et consolidation",
+      "title": "Budget initial, alternatif, actualisé et consolidation",
       "purpose": "Construire un budget par compte général, année et secteur puis consolider les secteurs avec des références de calcul explicites.",
       "example_requests": [
         "Budget prévisionnel du secteur famille",
         "Actualiser le budget à fin septembre",
         "Comparer budget initial et actualisé",
+        "Créer une copie de travail du budget initial pour le CA",
         "Recalculer les charges patronales du secteur"
       ],
       "capabilities": [
         "Budgets initial et actualisé distincts, comparaison avec réalisé BI N/N-1/N-2 ; comptes 6/7, propositions, montants enregistrés et commentaires.",
+        "Une copie alternative modifiable par exercice reprend les saisies, paramètres, modes, fiches, simulations et construction détaillée enregistrés dans l’initial de tous les secteurs. PDF secteur et global identifiés comme alternatifs.",
         "Hors comptes 63/64, proposition initiale : produits N-1, charges sur N s’il est non nul sinon N-1 avec taux d’inflation saisi ; actualisé : réel à l’arrêté + mois restants de N-1, sauf proposition déjà enregistrée.",
         "Rattachement sectoriel via comptes analytiques et budget_prev_config_codes ; gestion API de ce complément de correspondances.",
         "Arrêté explicite du réalisé, année antérieure de référence et confirmation de sa complétude liée à l’empreinte des données et du périmètre.",
@@ -23,10 +25,11 @@
         "Le PDF initial global affiche le réalisé N-2, le budget actualisé N-1 et le budget initial N. Le PDF initial par secteur présente aussi le budget initial N-1 et l’écart entre les deux budgets initiaux. Les années figurent dans les en-têtes et les comptes présents seulement dans un budget N-1 restent visibles.",
         "Construction volontaire détaillée de l’initial annuel, accessible à la direction et à la comptabilité ; rapprochement et report explicite des seuls comptes libres ou précédemment reportés et restés inchangés.",
         "Vider explicitement un montant du budget initial, ou utiliser Effacer le montant même sur un champ déjà vide, efface aussi sa valeur temporaire à l’enregistrement ; un commentaire seul, un zéro saisi ou un budget actualisé ne déclenche pas cet effacement. Après rechargement, les éditions de l’initial conservent le temporaire réellement enregistré, distinct de la proposition calculée affichée.",
-        "Effacer tous les montants définitifs et temporaires du secteur, exercice et type sélectionnés (initial ou actualisé), y compris les résidus derrière Non renseigné, après confirmation et avec enregistrement atomique immédiat ; commentaires, simulations et modes conservés."
+        "Effacer tous les montants définitifs et temporaires du secteur, exercice et type sélectionnés, y compris les résidus derrière Non renseigné, après confirmation et avec enregistrement atomique immédiat ; commentaires, simulations et modes conservés."
       ],
       "entry_points": [
         "budget_bp.budget_previsionnel",
+        "budget_bp.creer_budget_alternatif",
         "budget_bp.api_budget_parametres",
         "budget_bp.api_budget_recalculer",
         "budget_bp.api_budget_previsionnel_detail",
@@ -45,6 +48,9 @@
           "blueprints/budget.py"
         ],
         "service_files": [
+          "budget_alternatif.py",
+          "schema_budget_alternatif.py",
+          "migrations/0094_budget_initial_alternatif.py",
           "budget_calculs.py",
           "budget_charges.py"
         ],
@@ -52,6 +58,7 @@
           "templates/budget_previsionnel.html"
         ],
         "tables": [
+          "budget_alternatifs",
           "budget_prev_saisies",
           "budget_prev_config_codes",
           "budget_parametres",
@@ -67,6 +74,7 @@
         ],
         "tests": [
           "tests/test_budget.py",
+          "tests/test_budget_alternatif.py",
           "tests/test_budget_pdf_initial.py",
           "tests/test_budget_regles.py",
           "tests/test_budget_taux_charges.py",
@@ -79,7 +87,7 @@
         ]
       },
       "access": {
-        "summary": "Directeur/comptable : lecture globale et sectorielle, configuration, saisies et recalculs. Responsable : lecture si option autorisée ; secteur forcé en base dans les données, détail, PDF et fiches de travail, sans consolidation globale ni écriture.",
+        "summary": "Direction et comptabilité gèrent les budgets sectoriels et globaux ainsi que la copie alternative. Les responsables peuvent consulter l’initial et l’actualisé de leur secteur si l’option est active.",
         "scope": "Type de budget × année × secteur ; consolidation tous secteurs pour directeur/comptable.",
         "conditions": [
           "budget_previsionnel_responsable_autorise contrôle l’accès responsable.",
@@ -95,6 +103,7 @@
       },
       "invariants": [
         "Aucun arrêté ou exercice complet n’est inféré automatiquement ; un réimport ou changement de périmètre peut invalider la confirmation.",
+        "La création de la copie est atomique et réutilise la version existante lors d’un nouvel appel. Le figement, le suivi et la colonne comparative de l’actualisé se réfèrent à l’initial officiel.",
         "Les montants manquants restent distincts de zéro et rendent les totaux concernés inconnus ; un calcul indisponible conserve la valeur enregistrée.",
         "Les comptes 63/64 restent manuels par défaut ; aucun compte nouveau n’est implicitement lié au brut.",
         "Compléments 641 proportionnels : ratio au premier 641 ; autres charges proportionnelles : ratio annuel au total des 641. Actualisé : réel à l’arrêté + projection de la seule période restante.",
@@ -119,7 +128,7 @@
       ],
       "limitations": [
         "L’affichage de la page propose N-3 à N+3.",
-        "La référence de page et la transaction renforcée ne sont pas communes à toutes les API historiques : vérifier notamment ajout de compte et simulation PS avant de généraliser un mécanisme d’édition.",
+        "L’ajout de compte et la simulation PS vérifient la session sous transaction et utilisent le périmètre demandé sans référence signée du tableau.",
         "Les sous-totaux PDF sont libellés « Sous-total 60xxxx » : le dépôt ne stocke pas les intitulés du plan comptable à deux chiffres et n’en invente aucun."
       ]
     },
@@ -171,7 +180,7 @@
         ]
       },
       "access": {
-        "summary": "Lecture direction/comptabilité et responsable si option active, avec secteur du responsable forcé. Écriture réservée à direction/comptabilité et contrôlée sous transaction.",
+        "summary": "La direction et la comptabilité peuvent consulter et enregistrer les fiches des trois types de budget. Si l’option est active, les responsables peuvent lire celles de l’initial et de l’actualisé dans leur propre secteur.",
         "scope": "Compte × année × secteur × type de budget.",
         "conditions": [
           "budget_previsionnel_responsable_autorise pour la lecture responsable.",
@@ -188,6 +197,7 @@
       "invariants": [
         "Le montant reçu du navigateur ne fait pas autorité : le serveur calcule le réel, le reste et les ajustements.",
         "Le même arrêté explicite s’applique au tableau et à la fiche.",
+        "La fiche alternative utilise les saisies et les paramètres de sa copie de travail.",
         "Une ancienne page ne peut pas écraser silencieusement des données ayant changé."
       ],
       "extension_points": [
@@ -216,10 +226,10 @@
         "Scénarios de pesée, nouvelle pesée, ancienneté, nouvelle ancienneté, compétences, nouvelles compétences, maintien et temps hebdomadaire ; paramètres socle annuel, valeur du point et temps plein.",
         "Ajouts fictifs CDI par mois d’embauche et CDD par mois de début/fin ; aucune création de contrat ou de salarié RH.",
         "Coût collectif CEE par nombre d’animateurs le mercredi/en vacances × jours du calendrier × forfait journalier, avec fermetures saisies.",
-        "Initial : projection annuelle ; actualisé : réalisé du premier 641 jusqu’à l’arrêté + seuls mois restants.",
+        "Projection annuelle pour l’initial et l’alternatif. L’actualisé reprend le réalisé du premier 641 jusqu’à l’arrêté et projette les mois restants.",
         "Option désactivée par défaut : taux de charges par salarié/ajout et taux CEE global ; moyenne pondérée appliquée au brut global de tous les 641, compléments compris.",
         "Sauvegarde du scénario JSON et report du brut sur le premier 641 ; avec taux activés, report unique des charges sur le premier 645 et pilotage des 645 à 648.",
-        "Abandon explicite et confirmé de la simulation de paie du budget initial pour une année et un secteur : supprime la simulation et ses taux individuels, conserve les montants reportés, commentaires et modes ; aucun recalcul ni restauration automatique."
+        "L’abandon confirmé de la simulation de paie de l’initial ou de l’alternatif supprime la simulation et ses taux individuels dans le périmètre sélectionné. Les montants reportés, commentaires et modes sont conservés."
       ],
       "entry_points": [
         "budget_bp.api_paie_context",
@@ -356,7 +366,7 @@
         "docs": []
       },
       "access": {
-        "summary": "Modification des paramètres/simulations réservée à direction/comptabilité. Les GET de liste, calendrier et simulation acceptent aussi responsable si option active. GET simulation utilise le secteur_id demandé sans le remplacer par celui du responsable ; voir limitation.",
+        "summary": "La direction et la comptabilité gèrent les paramètres et les simulations, y compris celles de l’alternatif. Si l’option est active, les responsables accèdent aussi aux listes, calendriers et simulations de l’initial et de l’actualisé selon les limites décrites ci-dessous.",
         "scope": "Simulation par compte × année × secteur × type de budget ; correspondance compte/type PS partagée.",
         "conditions": [
           "budget_previsionnel_responsable_autorise contrôle les GET pour responsable.",
@@ -1472,7 +1482,7 @@
     },
     {
       "id": "finances.budget_initial_detaille",
-      "title": "Construction détaillée de l’initial annuel (lot 1)",
+      "title": "Construction détaillée de l’initial annuel et de sa copie alternative",
       "purpose": "Fiabiliser l’initial en fonctionnement normal, identifier les postes et hypothèses, expliquer et ventiler les calculs avant un report contrôlé.",
       "example_requests": [
         "Construire le budget initial annuel",
@@ -1492,7 +1502,7 @@
         "Choix dans le plan général : 641 salaires/compléments, 6 hors 63/64 dépenses, 7 financements ; contrôle serveur et reprise des anciens comptes.",
         "Copie ALISFA ponctuelle depuis le salarié et son dernier contrat hors CEE couvrant l’année ; valeurs modifiables, ajustements conservés à la reprise, aucune écriture RH.",
         "Source et justification visibles mais facultatives, y compris source des taux ; leur absence seule ne bloque ni sauvegarde ni report.",
-        "Parcours vers la vérification et le gel annuel puis le suivi en direct (lot 2), sans conversion de l’actualisé."
+        "Rapprochement et report vers le tableau de la version sélectionnée. L’initial officiel donne accès au gel annuel et au suivi en direct."
       ],
       "entry_points": [
         "budget_initial_bp.construction",
@@ -1543,7 +1553,7 @@
       },
       "access": {
         "summary": "Lecture et écriture de la construction intersectorielle nominative réservées à directeur et comptable ; session et profil revérifiés sous verrou avant chaque écriture. Les autres profils gardent leurs accès existants au tableau budgétaire.",
-        "scope": "Année, ensemble des secteurs ; les reports concernent exclusivement le type initial.",
+        "scope": "Exercice et version de l’initial, pour l’ensemble des secteurs.",
         "conditions": [
           "Authentification et CSRF obligatoires.",
           "Saisie d’une référence annuelle complète comparable pour les modes proportionnels et les taux individuels."
@@ -1558,8 +1568,8 @@
       "invariants": [
         "Aucune conversion des budgets existants, aucune écriture dans l’actualisé ou les fiches RH. Les erreurs des routes de construction sont traduites depuis une liste fermée de codes, sans publication du contenu des exceptions.",
         "Un ancien montant manuel, y compris zéro, n’est pas écrasé par un report.",
-        "Les anciens endpoints, simulations, commentaires et PDF restent inchangés.",
-        "Les futurs liens restent inactifs ; aucun gel versionné ni suivi en direct.",
+        "Les reports utilisent les montants, modes et simulations de la version sélectionnée.",
+        "Le gel et le suivi en direct prennent l’initial officiel pour référence.",
         "Un compte propriétaire d’une simulation de paie ou PS de l’initial reste protégé même à montant identique au dernier report ou si le contenu de la simulation est nul/malformé ; la suppression d’un secteur ayant un report est refusée pour préserver son historique.",
         "Une simulation conservée bloque son compte même si les montants ont été vidés ; le message guide vers son abandon explicite dans le simulateur de paie du secteur."
       ],
@@ -1676,6 +1686,7 @@
         ]
       },
       "invariants": [
+        "Seul l’initial officiel peut servir de référence figée.",
         "Aucun effet rétroactif des données RH/paramètres sur un gel ; aucune conversion des actualisés.",
         "Une correction ne déplace pas silencieusement la référence ; anciennes versions et PDF préservés.",
         "Vide reste inconnu. Dans l’état mensuel et son PDF, un ajustement actif sans montant rend la projection, le reste prévu et l’écart du compte et des totaux concernés indéterminés. Charge négative, recette positive, différence seulement pour un élément prévu.",

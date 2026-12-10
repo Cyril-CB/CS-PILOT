@@ -8,8 +8,9 @@ son secteur.
 
 Depuis l’initial détaillé ou le budget prévisionnel, ouvrir **Vérifier et figer
 l’initial**, choisir l’exercice et contrôler tous les secteurs et comptes.
-Le gel reprend **les définitifs enregistrés**, une fois, sans report ni recalcul
-implicite. L’écran montre proposition, retenu, divergences et manuels conservés.
+Le gel reprend **les définitifs enregistrés de l’initial officiel**, une fois,
+sans report ni recalcul implicite. L’écran montre proposition, retenu, divergences
+et manuels conservés.
 Les montants manquants, calculs à actualiser et lignes de construction à revoir
 bloquent le gel. Un secteur vide doit recevoir ses comptes vérifiés, avec des
 zéros explicites si nécessaire. Un compte non pertinent peut être retiré dans

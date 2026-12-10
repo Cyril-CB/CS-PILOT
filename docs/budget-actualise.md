@@ -11,6 +11,25 @@ Les paramètres sont propres à ce triplet : un réglage ne modifie pas les autr
 secteurs ni les budgets d'autres années. Tous les numéros de comptes viennent
 des données du centre ; aucun compte de cotisation précis n'est imposé.
 
+## Préparer une autre option pour le CA
+
+Dans **Budget prévisionnel**, sélectionner **Budget initial** et l’exercice,
+puis **Créer une copie alternative**. La direction et la comptabilité peuvent
+retrouver cette copie dans le sélecteur **Type de budget**, sous **Budget
+alternatif**.
+
+La copie reprend les montants, commentaires, paramètres, modes de calcul,
+fiches, simulations et données de construction détaillée enregistrés pour tous
+les secteurs de l’exercice. Les calculs s’appuient sur les mêmes données
+comptables importées et les mêmes référentiels. Une seule copie est disponible
+par exercice. Si elle existe déjà, la création ouvre la copie enregistrée avec
+ses modifications.
+
+Le tableau, les simulations et la construction détaillée enregistrent les
+ajustements dans la version sélectionnée. Les PDF du secteur et du budget général
+portent la mention **Alternatif**. Le figement et le suivi budgétaire utilisent
+exclusivement l’initial officiel.
+
 ## Choisir le réalisé et la référence annuelle
 
 Dans « Référence annuelle, arrêté du réalisé et modes des comptes 63/64 » :
