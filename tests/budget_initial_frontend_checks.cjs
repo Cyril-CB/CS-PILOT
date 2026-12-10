@@ -32,8 +32,12 @@ const substitutions = {
     "url_for('budget_initial_bp.sauvegarder')": '/api/budget-initial-detaille/enregistrer',
     "url_for('budget_initial_bp.report')": '/api/budget-initial-detaille/reporter',
     "url_for('budget_bp.budget_previsionnel', annee=annee)": '/budget-previsionnel?annee=2026',
+    "url_for('budget_bp.budget_previsionnel', annee=annee, type_budget='alternatif')": '/budget-previsionnel?annee=2026&type_budget=alternatif',
+    "url_for('budget_suivi_bp.gel', annee=annee)": '/budget/gel?annee=2026',
     "url_for('budget_initial_bp.alisfa')": '/api/budget-initial-detaille/alisfa',
     annee: '2026',
+    a: '2026',
+    type_budget: 'initial',
 };
 let content = fs.readFileSync(path.join(root,'templates/budget_initial.html'),'utf8').split('{% block content %}')[1].split('{% endblock %}')[0];
 content = content.replace(/{{\s*(.*?)\s*}}/g, (_,key) => {assert.ok(key in substitutions,key); return substitutions[key];});

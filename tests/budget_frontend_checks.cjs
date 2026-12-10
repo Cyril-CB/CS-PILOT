@@ -17,7 +17,8 @@ function element(id) {
 }
 const fields = [element('tableInput')];
 const context = vm.createContext({console, alert(){}, fetch(){return new Promise(()=>{})},
-  document:{getElementById:element, querySelectorAll(){return fields}, addEventListener(){}, body:{appendChild(){}}}});
+  document:{getElementById(id){return id === 'budgetFormAlternatif' ? null : element(id);},
+    querySelectorAll(){return fields}, addEventListener(){}, body:{appendChild(){}}}});
 vm.runInContext(source, context);
 element('typeBudget').value = 'actualise';
 element('anneeBudget').value = '2026';

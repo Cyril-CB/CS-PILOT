@@ -75,6 +75,8 @@ def _versions(conn, annee):
 def gel():
     if not _gestion():
         abort(403)
+    if request.args.get('type_budget', 'initial') != 'initial' or request.form.get('type_budget', 'initial') != 'initial':
+        abort(400, description='Seul le budget initial peut être figé.')
     annee = _annee()
     conn = get_db()
     try:

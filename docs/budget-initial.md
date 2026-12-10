@@ -2,8 +2,10 @@
 
 Depuis **Budget prévisionnel**, la direction ou la comptabilité ouvre
 **Construire l’initial annuel détaillé** et choisit l’année. Cette construction
-porte uniquement sur l’initial, en fonctionnement normal. Elle ne reprend pas
-automatiquement les budgets ni les simulations déjà enregistrés.
+prévoit le fonctionnement normal à partir de ses propres lignes et hypothèses.
+Dans un budget alternatif, **Construire le budget alternatif détaillé** ouvre la copie des hypothèses et des
+lignes de l’exercice. Le rapprochement et les reports utilisent la version
+sélectionnée. [Créer la copie alternative](budget-actualise.md#préparer-une-autre-option-pour-le-ca)
 
 ## Commencer par un secteur pilote
 

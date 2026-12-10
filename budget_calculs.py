@@ -7,6 +7,9 @@ from decimal import Decimal, InvalidOperation
 from flask import current_app, session
 from itsdangerous import BadSignature, URLSafeSerializer
 
+from budget_alternatif import alternatif_existe
+from schema_budget_alternatif import CONTRAINTE_TYPE, TYPES_BUDGET, TYPES_INITIAUX
+
 
 MODES = {'manuel', 'proportionnel', 'mensuel'}
 
@@ -15,6 +18,7 @@ MESSAGES_BUDGET = {
     'montant_invalide': 'Montant invalide : indiquez un nombre fini en euros.',
     'annee_secteur_invalides': 'Année ou secteur invalide.',
     'annee_type_invalides': 'Année ou type de budget invalide.',
+    'alternatif_absent': 'Créez d’abord la copie du budget initial de cet exercice.',
     'secteur_introuvable': 'Secteur introuvable.',
     'arrete_requis': 'Choisissez le mois d’arrêté du réalisé dans les paramètres du budget.',
     'page_invalide': 'Rechargez le budget avant d’enregistrer : référence de page absente ou invalide.',
@@ -61,16 +65,17 @@ class BudgetRefuse(ValueError):
         self.code = code
 
 
-def creer_schema(conn):
-    conn.execute('''CREATE TABLE IF NOT EXISTS budget_parametres (
-        type_budget TEXT NOT NULL CHECK(type_budget IN ('initial', 'actualise')),
+def creer_schema(conn, *, avec_alternatif=False):
+    contrainte = CONTRAINTE_TYPE if avec_alternatif else "CHECK(type_budget IN ('initial', 'actualise'))"
+    conn.execute(f'''CREATE TABLE IF NOT EXISTS budget_parametres (
+        type_budget TEXT NOT NULL {contrainte},
         annee INTEGER NOT NULL, secteur_id INTEGER NOT NULL REFERENCES secteurs(id),
         mois_arrete INTEGER CHECK(mois_arrete BETWEEN 0 AND 12),
         annee_reference INTEGER, reference_empreinte TEXT,
         updated_by INTEGER REFERENCES users(id), updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
         PRIMARY KEY(type_budget, annee, secteur_id))''')
-    conn.execute('''CREATE TABLE IF NOT EXISTS budget_modes_comptes (
-        type_budget TEXT NOT NULL CHECK(type_budget IN ('initial', 'actualise')),
+    conn.execute(f'''CREATE TABLE IF NOT EXISTS budget_modes_comptes (
+        type_budget TEXT NOT NULL {contrainte},
         annee INTEGER NOT NULL, secteur_id INTEGER NOT NULL REFERENCES secteurs(id),
         compte_num TEXT NOT NULL,
         mode TEXT NOT NULL CHECK(mode IN ('manuel', 'proportionnel', 'mensuel')),
@@ -97,8 +102,10 @@ def contexte_valide(conn, type_budget, annee, secteur_id):
         annee, secteur_id = int(annee), int(secteur_id)
     except (ValueError, TypeError, OverflowError):
         raise BudgetRefuse('annee_secteur_invalides') from None
-    if type_budget not in ('initial', 'actualise') or not 1900 <= annee <= 2200:
+    if type_budget not in TYPES_BUDGET or not 1900 <= annee <= 2200:
         raise BudgetRefuse('annee_type_invalides')
+    if type_budget == 'alternatif' and not alternatif_existe(conn, annee):
+        raise BudgetRefuse('alternatif_absent')
     if not conn.execute('SELECT 1 FROM secteurs WHERE id=?', (secteur_id,)).fetchone():
         raise BudgetRefuse('secteur_introuvable')
     return annee, secteur_id
@@ -124,12 +131,12 @@ def parametres(conn, type_budget, annee, secteur_id):
     row = conn.execute('SELECT * FROM budget_parametres WHERE type_budget=? AND annee=? AND secteur_id=?',
                        (type_budget, annee, secteur_id)).fetchone()
     return dict(row) if row else {
-        'mois_arrete': 0 if type_budget == 'initial' else None,
+        'mois_arrete': 0 if type_budget in TYPES_INITIAUX else None,
         'annee_reference': None, 'reference_empreinte': None}
 
 
 def mois_arrete(conn, type_budget, annee, secteur_id, obligatoire=False):
-    if type_budget == 'initial':
+    if type_budget in TYPES_INITIAUX:
         return 0
     mois = parametres(conn, type_budget, annee, secteur_id)['mois_arrete']
     if mois is None and obligatoire:
@@ -172,8 +179,11 @@ def reference_budget(conn, type_budget, annee, secteur_id):
     fec = [tuple(r) for r in conn.execute(f'''SELECT id, compte_num, code_analytique,
         annee, mois, montant, import_id FROM bilan_fec_donnees WHERE annee IN ({placeholders}) ORDER BY id''', years)
         if _code_allowed(r['code_analytique'], r['compte_num'], allowed)]
+    # L'actualisé utilise aussi l'initial officiel en comparaison.
+    # La copie de travail a ses propres saisies dans la référence de page.
     saisies = [tuple(r) for r in conn.execute('''SELECT * FROM budget_prev_saisies
-        WHERE annee=? AND secteur_id=? ORDER BY type_budget, compte_num''', (annee, secteur_id))]
+        WHERE annee=? AND secteur_id=? AND (type_budget='alternatif')=?
+        ORDER BY type_budget, compte_num''', (annee, secteur_id, type_budget == 'alternatif'))]
     fiches = [tuple(r) for r in conn.execute('''SELECT * FROM budget_fiches_travail
         WHERE annee=? AND secteur_id=? AND type_budget=? ORDER BY compte_num''', (annee, secteur_id, type_budget))]
     paie = [tuple(r) for r in conn.execute('''SELECT compte_num, donnees, total FROM budget_paie_simulations

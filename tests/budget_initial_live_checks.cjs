@@ -195,6 +195,48 @@ const output = fs.mkdtempSync(path.join(os.tmpdir(), 'budget-initial-live-captur
             const pdf = await context.request.get(base + '/api/budget-previsionnel/export-pdf?type_budget=initial&secteur_id=1&annee=' + year);
             assert.equal(pdf.status(), 200);
             assert.ok((await pdf.body()).subarray(0,4).equals(Buffer.from('%PDF')));
+
+            const construction = page.url();
+            await page.goto(base + '/budget-previsionnel?secteur_id=1&annee=' + year);
+            await page.waitForFunction(() => salaryMeta && !budgetFetching);
+            const creer = page.getByRole('button', {name:'Créer une copie alternative'});
+            const montant = page.locator('[data-bp-def-compte="641100"]');
+            await creer.focus();
+            await creer.hover();
+            const position = await creer.boundingBox();
+            assert(position.x >= 0 && position.x + position.width <= width);
+            await page.screenshot({path:path.join(output, name+'-creation-alternative.png'),fullPage:true});
+            await montant.fill('24100');
+            const dialogue = page.waitForEvent('dialog');
+            await creer.click();
+            assert.match((await dialogue).message(), /Enregistrez ou annulez les saisies/);
+            assert.equal(await montant.inputValue(), '24100');
+            await page.getByRole('button', {name:'Annuler les saisies non enregistrées', exact:true}).click();
+            await page.waitForFunction(() => !budgetFetching);
+            await Promise.all([page.waitForURL(url => url.searchParams.get('type_budget') === 'alternatif'), creer.click()]);
+            assert.equal(await page.locator('#typeBudget').inputValue(), 'alternatif');
+            assert.equal(await montant.inputValue(), '24000');
+            assert.equal(await page.locator('#budgetLienSuivi').isVisible(), false);
+            assert.equal(await creer.isVisible(), false);
+            await montant.fill('26000');
+            await page.locator('#budgetSaveSaisies').click();
+            await page.waitForFunction(() => !budgetSaving && !budgetFetching && !Object.keys(budgetDirty).length);
+            await page.reload();
+            assert.equal(await montant.inputValue(), '26000');
+            assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+            await page.screenshot({path:path.join(output, name+'-budget-alternatif.png'),fullPage:true});
+            await page.getByRole('link', {name:'Construire le budget alternatif détaillé'}).click();
+            await page.getByText('Construction chargée.', {exact:true}).waitFor();
+            assert.equal(await page.getByRole('link', {name:/Vérifier et figer/}).count(), 0);
+            await page.getByRole('link', {name:'Tableau alternatif et PDF'}).click();
+            assert.equal(await montant.inputValue(), '26000');
+            await page.locator('#typeBudget').selectOption('initial');
+            await page.waitForFunction(() => !budgetFetching);
+            assert.equal(await montant.inputValue(), '24000');
+            assert.equal(await creer.isVisible(), false);
+            await page.goto(construction);
+            await page.getByText('Construction chargée.', {exact:true}).waitFor();
+
             const switched = await page.evaluate(async () => {
                 const response = await fetch('/api/interface/basculer', {
                     method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({actif:false})});
@@ -260,7 +302,7 @@ const output = fs.mkdtempSync(path.join(os.tmpdir(), 'budget-initial-live-captur
             await page.getByText('Votre session a expiré ou est invalide. Conservez vos saisies affichées, puis reconnectez-vous et rechargez la page.', {exact:true}).waitFor();
             assert.equal(await page.locator('#bi-f-libelle').inputValue(), 'Saisie à conserver après expiration');
             assert.deepEqual(errors, []);
-            console.log(name + ': connexion, CSRF, vide/incomplet, erreur, reprise/UUID, report, PDF, actualisé 2026, interfaces flux/classique, focus/survol, comptes filtrés, copie ALISFA et ajustements conservés, documents facultatifs et expiration OK');
+            console.log(name + ': connexion, CSRF, vide/incomplet, erreur, reprise/UUID, report, PDF, actualisé 2026, copie alternative et édition indépendante, interfaces flux/classique, focus/survol, comptes filtrés, copie ALISFA et ajustements conservés, documents facultatifs et expiration OK');
             await context.close();
         }
         console.log('Captures : ' + output);

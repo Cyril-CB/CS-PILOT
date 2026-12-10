@@ -64,6 +64,8 @@ MESSAGES_INITIAL = {
     'report_perime': 'Les montants du budget ont changé. Rechargez et vérifiez le report proposé.',
     'construction_incomplete': 'Complétez la construction et les lignes à revoir avant le report.',
     'annee_hors_plage': 'Choisissez une année entre 1900 et 2200.',
+    'type_budget_invalide': 'Choisissez un budget initial ou alternatif.',
+    'alternatif_absent': 'Créez d’abord la copie du budget initial de cet exercice.',
     'compte_plan_invalide': 'Choisissez un compte du plan général : salaire 641, dépense 6 hors 63/64, financement 7.',
     'complement_plan_invalide': 'Choisissez un compte 641 du plan général pour chaque complément.',
     'salarie_existant_requis': 'Choisissez un salarié existant.',
@@ -461,9 +463,11 @@ def calculer(annee, hypotheses, lignes, secteurs, premiers=None, premiers_charge
             'complet': bool(lignes) and not alertes}
 
 
-def charger(conn, annee):
-    row = conn.execute('SELECT * FROM budget_initial_hypotheses WHERE annee=?', (annee,)).fetchone()
-    lignes = [dict(r) for r in conn.execute('SELECT * FROM budget_initial_lignes WHERE annee=? ORDER BY id', (annee,))]
+def charger(conn, annee, type_budget='initial'):
+    row = conn.execute('''SELECT revision, donnees, updated_at FROM budget_initial_hypotheses
+        WHERE type_budget=? AND annee=?''', (type_budget, annee)).fetchone()
+    lignes = [dict(r) for r in conn.execute('''SELECT id, annee, donnees, lien_type, lien_id, updated_by, updated_at
+        FROM budget_initial_lignes WHERE type_budget=? AND annee=? ORDER BY id''', (type_budget, annee))]
     for l in lignes:
         l['donnees'] = json.loads(l['donnees'])
     return {'annee': annee, 'revision': row['revision'] if row else 0,
@@ -472,51 +476,54 @@ def charger(conn, annee):
             'updated_at': row['updated_at'] if row else None, 'lignes': lignes}
 
 
-def verifier_revision(conn, annee, revision):
-    if type(revision) is not int or revision != charger(conn, annee)['revision']:
+def verifier_revision(conn, annee, revision, type_budget='initial'):
+    if type(revision) is not int or revision != charger(conn, annee, type_budget)['revision']:
         raise InitialRefuse('construction_perimee')
 
 
-def enregistrer(conn, annee, revision, uid, secteurs, hypotheses=None, ligne=None, supprimer=None):
-    verifier_revision(conn, annee, revision)
+def enregistrer(conn, annee, revision, uid, secteurs, hypotheses=None, ligne=None, supprimer=None, *, type_budget='initial'):
+    verifier_revision(conn, annee, revision, type_budget)
     if type(annee) is not int or not 1900 <= annee <= 2200:
         raise InitialRefuse('annee_invalide')
-    conn.execute('INSERT OR IGNORE INTO budget_initial_hypotheses (annee) VALUES (?)', (annee,))
+    conn.execute('INSERT OR IGNORE INTO budget_initial_hypotheses (type_budget, annee) VALUES (?, ?)', (type_budget, annee))
     if hypotheses is not None:
         if not isinstance(hypotheses, dict) or type(hypotheses.get('taux_individuels')) is not bool:
             raise InitialRefuse('hypotheses_invalides')
         h = {'note': texte(hypotheses.get('note', '')), 'taux_individuels': hypotheses['taux_individuels']}
-        conn.execute('UPDATE budget_initial_hypotheses SET donnees=? WHERE annee=?', (json.dumps(h, ensure_ascii=False), annee))
+        conn.execute('UPDATE budget_initial_hypotheses SET donnees=? WHERE type_budget=? AND annee=?',
+                     (json.dumps(h, ensure_ascii=False), type_budget, annee))
     if ligne is not None:
         if not isinstance(ligne, dict):
             raise InitialRefuse('ligne_invalide')
         identifiant = ligne.get('id')
         if identifiant is not None and (not isinstance(identifiant, str) or len(identifiant) > 36):
             raise InitialRefuse('identifiant_ligne_invalide')
-        if identifiant and not conn.execute('SELECT 1 FROM budget_initial_lignes WHERE id=? AND annee=?', (identifiant, annee)).fetchone():
+        if identifiant and not conn.execute('SELECT 1 FROM budget_initial_lignes WHERE type_budget=? AND id=? AND annee=?',
+                                            (type_budget, identifiant, annee)).fetchone():
             raise InitialRefuse('ligne_absente')
         d = normaliser_ligne(ligne.get('donnees'), secteurs)
         if d.get('salarie_id'):
             if not conn.execute('SELECT 1 FROM users WHERE id=?', (d['salarie_id'],)).fetchone():
                 raise InitialRefuse('salarie_introuvable')
-            for existante in charger(conn, annee)['lignes']:
+            for existante in charger(conn, annee, type_budget)['lignes']:
                 if existante['id'] != identifiant and existante['donnees'].get('salarie_id') == d['salarie_id']:
                     raise InitialRefuse('salarie_doublon')
-        if not identifiant and len(charger(conn, annee)['lignes']) >= 2000:
+        if not identifiant and len(charger(conn, annee, type_budget)['lignes']) >= 2000:
             raise InitialRefuse('limite_lignes')
         identifiant = identifiant or str(uuid.uuid4())
-        conn.execute('''INSERT INTO budget_initial_lignes (id, annee, donnees, updated_by)
-            VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET donnees=excluded.donnees,
+        conn.execute('''INSERT INTO budget_initial_lignes (type_budget, id, annee, donnees, updated_by)
+            VALUES (?, ?, ?, ?, ?) ON CONFLICT(type_budget, id) DO UPDATE SET donnees=excluded.donnees,
             updated_by=excluded.updated_by, updated_at=CURRENT_TIMESTAMP''',
-            (identifiant, annee, json.dumps(d, ensure_ascii=False), uid))
+            (type_budget, identifiant, annee, json.dumps(d, ensure_ascii=False), uid))
     if supprimer is not None:
-        if not isinstance(supprimer, str) or conn.execute('DELETE FROM budget_initial_lignes WHERE id=? AND annee=?', (supprimer, annee)).rowcount != 1:
+        if not isinstance(supprimer, str) or conn.execute('''DELETE FROM budget_initial_lignes
+                WHERE type_budget=? AND id=? AND annee=?''', (type_budget, supprimer, annee)).rowcount != 1:
             raise InitialRefuse('ligne_absente')
     conn.execute('''UPDATE budget_initial_hypotheses SET revision=revision+1,
-        updated_by=?, updated_at=CURRENT_TIMESTAMP WHERE annee=?''', (uid, annee))
+        updated_by=?, updated_at=CURRENT_TIMESTAMP WHERE type_budget=? AND annee=?''', (uid, type_budget, annee))
 
 
-def preparer_report(conn, annee, calcul):
+def preparer_report(conn, annee, calcul, type_budget='initial'):
     """Proposition lisible, sans mutation ; l'empreinte inclut les anciens montants.
 
     Un report ne prend jamais possession d'une saisie déjà renseignée. Un
@@ -524,19 +531,19 @@ def preparer_report(conn, annee, calcul):
     Les comptes automatiques restent pilotés par le parcours existant.
     """
     precedents = {(str(r['secteur_id']), r['compte_num']): r['montant'] for r in conn.execute(
-        'SELECT * FROM budget_initial_reports WHERE annee=?', (annee,))}
+        'SELECT * FROM budget_initial_reports WHERE type_budget=? AND annee=?', (type_budget, annee))}
     valeurs = {(sid, c): total(vals) for sid, comptes in calcul['ventilation'].items() for c, vals in comptes.items()}
     propositions = []
     for sid, code in sorted(set(valeurs) | set(precedents)):
         ancien = conn.execute('''SELECT valeur_temp, valeur_def, commentaire, updated_at FROM budget_prev_saisies
-            WHERE type_budget='initial' AND annee=? AND secteur_id=? AND compte_num=?''', (annee, sid, code)).fetchone()
-        mode = conn.execute('''SELECT mode FROM budget_modes_comptes WHERE type_budget='initial'
-            AND annee=? AND secteur_id=? AND compte_num=?''', (annee, sid, code)).fetchone()
+            WHERE type_budget=? AND annee=? AND secteur_id=? AND compte_num=?''', (type_budget, annee, sid, code)).fetchone()
+        mode = conn.execute('''SELECT mode FROM budget_modes_comptes WHERE type_budget=?
+            AND annee=? AND secteur_id=? AND compte_num=?''', (type_budget, annee, sid, code)).fetchone()
         simulation = conn.execute('''SELECT compte_num, donnees FROM budget_paie_simulations
-            WHERE type_budget='initial' AND annee=? AND secteur_id=?''', (annee, sid)).fetchone()
+            WHERE type_budget=? AND annee=? AND secteur_id=?''', (type_budget, annee, sid)).fetchone()
         simulation_ps = conn.execute('''SELECT 1 FROM budget_ps_simulations
-            WHERE type_budget='initial' AND annee=? AND secteur_id=? AND compte_num=?''',
-            (annee, sid, code)).fetchone()
+            WHERE type_budget=? AND annee=? AND secteur_id=? AND compte_num=?''',
+            (type_budget, annee, sid, code)).fetchone()
         # Même tolérance que la lecture du simulateur pour les anciennes lignes.
         # Le compte propriétaire reste protégé, indépendamment du contenu JSON.
         try:
@@ -557,21 +564,22 @@ def preparer_report(conn, annee, calcul):
         elif simulation_ps or (simulation and simulation['compte_num'] == code):
             motif = 'Simulation existante propriétaire de ce compte conservée, même si ses montants ont été vidés.'
             if simulation and simulation['compte_num'] == code:
-                motif += ' Ouvrez le simulateur de paie du budget initial de ce secteur pour l’abandonner explicitement.'
+                motif += f' Ouvrez le simulateur de paie du budget {type_budget} de ce secteur pour l’abandonner explicitement.'
         elif donnees_sim.get('utiliser_taux_charges') and code.startswith(('641', '645', '646', '647', '648')):
-            motif = 'Simulation existante avec taux individuels conservée. Ouvrez le simulateur de paie du budget initial de ce secteur pour l’abandonner explicitement.'
+            motif = f'Simulation existante avec taux individuels conservée. Ouvrez le simulateur de paie du budget {type_budget} de ce secteur pour l’abandonner explicitement.'
         elif (avant is not None or temp is not None) and (precedent is None or avant != precedent or temp != precedent):
             motif = 'Saisie ou simulation manuelle existante conservée.'
         propositions.append({'secteur_id': sid, 'compte': code, 'avant': avant, 'montant': valeur,
                              'motif': motif, 'possible': not motif, 'retire': (sid, code) not in valeurs,
                              'ancien': dict(ancien) if ancien else None})
     brut = json.dumps(serialisable(propositions), sort_keys=True, ensure_ascii=False)
-    return propositions, hashlib.sha256(brut.encode()).hexdigest()
+    cle = brut if type_budget == 'initial' else f'{type_budget}:{annee}:{brut}'
+    return propositions, hashlib.sha256(cle.encode()).hexdigest()
 
 
-def reporter(conn, annee, revision, uid, calcul, reference):
-    verifier_revision(conn, annee, revision)
-    propositions, empreinte = preparer_report(conn, annee, calcul)
+def reporter(conn, annee, revision, uid, calcul, reference, type_budget='initial'):
+    verifier_revision(conn, annee, revision, type_budget)
+    propositions, empreinte = preparer_report(conn, annee, calcul, type_budget)
     if not isinstance(reference, str) or reference != empreinte:
         raise InitialRefuse('report_perime')
     if not calcul['complet']:
@@ -583,13 +591,13 @@ def reporter(conn, annee, revision, uid, calcul, reference):
         montant = str(euros(p['montant']))
         conn.execute('''INSERT INTO budget_prev_saisies
             (type_budget, annee, secteur_id, compte_num, valeur_temp, valeur_def, updated_by)
-            VALUES ('initial', ?, ?, ?, ?, ?, ?) ON CONFLICT(type_budget, annee, secteur_id, compte_num)
+            VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(type_budget, annee, secteur_id, compte_num)
             DO UPDATE SET valeur_temp=excluded.valeur_temp, valeur_def=excluded.valeur_def,
             updated_by=excluded.updated_by, updated_at=CURRENT_TIMESTAMP''',
-            (annee, p['secteur_id'], p['compte'], montant, montant, uid))
-        conn.execute('''INSERT INTO budget_initial_reports (annee, secteur_id, compte_num, montant, updated_by)
-            VALUES (?, ?, ?, ?, ?) ON CONFLICT(annee, secteur_id, compte_num)
+            (type_budget, annee, p['secteur_id'], p['compte'], montant, montant, uid))
+        conn.execute('''INSERT INTO budget_initial_reports (type_budget, annee, secteur_id, compte_num, montant, updated_by)
+            VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(type_budget, annee, secteur_id, compte_num)
             DO UPDATE SET montant=excluded.montant, updated_by=excluded.updated_by, updated_at=CURRENT_TIMESTAMP''',
-            (annee, p['secteur_id'], p['compte'], montant, uid))
+            (type_budget, annee, p['secteur_id'], p['compte'], montant, uid))
         reportes += 1
     return reportes

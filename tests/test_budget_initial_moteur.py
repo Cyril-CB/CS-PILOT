@@ -15,7 +15,7 @@ from budget_initial import (
     InitialRefuse, calculer, charger, enregistrer, euros, nombre,
     normaliser_ligne, preparer_report, repartir, reporter, serialisable,
 )
-from schema_budget_initial import creer_schema
+from schema_budget_initial import creer_schema_versions
 
 SECTEURS = {'1': 'Pilote synthétique', '2': 'Second synthétique'}
 
@@ -252,7 +252,7 @@ class PersistenceInitialTest(unittest.TestCase):
             INSERT INTO budget_prev_saisies VALUES ('actualise',2026,1,'606100',-12.34,-12.34,'Commentaire fictif',1,'2026-01-01');
             INSERT INTO budget_paie_simulations (type_budget,annee,secteur_id,donnees) VALUES ('actualise',2026,1,'{"ajouts":[]}');
         ''')
-        creer_schema(self.conn)
+        creer_schema_versions(self.conn)
         self.conn.commit()
 
     def tearDown(self):

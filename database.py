@@ -134,6 +134,7 @@ ALL_MIGRATION_VERSIONS = [
     ('0091', 'Correction des soldes de congés de la direction'),
     ('0092', 'Espaces de travail : bibliothèque, projets et accueil vivant'),
     ('0093', 'Régularisations de solde d’heures'),
+    ('0094', 'Budget initial alternatif'),
 ]
 
 # Types de subvention par defaut (migration 0052)
@@ -1620,7 +1621,7 @@ def _initialiser_schema(conn, neuve):
     cursor.execute('''
         CREATE TABLE IF NOT EXISTS budget_prev_saisies (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            type_budget TEXT NOT NULL CHECK(type_budget IN ('initial', 'actualise')),
+            type_budget TEXT NOT NULL CHECK(type_budget IN ('initial', 'actualise', 'alternatif')),
             annee INTEGER NOT NULL,
             secteur_id INTEGER NOT NULL,
             compte_num TEXT NOT NULL,
@@ -1658,7 +1659,7 @@ def _initialiser_schema(conn, neuve):
             compte_num TEXT NOT NULL,
             annee INTEGER NOT NULL,
             secteur_id INTEGER NOT NULL,
-            type_budget TEXT NOT NULL CHECK(type_budget IN ('initial', 'actualise')),
+            type_budget TEXT NOT NULL CHECK(type_budget IN ('initial', 'actualise', 'alternatif')),
             type_ps TEXT NOT NULL,
             donnees TEXT,
             total REAL DEFAULT 0,
@@ -1679,7 +1680,7 @@ def _initialiser_schema(conn, neuve):
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             annee INTEGER NOT NULL,
             secteur_id INTEGER NOT NULL,
-            type_budget TEXT NOT NULL CHECK(type_budget IN ('initial', 'actualise')),
+            type_budget TEXT NOT NULL CHECK(type_budget IN ('initial', 'actualise', 'alternatif')),
             compte_num TEXT,
             donnees TEXT,
             total REAL DEFAULT 0,
@@ -1692,7 +1693,7 @@ def _initialiser_schema(conn, neuve):
     ''')
 
     from budget_calculs import creer_schema as creer_schema_budget
-    creer_schema_budget(conn)
+    creer_schema_budget(conn, avec_alternatif=True)
 
     # Fiches de travail du budget actualisé (comptes non paramétrés PS / paie,
     # migration 0056) : construction du définitif = réel à date + projection
@@ -1704,7 +1705,7 @@ def _initialiser_schema(conn, neuve):
             compte_num TEXT NOT NULL,
             annee INTEGER NOT NULL,
             secteur_id INTEGER NOT NULL,
-            type_budget TEXT NOT NULL CHECK(type_budget IN ('initial', 'actualise')),
+            type_budget TEXT NOT NULL CHECK(type_budget IN ('initial', 'actualise', 'alternatif')),
             donnees TEXT,
             total REAL DEFAULT 0,
             updated_by INTEGER,
@@ -2085,8 +2086,12 @@ def _initialiser_schema(conn, neuve):
     creer_schema_stagiaires(conn)
     from schema_stagiaires_lectures import creer_schema as creer_schema_stagiaires_lectures
     creer_schema_stagiaires_lectures(conn)
-    from schema_budget_initial import creer_schema as creer_schema_budget_initial
-    creer_schema_budget_initial(conn)
+    if neuve or conn.execute("SELECT 1 FROM schema_migrations WHERE version='0094' AND statut='ok'").fetchone():
+        from schema_budget_alternatif import creer_schema as creer_schema_budget_alternatif
+        creer_schema_budget_alternatif(conn)
+    else:
+        from schema_budget_initial import creer_schema as creer_schema_budget_initial
+        creer_schema_budget_initial(conn)
     from schema_budget_suivi import creer_schema as creer_schema_budget_suivi
     from schema_budget_suivi import creer_schema_sources
     creer_schema_budget_suivi(conn)
