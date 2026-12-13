@@ -113,6 +113,11 @@ classique depuis « Mon espace ».
 - La direction et la comptabilité peuvent accorder à plusieurs salariés ou responsables l'accès au répertoire complet et au suivi des heures depuis **Délégations → Gestion des bénévoles**.
 - Le bouton **Exporter en Excel** télécharge les fiches visibles dans le répertoire et leur total d'heures pour l'année affichée. Le fichier est modifiable dans Excel.
 
+### Formations
+
+- [Demandes individuelles et collectives, décisions, courriers PDF et suivi OPCO](docs/formations.md).
+- Tableau annuel, délégation, plafond horaire Uniformation et relances des pièces manquantes.
+
 ### Stagiaires
 - Fiche des stagiaires accueillis (etudes, lieu d'etudes, tuteur dans la structure, periode)
 - Emploi du temps par demi-journee : le secteur qui accueille le stagiaire chaque matin et chaque apres-midi

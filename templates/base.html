@@ -408,6 +408,9 @@
             {% elif session.profil == 'salarie' %}
             <a href="{{ url_for('stagiaires_bp.planning') }}" class="sidebar-link">🎓 Planning des stagiaires</a>
             {% endif %}
+            {% if session.profil in ('salarie', 'responsable', 'directeur', 'comptable') %}
+            <a href="{{ url_for('formations_bp.liste') }}" class="sidebar-link">📚 Formations</a>
+            {% endif %}
         </nav>
 
         <div class="sidebar-footer">
@@ -470,6 +473,13 @@
             {% include '_flux_page_entete.html' %}
             {% endif %}
 
+            {% for avis in avis_formations %}
+            <div class="appro-card appro-notification appro-no-print" role="status">
+                <strong>Formation · {{ avis.intitule }}</strong>
+                <p>{{ avis.texte }}</p>
+                <a class="btn btn-secondary btn-sm" href="{{ url_for('formations_bp.dossier', fid=avis.id) }}">Ouvrir le dossier</a>
+            </div>
+            {% endfor %}
             {% for avis in entretien_notifications[:5] %}
             <div class="appro-card appro-notification appro-no-print" role="status">
                 <strong>Produits d’entretien disponibles — {{ avis.lieu_nom }}</strong>

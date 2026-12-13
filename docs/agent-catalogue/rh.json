@@ -1090,6 +1090,109 @@
         "Ce service émet des messages ; il ne calcule pas à lui seul le score de santé organisationnel présenté dans d’autres tableaux de bord.",
         "Le tableau de bord historique redirige plusieurs profils et les utilisateurs dont l’interface sans menu est active ; l’affichage des conseils n’est donc pas garanti sur chaque accueil."
       ]
+    },
+    {
+      "id": "rh.formations",
+      "title": "Demandes et suivi des formations",
+      "purpose": "Organiser les demandes individuelles et collectives, la décision de direction et les justificatifs OPCO.",
+      "example_requests": [
+        "Demander une formation",
+        "Suivre les pièces OPCO",
+        "Régler le plafond Uniformation"
+      ],
+      "capabilities": [
+        "Saisie individuelle ou collective, liste personnelle et tableau annuel avec historique et salariés sans demande.",
+        "Coût horaire par participant et alerte selon le plafond annuel. Courrier PDF nominatif après décision.",
+        "Dépôt de PDF après accord, facture remise en main propre ou déposée, relances et rappels après la fin.",
+        "Prise en charge signalée à la direction, suivi du remboursement et conservation des dossiers."
+      ],
+      "entry_points": [
+        "formations_bp.liste",
+        "formations_bp.formulaire",
+        "formations_bp.collective",
+        "formations_bp.plafond",
+        "formations_bp.dossier",
+        "formations_bp.decision",
+        "formations_bp.courrier",
+        "formations_bp.deposer",
+        "formations_bp.telecharger",
+        "formations_bp.facture",
+        "formations_bp.suivi",
+        "formations_bp.relancer"
+      ],
+      "implementation": {
+        "route_files": [
+          "blueprints/formations.py"
+        ],
+        "service_files": [
+          "formations.py",
+          "formations_suivi.py",
+          "schema_formations.py",
+          "migrations/0095_formations.py",
+          "blueprints/delegations.py",
+          "email_service.py",
+          "navigation.py",
+          "app.py",
+          "resilience.py"
+        ],
+        "templates": [
+          "templates/formations/base.html",
+          "templates/formations/liste.html",
+          "templates/formations/formulaire.html",
+          "templates/formations/dossier.html",
+          "templates/base.html",
+          "templates/mon_espace.html"
+        ],
+        "tables": [
+          "formations",
+          "formation_contacts",
+          "formation_pieces",
+          "formation_plafonds",
+          "delegations_missions",
+          "users",
+          "secteurs",
+          "contrats",
+          "identite_centre"
+        ],
+        "tests": [
+          "tests/test_formations.py"
+        ],
+        "docs": [
+          "docs/formations.md"
+        ]
+      },
+      "access": {
+        "summary": "Salarié, responsable, comptabilité et direction. Seule la direction décide, règle le plafond et délègue. Comptabilité et direction gèrent tous les dossiers et courriers.",
+        "scope": "Demandes personnelles et collectives liées au compte. Saisie collective du responsable limitée à son secteur. Correction, pièces et OPCO des accords pour le délégataire.",
+        "conditions": [
+          "Session active vérifiée, délégation relue, dépôt et téléchargement après accord pour son contact ou en gestion."
+        ],
+        "sources": [
+          "blueprints/formations.py",
+          "blueprints/admin.py",
+          "blueprints/delegations.py"
+        ]
+      },
+      "invariants": [
+        "Décision unique par dossier, indépendante des étapes OPCO. Ajournement réexaminable.",
+        "Coût global divisé par la durée et les participants, comparaison avant arrondi.",
+        "Devis confirmé au nom du centre. Pièces communes pour l’organisateur et présences individuelles."
+      ],
+      "extension_points": [
+        "Conserver le calcul des pièces attendues commun au dossier, au bandeau et aux e-mails."
+      ],
+      "related_features": [
+        "interface.navigation",
+        "interface.mon_espace",
+        "administration.delegations",
+        "administration.stockage_documents",
+        "administration.configuration_email",
+        "rh.dossier_salarie"
+      ],
+      "limitations": [
+        "Envoi des décisions, inscription, signature et échanges avec l’OPCO hors application.",
+        "Les pièces sont conservées et le destinataire du devis est vérifié humainement. Les participants sont fixés à la création."
+      ]
     }
   ]
 }

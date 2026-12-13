@@ -403,6 +403,10 @@ ZONES = [
             _page('recup_bp.mes_demandes_recup', 'Mes demandes de récupération',
                   profils=('comptable', 'responsable', 'salarie'),
                   mots='recup recuperation demande attente acceptee refusee historique'),
+            _page('formations_bp.liste', 'Formations',
+                  resume='Demandes, décisions, justificatifs et suivi des formations.',
+                  mots='formation formations stage professionnel opco uniformation financement',
+                  expressions=('mes formations', 'demande de formation', 'suivi des formations')),
             _page('parametres_bp.parametres', 'Mes paramètres',
                   profils=('salarie',),
                   mots='parametre preference notification email personnel profil'),
@@ -645,6 +649,7 @@ def est_eligible(profil, user_id):
         return False
     from blueprints.delegations import (MISSION_SUIVI_COMMANDES_FOURNITURES,
                                         MISSION_SUIVI_VALIDATIONS_RELANCES,
+                                        MISSION_SUIVI_FORMATIONS,
                                         user_has_delegation,
                                         user_peut_gerer_benevoles)
     try:
@@ -657,6 +662,7 @@ def est_eligible(profil, user_id):
         return bool(
             user_has_delegation(user_id, MISSION_SUIVI_VALIDATIONS_RELANCES)
             or user_has_delegation(user_id, MISSION_SUIVI_COMMANDES_FOURNITURES)
+            or user_has_delegation(user_id, MISSION_SUIVI_FORMATIONS)
             or user_peut_gerer_benevoles(user_id)
         )
     except Exception:

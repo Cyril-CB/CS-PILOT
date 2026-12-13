@@ -364,7 +364,7 @@
         "confier le suivi des commandes de fournitures"
       ],
       "capabilities": [
-        "Attribution ou retrait d’un unique délégataire par mission : suivi_commandes_fournitures et suivi_validations_relances.",
+        "Attribution ou retrait d’un unique délégataire par mission (suivi_commandes_fournitures, suivi_validations_relances, suivi_formations).",
         "Attribution à plusieurs salariés du droit de réservation récurrente des salles.",
         "Attribution à plusieurs salariés de la gestion complète du répertoire et des heures des bénévoles.",
         "Sélection limitée côté serveur aux comptes actifs de profil salarie ou responsable.",
@@ -393,14 +393,15 @@
         "tests": [
           "tests/test_delegation_benevoles.py",
           "tests/test_delegation_recurrence_salles.py",
-          "tests/test_perimetres_sessions.py"
+          "tests/test_perimetres_sessions.py",
+          "tests/test_formations.py"
         ],
         "docs": [
           "docs/sites-approvisionnement.md"
         ]
       },
       "access": {
-        "summary": "Direction et comptable peuvent consulter la page. Seule la direction modifie les deux missions unitaires. Direction et comptable peuvent attribuer ou retirer les droits complémentaires de salles et de bénévoles.",
+        "summary": "Direction et comptable peuvent consulter la page. Seule la direction modifie les trois missions unitaires. Direction et comptable peuvent attribuer ou retirer les droits complémentaires de salles et de bénévoles.",
         "scope": "Missions au niveau du centre ; droits précis applicables dans les modules cibles.",
         "conditions": [
           "Délégataire actif de profil salarie ou responsable.",
@@ -427,7 +428,8 @@
         "association.benevoles_repertoire",
         "association.salles_reservations",
         "temps.validation_fiches",
-        "administration.sites_physiques"
+        "administration.sites_physiques",
+        "rh.formations"
       ],
       "limitations": [
         "blueprints/delegations.py est un service, sans Blueprint ni routes ; le point d’entrée réel est admin_bp.delegations, enregistré par admin_bp dans app.py.",
@@ -1508,7 +1510,8 @@
         "REPERTOIRES inventorie documents, factures, modeles_contrats, contrats_generes et exports ; le diagnostic de résilience vérifie les références des tables métier.",
         "Les pièces de propositions sont stockées dans documents/propositions avec des chemins relatifs, des noms aléatoires et une empreinte contrôlée à la lecture.",
         "Réceptions privées dans documents/assistant_reception, copies exclusives sous noms aléatoires vers les circuits métier, références de diagnostic et nettoyage des seules nouvelles copies après rollback.",
-        "La suppression explicite d’une réception personnelle retire seulement son PDF et ses métadonnées ; les copies métier sont conservées. Les documents mixtes sont conservés en entier même si certaines pages sont ignorées par l’analyse."
+        "La suppression explicite d’une réception personnelle retire seulement son PDF et ses métadonnées ; les copies métier sont conservées. Les documents mixtes sont conservés en entier même si certaines pages sont ignorées par l’analyse.",
+        "Les PDF de formation utilisent documents/formations et une empreinte SHA-256 vérifiée à la lecture."
       ],
       "entry_points": [],
       "implementation": {
@@ -1534,7 +1537,8 @@
           "contrats_generes",
           "archives_export",
           "propositions_pieces",
-          "assistant_documents"
+          "assistant_documents",
+          "formation_pieces"
         ],
         "tests": [
           "tests/test_nettoyage_documents.py",
@@ -1577,7 +1581,8 @@
         "finances.factures",
         "rh.documents_salaries",
         "rh.generation_contrats",
-        "interface.propositions_amelioration"
+        "interface.propositions_amelioration",
+        "rh.formations"
       ],
       "limitations": [
         "En installation historique sans fichier de correspondance de restauration, resoudre_fichier conserve la compatibilité des chemins absolus ; il ne réalise pas à lui seul un contrôle de droit ou de confinement de tous ces anciens chemins."

@@ -1,0 +1,138 @@
+{% extends 'formations/base.html' %}
+{% macro etape(action, texte) %}
+<form method="post" action="{{ url_for('formations_bp.suivi', fid=d.id) }}">
+    {{ jeton(d) }}<button type="submit" class="btn btn-secondary btn-sm" name="action" value="{{ action }}">{{ texte }}</button>
+</form>
+{% endmacro %}
+{% block formation %}
+<header class="sv-header">
+    <div><p class="ft-tag">Dossier n° {{ d.id }} · {{ 'Collective' if d.collective else 'Individuelle' }}</p>
+        <h1>{{ d.intitule }}</h1><p class="subtitle">{{ d.organisme }} · {{ d.lieu }}</p></div>
+    <div class="appro-actions">
+        <a class="btn btn-secondary" href="{{ url_for('formations_bp.liste', annee=d.debut[:4]) if centre else url_for('formations_bp.liste', vue='moi') if not gestion else url_for('formations_bp.liste') }}">Toutes les formations</a>
+        {% if gestion %}<a class="btn btn-secondary" href="{{ url_for('formations_bp.formulaire', fid=d.id) }}">Corriger</a>{% endif %}
+    </div>
+</header>
+<section class="appro-card">
+    <h2>{{ statut(d) }} {% if d.etat %} · {{ etats[d.etat] }}{% endif %}</h2>
+    <dl class="ft-details">
+        <div><dt>Dates</dt><dd>{{ date_fr(d.debut) }} – {{ date_fr(d.fin) }}</dd></div>
+        <div><dt>Durée</dt><dd>{{ '%g'|format(d.centiemes/100) }} h</dd></div>
+        <div><dt>Coût global</dt><dd>{{ euros(d.centimes/100) }}</dd></div>
+        <div><dt>Par heure et par personne</dt><dd>{{ euros(tarif) }} {% if alerte %}<span class="appro-status ft-alerte">Plafond dépassé</span>{% endif %}</dd></div>
+        <div><dt>Déplacement</dt><dd>{{ d.repas }} repas · {{ d.nuits ~ (' nuits' if d.nuits > 1 else ' nuit') if d.nuits else 'sans hébergement' }}</dd></div>
+    </dl>
+    <p>Demande de <strong>{{ organisateur.prenom }} {{ organisateur.nom }}</strong>{% if d.collective %} · {{ participants|length }} participant{{ 's' if participants|length > 1 }}{% elif centre or uid == d.demandeur_id %} · {{ d.email or 'Courrier postal' }}{% endif %}</p>
+    {% if d.collective and (gestion or uid == d.demandeur_id) %}
+    <p>{% for p in participants %}{{ p.prenom }} {{ p.nom }}{{ ', ' if not loop.last }}{% endfor %}</p>
+    {% endif %}
+    <div class="ft-ligne"><strong>Objectifs</strong><p class="appro-note">{{ d.objectifs }}</p></div>
+    {% if d.commentaire %}<div class="ft-ligne"><strong>Commentaire</strong><p class="appro-note">{{ d.commentaire }}</p></div>{% endif %}
+    {% if direction and d.decision in ('demandee','ajournement') %}
+    <form method="post" class="appro-actions" action="{{ url_for('formations_bp.decision', fid=d.id) }}">
+        {{ jeton(d) }}
+        <div class="form-group">
+            <label for="decision">Décision de la direction</label>
+            <select id="decision" name="decision" required><option value="">Choisir</option>
+                {% for code, libelle in decisions.items() if code != 'demandee' %}<option value="{{ code }}">{{ libelle }}</option>{% endfor %}
+            </select>
+        </div>
+        <button type="submit" class="btn btn-primary">Valider la décision</button>
+    </form>
+    {% endif %}
+    {% if centre and d.decision_le %}
+    <div class="ft-ligne">
+        <h3>Décision du {{ date_fr(d.decision_le) }}</h3>
+        <p>Transmettez le courrier hors de CS PILOT, par e-mail ou sur papier.</p>
+        {% for p in participants %}
+        <div><a class="btn btn-secondary btn-sm" href="{{ url_for('formations_bp.courrier', fid=d.id, uid=p.user_id) }}">Courrier PDF · {{ p.prenom }} {{ p.nom }}</a> {{ p.email or 'Courrier postal' }}</div>
+        {% endfor %}
+    </div>
+    {% endif %}
+</section>
+{% if d.decision == 'accord' %}
+{% if gestion %}
+<section class="appro-card">
+    <h2>Financement OPCO</h2>
+    <p>Enregistrez ici les démarches effectuées auprès de l’OPCO.</p>
+    <div class="appro-actions">
+        {% if d.prise_en_charge_le %}
+        <strong>Prise en charge demandée le {{ date_fr(d.prise_en_charge_le) }}</strong>
+        {% if direction and not d.direction_informee %}{{ etape('lu', 'Marquer la notification comme lue') }}{% endif %}
+        {% else %}{{ etape('prise', 'Prise en charge demandée · prévenir la direction') }}{% endif %}
+        {% if d.remboursement_le %}<strong>Pièces de remboursement envoyées le {{ date_fr(d.remboursement_le) }}</strong>
+        {% else %}{{ etape('remboursement', 'Pièces de remboursement envoyées') }}{% endif %}
+    </div>
+    <form class="appro-actions" method="post" action="{{ url_for('formations_bp.suivi', fid=d.id) }}">
+        {{ jeton(d) }}
+        <div class="form-group">
+            <label for="etat">État de la formation</label>
+            <select id="etat" name="etat">{% for code, libelle in etats.items() %}<option value="{{ code }}" {% if d.etat==code %}selected{% endif %}>{{ libelle }}</option>{% endfor %}</select>
+        </div>
+        <button type="submit" class="btn btn-primary" name="action" value="etat">Mettre à jour</button>
+    </form>
+</section>
+{% endif %}
+<section class="appro-card">
+    <h2>Inscription et justificatifs</h2>
+    {% if uid in participants|map(attribute='user_id') %}<p>Vous pouvez vous inscrire. Après signature par la direction, renvoyez la convention à l’organisme.</p>{% endif %}
+    {% if d.collective %}<p>La personne qui organise la session centralise le devis, le programme, la convention et la facture. Chaque participant dépose son certificat ou ses feuilles d’émargement.</p>{% endif %}
+    <p class="appro-help">Fichiers PDF uniquement, jusqu’à 5 Mio chacun. Le devis doit impérativement être établi au nom du centre ({{ nom_centre }}).</p>
+    {% for p in visibles %}
+    <div class="ft-ligne">
+        <h3>{{ p.prenom }} {{ p.nom }}{% if d.collective and p.user_id==d.demandeur_id %} · Organisation{% endif %}</h3>
+        {% if p.manque %}<p><strong>À transmettre</strong></p><ul class="appro-list">{% for info in p.manque %}<li>{{ info }}</li>{% endfor %}</ul>{% endif %}
+        {% if gestion and p.manque and p.actif %}
+        <form method="post" action="{{ url_for('formations_bp.relancer', fid=d.id, uid=p.user_id) }}">
+            {{ jeton() }}<button type="submit" class="btn btn-secondary btn-sm">Relancer {{ p.prenom }}</button>
+            {% if p.relance_le %}Dernière relance le {{ date_fr(p.relance_le) }}{% endif %}
+        </form>
+        {% endif %}
+        {% for nature, fichiers in p.pieces.items() %}
+        <div><strong>{{ pieces[nature] }}</strong>
+            {% for piece in fichiers %}<a class="btn btn-secondary btn-sm" href="{{ url_for('formations_bp.telecharger', fid=d.id, piece_id=piece.id) }}">Télécharger {{ piece.nom }}</a>{% endfor %}
+        </div>
+        {% endfor %}
+        <form method="post" enctype="multipart/form-data" action="{{ url_for('formations_bp.deposer', fid=d.id, uid=p.user_id) }}">
+            {{ jeton() }}
+            <div class="appro-actions">
+                <div class="form-group"><label for="nature-{{ p.user_id }}">Pièce</label>
+                    <select id="nature-{{ p.user_id }}" name="nature" required>
+                        <option value="">Choisir une pièce</option>
+                        {% for cle, libelle in p.choix.items() %}<option value="{{ cle }}">{{ libelle }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="form-group"><label for="pdf-{{ p.user_id }}">Fichier PDF</label>
+                    <input type="file" id="pdf-{{ p.user_id }}" name="pdf" accept="application/pdf,.pdf" required>
+                </div>
+                <button type="submit" class="btn btn-primary">Déposer le PDF</button>
+            </div>
+            {% if 'devis' in p.choix %}
+            <label class="appro-check"><input type="checkbox" name="centre" value="oui">Je confirme que le devis est établi au nom du centre.</label>
+            {% endif %}
+        </form>
+        {% if p.user_id==d.demandeur_id %}
+        {% if d.facture_compta %}<p>Facture remise à la comptabilité.</p>
+        {% elif not p.pieces.facture %}
+        <form method="post" action="{{ url_for('formations_bp.facture', fid=d.id) }}">
+            {{ jeton() }}<button type="submit" class="btn btn-secondary btn-sm">Confirmer la remise directe de la facture à la comptabilité</button>
+        </form>
+        {% endif %}
+        {% endif %}
+    </div>
+    {% endfor %}
+</section>
+{% endif %}
+<script>
+document.querySelectorAll('.ft select[name=nature]').forEach(select => {
+    const confirmation = select.form.elements.centre;
+    if (!confirmation) return;
+    function afficherConfirmation() {
+        confirmation.required = select.value === 'devis';
+        confirmation.parentElement.style.display = confirmation.required ? 'flex' : 'none';
+    }
+    select.addEventListener('change', afficherConfirmation);
+    afficherConfirmation();
+});
+</script>
+{% endblock %}

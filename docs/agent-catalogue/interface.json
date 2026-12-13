@@ -127,7 +127,8 @@
         "Accès aux commandes de fournitures de chaque site autorisé et au module entretien pour ses acteurs ; recherche par nom de site.",
         "Messages de la direction accessibles dans RH & Paie aux profils directeur/comptable uniquement, comme dans le menu classique.",
         "Analyse ALSH accessible au responsable rattaché au secteur Enfance, dans le menu classique, la carte et la barre intelligente ; autres secteurs exclus. Lecture et saisie NOÉ seulement, configuration masquée et refusée côté serveur.",
-        "Bibliothèque, assistant et projets dans la carte filtrée ; option espace_vivant_actif remplaçant Flux pour sa cohorte exacte, autres comptes et téléphones classiques."
+        "Bibliothèque, assistant et projets dans la carte filtrée ; option espace_vivant_actif remplaçant Flux pour sa cohorte exacte, autres comptes et téléphones classiques.",
+        "Formations dans Mon espace hors prestataires. La mission suivi_formations rend un salarié éligible au flux classique."
       ],
       "entry_points": [
         "accueil_bp.api_basculer"
@@ -207,7 +208,8 @@
         "association.alsh_analyse",
         "interface.espace_vivant",
         "interface.bibliotheque_documentaire",
-        "association.projets_partages"
+        "association.projets_partages",
+        "rh.formations"
       ],
       "limitations": [
         "Les bandeaux sont définis uniquement pour les endpoints présents dans flux_infos.CONSTRUCTEURS ; une erreur de lecture produit un flux vide pour préserver la page."
@@ -353,7 +355,8 @@
         "Dépôt utilisant les types de congés autorisés au profil ; récupération non proposée à la direction au forfait jours.",
         "Aperçu avant envoi : jours ouvrés hors fériés et solde projeté, pour des dates comprises entre l’année précédente et l’année suivante (au-delà, calcul renvoyé à l’envoi) ; pour la direction, un solde par année civile, sans réimputer les jours déjà comptés au calendrier forfait, selon le même calcul que l’alerte de recup._projection_conge (données fournies par donnees_projection_forfait).",
         "Accès au choix personnel de navigation depuis le shell.",
-        "L’aperçu inclut la solidarité annuelle pour CP/CC et signale son interdiction en récupération ; le serveur demeure la source du décompte et du refus."
+        "L’aperçu inclut la solidarité annuelle pour CP/CC et signale son interdiction en récupération ; le serveur demeure la source du décompte et du refus.",
+        "Accès à Mes formations, y compris pour les gestionnaires du centre."
       ],
       "entry_points": [
         "accueil_bp.mon_espace"
@@ -413,7 +416,8 @@
         "rh.cloture_soldes_conges",
         "temps.demandes_conges",
         "temps.demandes_recuperation",
-        "temps.forfait_jours"
+        "temps.forfait_jours",
+        "rh.formations"
       ],
       "limitations": [
         "Le dépôt depuis Mon espace réutilise les routes recup existantes ; il ne remplace ni le workflow de validation, ni les contrôles métier détaillés de ces écrans."
