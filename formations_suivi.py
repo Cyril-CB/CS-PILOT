@@ -11,6 +11,7 @@ from formations import attendues
 from utils import maintenant
 
 logger = logging.getLogger(__name__)
+INTERVALLE_RAPPELS = timedelta(hours=6)
 
 
 def contacts(conn, dossier_id, uid=None):
@@ -63,9 +64,9 @@ def envoyer_rappel(dossier, personne, manque):
 
 
 def rappels_automatiques(quand):
-    """Un rappel après chaque date de fin. Réessai après une heure si SMTP échoue."""
+    """Un rappel après chaque date de fin. Réessai au prochain contrôle si SMTP échoue."""
     jour = quand.date().isoformat()
-    seuil = (quand - timedelta(hours=1)).isoformat()
+    seuil = (quand - INTERVALLE_RAPPELS).isoformat()
     with closing(get_db()) as conn:
         candidats = conn.execute("""SELECT f.id,c.user_id FROM formations f
             JOIN formation_contacts c ON c.formation_id=f.id
@@ -106,7 +107,7 @@ def demarrer_rappels(app):
                 with app.app_context():
                     rappels_automatiques(maintenant())
             except Exception:
-                logger.warning('Rappels de formation indisponibles. Nouvelle vérification dans 30 minutes.')
-            time.sleep(1800)
+                logger.warning('Rappels de formation indisponibles. Nouvelle tentative au prochain contrôle.')
+            time.sleep(INTERVALLE_RAPPELS.total_seconds())
 
     threading.Thread(target=verifier, name='rappels-formations', daemon=True).start()

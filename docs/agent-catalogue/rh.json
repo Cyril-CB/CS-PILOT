@@ -1103,7 +1103,7 @@
       "capabilities": [
         "Saisie individuelle ou collective, liste personnelle et tableau annuel avec historique et salariés sans demande.",
         "Coût horaire par participant et alerte selon le plafond annuel. Courrier PDF nominatif après décision.",
-        "Dépôt de PDF après accord, facture remise en main propre ou déposée, relances et rappels après la fin.",
+        "Dépôt de PDF après accord, facture remise en main propre ou déposée, relances manuelles et contrôle des rappels de fin au démarrage puis toutes les 6 heures.",
         "Prise en charge signalée à la direction, suivi du remboursement et conservation des dossiers."
       ],
       "entry_points": [

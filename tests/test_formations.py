@@ -3,6 +3,7 @@ from datetime import date, datetime
 from importlib import import_module
 from io import BytesIO
 import sqlite3
+from unittest.mock import patch
 
 import pdfplumber
 import pytest
@@ -11,7 +12,7 @@ from reportlab.pdfgen.canvas import Canvas
 import database
 import email_service
 from formations import valider
-from formations_suivi import rappels_automatiques
+from formations_suivi import demarrer_rappels, rappels_automatiques
 
 DEMANDE = dict(intitule='Médiation numérique', organisme='Réseau test', objectifs='Animer un groupe',
                lieu='Toulouse', debut='2026-03-01', fin='2026-03-02', duree='12,50', cout='500',
@@ -274,6 +275,19 @@ def test_collective_organisateur_non_participant(resp_client, app, sample_users,
     assert sal.post(f'{url}/relancer/{rid}').status_code == 403
 
 
+def test_frequence_rappels_automatiques(app):
+    # Exécuter un cycle au démarrage sans lancer de fil ni attendre réellement.
+    with patch('formations_suivi.threading.Thread') as thread, \
+            patch('formations_suivi.rappels_automatiques') as verifier, \
+            patch('formations_suivi.time.sleep', side_effect=StopIteration) as attendre:
+        demarrer_rappels(app)
+        thread.return_value.start.assert_called_once()
+        with pytest.raises(StopIteration):
+            thread.call_args.kwargs['target']()
+        verifier.assert_called_once()
+        attendre.assert_called_once_with(6 * 3600)
+
+
 def test_relance_smtp_et_reprise(auth_client, app, db, sample_users, monkeypatch):
     admin = connecter(app, 'admin', 'Admin1234')
     uid = sample_users['salarie_id']
@@ -293,8 +307,12 @@ def test_relance_smtp_et_reprise(auth_client, app, db, sample_users, monkeypatch
     assert 'E-mail non envoyé' in admin.get(url).text
     assert 'Ouvrir le dossier' in auth_client.get(BASE).text
     with app.app_context():
-        for heure in (8, 8, 9, 10):
-            rappels_automatiques(datetime(2026, 3, 5, heure))
+        rappels_automatiques(datetime(2026, 3, 5, 8))
+        rappels_automatiques(datetime(2026, 3, 5, 13, 59))
+        assert len(essais) == 2
+        rappels_automatiques(datetime(2026, 3, 5, 14))
+        assert len(essais) == 3
+        rappels_automatiques(datetime(2026, 3, 5, 20))
     assert len(essais) == 3
     assert 'Programme détaillé' in essais[0][2] and 'Programme détaillé' not in essais[1][2]
 
