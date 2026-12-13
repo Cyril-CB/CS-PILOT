@@ -1175,6 +1175,7 @@
       },
       "invariants": [
         "Décision unique par dossier, indépendante des étapes OPCO. Ajournement réexaminable.",
+        "Adresse e-mail facultative, limitée à 254 caractères ASCII. La partie locale et chaque composante du domaine sont vérifiées séparément.",
         "Coût global divisé par la durée et les participants, comparaison avant arrondi.",
         "Devis confirmé au nom du centre. Pièces communes pour l’organisateur et présences individuelles."
       ],

@@ -10,6 +10,7 @@ from reportlab.pdfgen.canvas import Canvas
 
 import database
 import email_service
+from formations import valider
 from formations_suivi import rappels_automatiques
 
 DEMANDE = dict(intitule='Médiation numérique', organisme='Réseau test', objectifs='Animer un groupe',
@@ -80,6 +81,25 @@ def test_saisie_invalide(auth_client, db, modif):
     assert reponse.status_code == 422
     assert 'Médiation numérique' in reponse.text
     assert not db.execute('SELECT * FROM formations').fetchall()
+
+
+@pytest.mark.parametrize('adresse', [
+    '', 'camille.dupont+stage@centre.example.fr', "d'arc@example.org",
+    'a' * 64 + '@example.org', 'a@' + 'b' * 63 + '.fr',
+])
+def test_email_facultatif_valide(adresse):
+    assert valider(dict(DEMANDE, email=adresse))['email'] == adresse
+
+
+@pytest.mark.parametrize('adresse', [
+    '!' * 254, 'a' * 65 + '@example.org', 'a@' + 'b' * 64 + '.fr',
+    'nom@@example.org', '.nom@example.org', 'nom.@example.org', 'a..b@example.org',
+    'nom@.example.org', 'nom@centre..fr', 'nom@-centre.fr', 'nom@centre-.fr',
+    'nom@centre', 'nom@centre.1', 'nom@centre.fr\ncc:autre@example.org',
+])
+def test_email_invalide(adresse):
+    with pytest.raises(ValueError, match='e-mail'):
+        valider(dict(DEMANDE, email=adresse))
 
 
 def test_tableau_correction_et_decision(auth_client, app, db, sample_users):

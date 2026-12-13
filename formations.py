@@ -34,6 +34,24 @@ def centimes(valeur, libelle, minimum=0):
     raise ValueError(f'{libelle} invalide. Saisissez un nombre à deux décimales au maximum.')
 
 
+def _email_valide(adresse):
+    """Contrôler séparément chaque partie de l’adresse, en temps linéaire."""
+    if len(adresse) > 254 or not adresse.isascii():
+        return False
+    local, separateur, domaine = adresse.partition('@')
+    if not separateur or not 1 <= len(local) <= 64:
+        return False
+    if local.startswith('.') or local.endswith('.') or '..' in local:
+        return False
+    if not all(c.isalnum() or c in ".!#$%&'*+/=?^_~|-" for c in local):
+        return False
+    labels = domaine.split('.')
+    if len(labels) < 2 or not (2 <= len(labels[-1]) <= 63 and labels[-1].isalpha()):
+        return False
+    return all(1 <= len(label) <= 63 and label[0].isalnum() and label[-1].isalnum()
+               and all(c.isalnum() or c == '-' for c in label) for label in labels[:-1])
+
+
 def valider(form):
     champs = {cle: texte(form.get(cle, ''), taille, nom, requis)
               for cle, taille, nom, requis in (
@@ -41,8 +59,7 @@ def valider(form):
                   ('lieu', 180, 'Le lieu', True), ('objectifs', 2000, 'Le champ Objectifs', True),
                   ('commentaire', 2000, 'Le commentaire', False), ('email', 254, 'L’e-mail', False))}
     mail = champs['email']
-    if mail and (not re.fullmatch(r"[a-zA-Z0-9.!#$%&'*+/=?^_~|-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,63}", mail)
-                 or '..' in mail or '.@' in mail or mail.startswith('.') or len(mail.split('@')[0]) > 64):
+    if mail and not _email_valide(mail):
         raise ValueError('Vérifiez l’adresse e-mail ou laissez-la vide.')
     for cle in ('debut', 'fin'):
         try:
