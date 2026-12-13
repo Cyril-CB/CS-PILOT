@@ -1,0 +1,77 @@
+{% extends 'formations/base.html' %}
+{% macro champ(cle, libelle, type='text', taille=160, min=0, step=1) %}
+<div class="form-group">
+    <label for="{{ cle }}">{{ libelle }}</label>
+    <input id="{{ cle }}" name="{{ cle }}" type="{{ type }}" value="{{ valeurs.get(cle, '') }}"
+           {% if type=='number' %}min="{{ min }}" step="{{ step }}"{% else %}maxlength="{{ taille }}"{% endif %}
+           {% if cle not in ('email','nuits') %}required{% endif %}>
+</div>
+{% endmacro %}
+{% block formation %}
+<header class="sv-header">
+    <div><h1>{{ 'Corriger la demande' if d else 'Formation collective' if collective else 'Demande de formation' }}</h1>
+    <p class="subtitle">{{ 'Les corrections conservent la décision et les pièces.' if d else 'La direction examinera votre demande.' }}</p></div>
+    <a class="btn btn-secondary" href="{{ url_for('formations_bp.dossier', fid=d.id) if d else url_for('formations_bp.liste') }}">Annuler</a>
+</header>
+<form method="post" class="appro-card">
+    {{ jeton(d) }}
+    {% if collective and not d %}
+    <h2>Organisation</h2>
+    <div class="form-group">
+        <label for="secteur">À l’initiative de</label>
+        <select id="secteur" name="secteur">
+            {% if centre %}<option value="">Direction</option>{% endif %}
+            {% for s in secteurs if centre or secteur == s.id %}
+            <option value="{{ s.id }}" {% if valeurs.get('secteur') == s.id|string %}selected{% endif %}>{{ s.nom }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <fieldset class="appro-edit"><legend>Salariés concernés</legend>
+        <div class="appro-checklist">
+        {% for user in choix %}
+        <label class="appro-check"><input type="checkbox" name="participants" value="{{ user.id }}" {% if user.id|string in selection %}checked{% endif %}>{{ user.nom }} {{ user.prenom }}</label>
+        {% endfor %}
+        </div>
+        <p class="appro-help">Cochez chaque participant, y compris vous-même si vous suivez la formation. Vous gérez les pièces communes.</p>
+    </fieldset>
+    {% elif not collective %}
+    <div class="form-group">
+        <label for="email">E-mail du salarié (facultatif)</label>
+        <input type="email" name="email" id="email" maxlength="254" value="{{ valeurs.email or '' }}">
+        <p class="appro-help">Sans adresse, la direction remettra le courrier sur papier. Les rappels par e-mail respectent les préférences du compte.</p>
+    </div>
+    {% endif %}
+    <h2>Projet de formation</h2>
+    <div class="appro-grid">{{ champ('intitule', 'Intitulé') }}{{ champ('organisme', 'Organisme de formation') }}</div>
+    <div class="form-group"><label for="objectifs">Objectifs</label><textarea rows="3" id="objectifs" name="objectifs" maxlength="2000" required>{{ valeurs.objectifs }}</textarea></div>
+    <div class="appro-grid">{{ champ('debut','Début','date') }}{{ champ('fin','Fin','date') }}{{ champ('duree','Durée en heures','number', min=0.01, step=0.01) }}{{ champ('cout','Coût global en euros','number',step=0.01) }}</div>
+    <h2>Déplacement</h2>
+    <div class="appro-grid">
+        {{ champ('lieu','Lieu','text',180) }}{{ champ('repas','Nombre de repas','number') }}
+        <div class="form-group">
+            <label for="hebergement">Hébergement nécessaire</label>
+            <select id="hebergement" name="hebergement" required>
+                <option value="">Choisir</option>
+                <option value="non" {% if valeurs.hebergement=='non' %}selected{% endif %}>Non</option>
+                <option value="oui" {% if valeurs.hebergement=='oui' %}selected{% endif %}>Oui</option>
+            </select>
+        </div>
+        {{ champ('nuits','Nombre de nuits si hébergement','number',min=1) }}
+    </div>
+    <div class="form-group"><label for="commentaire">Commentaire (facultatif)</label><textarea rows="3" id="commentaire" name="commentaire" maxlength="2000">{{ valeurs.commentaire }}</textarea></div>
+    <div class="appro-actions"><button type="submit" class="btn btn-primary">{{ 'Enregistrer la correction' if d else 'Transmettre à la direction' }}</button></div>
+</form>
+<script>
+(() => {
+    const nuit = document.getElementById('nuits');
+    const sejour = document.getElementById('hebergement');
+    function afficherNuits() {
+        nuit.required = sejour.value === 'oui';
+        nuit.disabled = !nuit.required;
+        nuit.parentElement.hidden = nuit.disabled;
+    }
+    sejour.addEventListener('change', afficherNuits);
+    afficherNuits();
+})();
+</script>
+{% endblock %}

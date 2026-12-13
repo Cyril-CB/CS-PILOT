@@ -276,6 +276,8 @@ def limiter_requete_proposition():
     if request.endpoint == 'propositions_bp.nouvelle':
         from propositions import MAX_REQUETE
         request.max_content_length = min(app.config['MAX_CONTENT_LENGTH'], MAX_REQUETE)
+    elif request.endpoint == 'formations_bp.deposer':
+        request.max_content_length = min(app.config['MAX_CONTENT_LENGTH'], 6 * 1024**2)
     elif request.endpoint == 'identite_centre_bp.fiche':
         from identite_centre import MAX_REQUETE
         request.max_content_length = min(app.config['MAX_CONTENT_LENGTH'], MAX_REQUETE)
@@ -353,6 +355,7 @@ from blueprints.recherche import recherche_bp
 from blueprints.propositions import propositions_bp
 from blueprints.identite_centre import identite_centre_bp
 from blueprints.stagiaires import stagiaires_bp
+from blueprints.formations import formations_bp
 from blueprints.accueil import accueil_bp
 from blueprints.espaces import espaces_bp
 from blueprints.espace import espace_bp
@@ -421,6 +424,7 @@ app.register_blueprint(recherche_bp)
 app.register_blueprint(propositions_bp)
 app.register_blueprint(identite_centre_bp)
 app.register_blueprint(stagiaires_bp)
+app.register_blueprint(formations_bp)
 app.register_blueprint(espaces_bp)
 app.register_blueprint(espace_bp)
 
@@ -814,6 +818,9 @@ if __name__ == '__main__':
     print(f"\nAcces: http://localhost:{port}")
     print(f"   ou http://192.168.X.X:{port} (depuis un autre PC)\n")
 
+    from formations_suivi import demarrer_rappels
+    if not debug or os.environ.get('WERKZEUG_RUN_MAIN') == 'true':
+        demarrer_rappels(app)
     if debug:
         print("   MODE DEVELOPPEMENT (Flask debug)\n")
         print("=" * 60)

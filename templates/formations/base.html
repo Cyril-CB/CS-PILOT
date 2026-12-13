@@ -1,0 +1,60 @@
+{% extends 'base.html' %}
+{% block title %}Formations · CS PILOT{% endblock %}
+{% macro jeton(d=None) %}
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+{% if d %}<input type="hidden" name="revision" value="{{ d.revision }}">{% endif %}
+{% endmacro %}
+{% macro euros(n) %}{{ ('%.2f'|format(n))|replace('.', ',') }} €{% endmacro %}
+{% macro statut(d) %}<span class="appro-status ft-{{ d.decision }}">{{ decisions[d.decision] }}</span>{% endmacro %}
+{% block content %}
+<style>
+.ft { overflow-wrap:anywhere; color:var(--gray-900) }
+.ft .sv-header { margin-bottom:1.25rem; align-items:center }
+.ft .sv-header .appro-actions { margin:0 }
+.ft .form-group { margin:0; min-width:0 }
+.ft .appro-grid, .ft .appro-edit { margin:1.2rem 0 }
+.ft h2 { margin-top:1rem }
+.ft h2:first-child { margin-top:0 }
+.ft .appro-actions { align-items:end }
+.ft input[type=number], .ft input[type=file] { padding:.75rem; border:1px solid var(--gray-300); border-radius:6px; background:var(--white); font:inherit; width:100%; min-width:0 }
+.ft .appro-actions > *, .ft .sv-header > * { min-width:0; max-width:100% }
+.ft select, .ft input, .ft textarea { color:inherit; font-family:inherit }
+.ft .btn { white-space:normal }
+.ft a:focus-visible, .ft button:focus-visible, .ft summary:focus-visible { outline:3px solid var(--accent); outline-offset:3px }
+.ft h2 { font-size:1.15rem }
+.ft h3 { font-size:1rem }
+.ft .ft-tag { color:var(--accent-text); text-transform:uppercase; font-weight:700; font-size:.75rem; letter-spacing:.08em }
+.ft .ft-accord { background:var(--status-success-bg); color:var(--status-success-text) }
+.ft .ft-refus { background:var(--status-danger-bg); color:var(--status-danger-text) }
+.ft .ft-ajournement, .ft .ft-alerte { background:var(--status-warning-bg); color:var(--status-warning-text) }
+.ft .ft-demandee { background:var(--status-info-bg); color:var(--status-info-text) }
+.ft .ft-table { overflow-x:auto; padding:0 }
+.ft table { width:100%; border-collapse:collapse; text-align:left; font-size:.92rem }
+.ft th, .ft td { padding:1rem; vertical-align:top; line-height:1.5; border-bottom:1px solid var(--gray-200); min-width:8rem }
+.ft th { background:var(--gray-100); font-size:.83rem }
+.ft tbody tr:last-child td { border-bottom:none }
+.ft tbody tr:hover { background:var(--gray-50) }
+.ft td:first-child { min-width:11rem }
+.ft small { display:block; font-size:.84rem; color:var(--gray-700); margin:.25rem 0 }
+.ft td .btn { margin-top:.5rem }
+.ft .ft-details { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr)); gap:1rem; margin-bottom:1rem }
+.ft dt { color:var(--gray-700); font-size:.9rem }
+.ft dd { margin:4px 0; font-weight:600 }
+.ft .ft-ligne { padding:.8rem 0; border-top:1px solid var(--gray-200) }
+.ft .ft-ligne .btn { margin:.25rem }
+@media(max-width:760px) {
+  .ft { margin-top:1.75rem }
+  .ft .sv-header { padding:1.1rem }
+  .ft .sv-header h1 { font-size:1.45rem }
+  .ft table,.ft tbody,.ft tr,.ft td { display:block; width:100%; min-width:0 }
+  .ft thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+  .ft tr { padding:.8rem; border-bottom:4px solid var(--gray-200) }
+  .ft td { display:grid; grid-template-columns:35% minmax(0,1fr); gap:.5rem; padding:.6rem .25rem; border:0 }
+  .ft td::before { content:attr(data-label); font-weight:600; color:var(--gray-700); font-size:.8rem }
+  .ft .appro-actions .form-group { width:100% }
+}
+</style>
+<div class="sv-page ft">
+{% block formation %}{% endblock %}
+</div>
+{% endblock %}

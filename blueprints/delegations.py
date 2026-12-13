@@ -6,8 +6,13 @@ from database import get_db
 
 MISSION_SUIVI_COMMANDES_FOURNITURES = 'suivi_commandes_fournitures'
 MISSION_SUIVI_VALIDATIONS_RELANCES = 'suivi_validations_relances'
+MISSION_SUIVI_FORMATIONS = 'suivi_formations'
 
 MISSIONS = [
+    {
+        'key': MISSION_SUIVI_FORMATIONS,
+        'label': 'Suivi des formations accordées et des dossiers OPCO',
+    },
     {
         'key': MISSION_SUIVI_COMMANDES_FOURNITURES,
         'label': 'Suivi et commande des fournitures',

@@ -32,6 +32,7 @@ le lancement. Le nom de la base est `cspilot.db`.
 | SQLite | Utilisateurs, droits/session_version, contrats, saisies, absences/récupérations et provenance, budgets, paramètres | Historique métier irremplaçable ; certains imports seraient recréables avec effort | Copie intégrale via API SQLite backup, WAL pris en compte |
 | Preuves dans SQLite | `fiches_versions`, validations, événements/réouvertures, préparation de paie et empreintes ; `archives_export.contenu`, SHA-256, `export_lignes`, événements et historique des factures | Historique métier irremplaçable | Conservées sans nettoyage, recalcul, nouvelle signature ni régénération d’export |
 | `documents/` | `documents_salaries.fichier_path`, `contrats.fichier_path`, `absences.justificatif_path` | Historique métier irremplaçable | Tous les fichiers et sous-dossiers |
+| `documents/formations/` | `formation_pieces.fichier_path`, PDF des dossiers de formation | Historique métier irremplaçable | Inclus dans `documents/` |
 | `documents/subventions/` | `subventions.justificatif_path`, `subventions_sous_elements.document_path` | Historique métier irremplaçable | Inclus dans `documents/` |
 | `factures/` | PDF originaux, `factures.fichier_path` historiquement absolu | Historique métier irremplaçable | Tous les fichiers ; correspondance de chemins pour changement de serveur |
 | `modeles_contrats/` | Modèles DOCX personnalisés | Recréable avec effort, original à conserver | Tous les fichiers |

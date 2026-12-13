@@ -46,6 +46,7 @@ REFERENCES = (
     ('propositions_pieces', 'fichier_path', 'documents'),
     ('identite_centre_documents', 'fichier_path', 'documents'),
     ('assistant_documents', 'fichier_path', 'documents'),
+    ('formation_pieces', 'fichier_path', 'documents'),
 )
 # Catalogue exhaustif des tables persistantes, classées par migration d'ajout.
 # Le test de convergence le compare à init_db ET à chaque étape des migrations.
@@ -125,6 +126,7 @@ TABLES_REQUISES = {
              'espace_preferences', 'espace_visites'),
     '0093': ('heures_regularisations',),
     '0094': ('budget_alternatifs',),
+    '0095': ('formations', 'formation_contacts', 'formation_pieces', 'formation_plafonds'),
 }
 
 TABLES_RETIREES = {

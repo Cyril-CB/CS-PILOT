@@ -1,0 +1,93 @@
+{% extends 'formations/base.html' %}
+{% macro passe(id) %}
+{% if historique[id] %}
+<details><summary>Historique ({{ historique[id]|length }})</summary>
+{% for h in historique[id] %}<a class="btn btn-secondary btn-sm" href="{{ url_for('formations_bp.dossier', fid=h.id) }}">{{ date_fr(h.fin) }} · {{ h.intitule }}</a>{% endfor %}
+</details>
+{% else %}<small>Aucun historique</small>{% endif %}
+{% endmacro %}
+{% block formation %}
+<header class="sv-header">
+    <div><h1>{% if annuel %}Formations du centre{% elif suivi %}Suivi des formations accordées{% else %}Mes formations{% endif %}</h1>
+        <p class="subtitle">{{ lignes|length }} demande{{ 's' if lignes|length > 1 }}{% if annuel %} en {{ annee }} · {{ sans|length }} personne{{ 's' if sans|length > 1 }} sans demande{% endif %}</p>
+    </div>
+    <div class="appro-actions">
+        <a class="btn btn-primary" href="{{ url_for('formations_bp.formulaire') }}">Nouvelle demande</a>
+        {% if collectif %}<a class="btn btn-secondary" href="{{ url_for('formations_bp.collective') }}">Formation collective</a>{% endif %}
+    </div>
+</header>
+{% if centre or delegue %}
+<nav class="appro-tabs" aria-label="Périmètre des formations">
+    <a class="btn btn-sm {{ 'btn-primary' if suivi else 'btn-secondary' }}" {% if suivi %}aria-current="page"{% endif %} href="{{ url_for('formations_bp.liste') }}">{{ 'Tableau du centre' if centre else 'Suivi OPCO' }}</a>
+    <a class="btn btn-sm {{ 'btn-secondary' if suivi else 'btn-primary' }}" {% if not suivi %}aria-current="page"{% endif %} href="{{ url_for('formations_bp.liste', vue='moi') }}">Mes formations</a>
+    {% if direction %}<a class="btn btn-secondary btn-sm" href="{{ url_for('admin_bp.delegations') }}">Délégations</a>{% endif %}
+</nav>
+{% endif %}
+{% if annuel %}
+<section class="appro-card">
+    <div class="appro-actions" style="margin:0;justify-content:space-between">
+        <form class="appro-actions" style="margin:0">
+            <div class="form-group"><label for="annee">Année de début</label><input id="annee" name="annee" type="number" min="1900" max="9999" value="{{ annee }}" required></div>
+            <button type="submit" class="btn btn-secondary">Afficher</button>
+        </form>
+        <div>
+            <strong>Plafond Uniformation · {{ annee }}</strong>
+            <p>{{ euros(plafond/100) ~ ' / h par personne' if plafond else 'À définir pour activer les alertes' }}</p>
+            {% if direction %}
+            <details><summary>Régler le plafond</summary>
+                <form method="post" class="appro-actions" action="{{ url_for('formations_bp.plafond') }}">
+                    {{ jeton() }}<input type="hidden" name="annee" value="{{ annee }}">
+                    <div class="form-group"><label for="plafond">Euros par heure et par personne</label><input id="plafond" name="plafond" type="number" min=".01" step=".01" required></div>
+                    <button class="btn btn-primary" type="submit">Enregistrer</button>
+                </form>
+            </details>
+            {% endif %}
+        </div>
+    </div>
+</section>
+{% endif %}
+{% if lignes or sans %}
+<div class="appro-card ft-table">
+<table aria-label="Demandes de formation">
+    <thead><tr>
+        {% if suivi %}<th>Salariés</th>{% endif %}
+        <th>Formation</th><th>Dates et durée</th><th>Coût global et horaire</th><th>Logistique</th><th>Décision et suivi</th>
+    </tr></thead>
+    <tbody>
+    {% for f in lignes %}
+    <tr>
+        {% if suivi %}
+        <td data-label="Salariés"><div>
+            {% for p in f.participants %}
+            <strong>{{ p.nom }} {{ p.prenom }}</strong>
+            {% if annuel %}<small>{{ p.contact or 'Courrier postal' }}</small>{{ passe(p.user_id) }}{% else %}<br>{% endif %}
+            {% endfor %}
+        </div></td>
+        {% endif %}
+        <td data-label="Formation"><div>
+            {% if f.collective %}<small>Collective · {{ f.secteur or 'Direction' }} · {{ f.effectif }} pers.</small><small>Par {{ f.auteur_prenom }} {{ f.auteur_nom }}</small>{% endif %}
+            <strong>{{ f.intitule }}</strong><small>{{ f.organisme }}</small>
+            <a class="btn btn-secondary btn-sm" href="{{ url_for('formations_bp.dossier', fid=f.id) }}">Dossier n° {{ f.id }}</a>
+            {% if suivi and f.etat %}<small>{{ f.documents|join(' · ') or 'Aucun PDF déposé' }}</small>{% endif %}
+        </div></td>
+        <td data-label="Dates et durée"><div>{{ date_fr(f.debut) }}{% if f.fin != f.debut %}<br>au {{ date_fr(f.fin) }}{% endif %}<small>{{ '%g'|format(f.centiemes/100) }} h</small></div></td>
+        <td data-label="Coût"><div><strong>{{ euros(f.centimes/100) }}</strong><small>{{ euros(f.tarif) }} / h{% if f.collective %} / pers.{% endif %}</small>
+            {% if f.alerte %}<span class="appro-status ft-alerte">Plafond dépassé</span>{% endif %}
+        </div></td>
+        <td data-label="Logistique"><div>{{ f.lieu }}<small>{{ f.repas }} repas · {{ f.nuits ~ (' nuits' if f.nuits > 1 else ' nuit') if f.nuits else 'sans hébergement' }}</small></div></td>
+        <td data-label="Décision"><div>{{ statut(f) }}
+            {% if f.etat %}<small>{{ etats[f.etat] }}</small>{% if suivi %}<small>{{ 'Prise en charge demandée le ' ~ date_fr(f.prise_en_charge_le) if f.prise_en_charge_le else 'Prise en charge à demander' }}</small>{% endif %}{% endif %}
+        </div></td>
+    </tr>
+    {% endfor %}
+    {% for p in sans %}
+    <tr><td data-label="Salarié"><div><strong>{{ p.nom }} {{ p.prenom }}</strong>{{ passe(p.id) }}</div></td><td data-label="Formation" colspan="5">Sans demande en {{ annee }}</td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+{% else %}
+<section class="appro-card"><h2>{{ 'Aucune formation accordée' if suivi else 'Aucune demande pour le moment' }}</h2>
+<p>{{ 'Les accords de la direction apparaîtront ici.' if suivi else 'Utilisez « Nouvelle demande » pour présenter votre projet à la direction.' }}</p></section>
+{% endif %}
+{% endblock %}

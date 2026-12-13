@@ -32,7 +32,7 @@ sans rien avoir à régler.
 
 Les délégations qui font basculer un salarié sont celles qui lui confient des
 pages à suivre : suivi des validations et relances, suivi et commande des
-fournitures, gestion des bénévoles. La délégation des **récurrences de
+fournitures, [suivi des formations accordées](formations.md), gestion des bénévoles. La délégation des **récurrences de
 réservation de salle** ne compte pas : elle n'ouvre aucune page supplémentaire.
 
 La règle est dans `navigation.est_eligible()`.
