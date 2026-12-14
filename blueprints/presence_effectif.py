@@ -1,7 +1,7 @@
 """
 Blueprint presence_effectif_bp.
 
-Page « Présence effectif » (direction / comptable) : tableau mensuel des
+Page « Présence effectif » (gestion et vue simplifiée pour Pilotage) : tableau mensuel des
 salariés en contrat sur la période — une colonne par jour du mois, un statut
 par case (présent, arrêt maladie, congés, récupération, autre absence) avec
 un code couleur bien visible. Les motifs non regroupés tombent dans « autre ».
@@ -59,6 +59,23 @@ _LIBELLES = {
 }
 
 
+def acces_presence_effectif(conn, user_id):
+    """Renvoie le mode de lecture d'après le compte et son secteur actuels."""
+    compte = conn.execute("""
+        SELECT u.profil, s.nom AS secteur
+        FROM users u LEFT JOIN secteurs s ON s.id = u.secteur_id
+        WHERE u.id = ? AND u.actif = 1
+    """, (user_id,)).fetchone()
+    if not compte:
+        return None
+    if compte['profil'] in ('directeur', 'comptable'):
+        return 'gestion'
+    if (compte['profil'] == 'salarie'
+            and (compte['secteur'] or '').strip().casefold() == 'pilotage'):
+        return 'pilotage'
+    return None
+
+
 def _iso(annee, mois, jour):
     return f"{annee:04d}-{mois:02d}-{jour:02d}"
 
@@ -71,7 +88,7 @@ def _sous_contrat(fenetres, jour_iso):
     return False
 
 
-def _construire_matrice(conn, annee, mois, nb_jours):
+def _construire_matrice(conn, annee, mois, nb_jours, *, masque_motifs=False):
     """Construit la matrice salariés × jours du mois.
 
     Retourne (jours, salaries, absents_par_jour) :
@@ -192,10 +209,12 @@ def _construire_matrice(conn, annee, mois, nb_jours):
                 if cat in compteurs:
                     compteurs[cat] += 1
                     absents_par_jour[j['num'] - 1] += 1
+                    if masque_motifs:
+                        cat, libelle = 'autre', 'Absent'
             cells.append({'cat': cat, 'title': f"{jour_iso} — {libelle}"})
         salaries.append({
             'nom': s['nom'], 'prenom': s['prenom'], 'secteur': s['secteur'],
-            'cells': cells, 'compteurs': compteurs,
+            'cells': cells, 'compteurs': {} if masque_motifs else compteurs,
         })
 
     return jours, salaries, absents_par_jour
@@ -204,11 +223,6 @@ def _construire_matrice(conn, annee, mois, nb_jours):
 @presence_effectif_bp.route('/presence-effectif')
 @login_required
 def presence_effectif():
-    """Tableau mensuel de présence de l'effectif (direction / comptable)."""
-    if session.get('profil') not in ('directeur', 'comptable'):
-        flash('Accès non autorisé', 'error')
-        return redirect(url_for('dashboard_bp.dashboard'))
-
     aujourd_hui = date.today()
     mois = request.args.get('mois', type=int) or aujourd_hui.month
     annee = request.args.get('annee', type=int) or aujourd_hui.year
@@ -218,7 +232,13 @@ def presence_effectif():
 
     conn = get_db()
     try:
-        jours, salaries, absents_par_jour = _construire_matrice(conn, annee, mois, nb_jours)
+        mode = acces_presence_effectif(conn, session['user_id'])
+        if not mode:
+            flash('Accès non autorisé', 'error')
+            return redirect(url_for('dashboard_bp.dashboard'))
+        masque_motifs = mode == 'pilotage'
+        jours, salaries, absents_par_jour = _construire_matrice(
+            conn, annee, mois, nb_jours, masque_motifs=masque_motifs)
     finally:
         conn.close()
 
@@ -226,7 +246,7 @@ def presence_effectif():
     suiv_annee, suiv_mois = (annee + 1, 1) if mois == 12 else (annee, mois + 1)
 
     return render_template(
-        'presence_effectif.html',
+        'presence_effectif.html', masque_motifs=masque_motifs,
         annee=annee, mois=mois, mois_nom=NOMS_MOIS[mois],
         annees=list(range(aujourd_hui.year - 3, aujourd_hui.year + 2)),
         noms_mois=NOMS_MOIS,

@@ -1250,12 +1250,15 @@
         "tests": [
           "tests/test_presence_effectif.py"
         ],
-        "docs": []
+        "docs": [
+          "docs/interface-sans-menu.md"
+        ]
       },
       "access": {
-        "summary": "Connexion requise ; directeur/comptable uniquement ; consultation sans écriture.",
+        "summary": "Connexion requise ; direction et comptabilité en détail, salariés actifs du secteur Pilotage en lecture simplifiée. Aucune écriture.",
         "scope": "Ensemble de l’effectif hors prestataires dont au moins un contrat chevauche le mois.",
         "conditions": [
+          "Pilotage : statuts présent/absent sans motif ni compteur par catégorie ; rattachement vérifié en base à chaque requête.",
           "Mois borné à 1–12 et année à 2000–2100 par la route."
         ],
         "sources": [

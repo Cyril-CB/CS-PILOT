@@ -433,3 +433,13 @@ progresser le compteur. Ce choix persiste après rechargement ; les autres
 responsables conservent leurs annonces et la fiche reste disponible. La carte
 groupée affiche les accueils concernés et les acquitte ensemble. Le tableau
 de bord classique propose le même bouton.
+
+### Présence de l’effectif pour l’accueil
+
+Un compte salarié actif rattaché au secteur **Pilotage** peut ouvrir
+**Présence de l’effectif** dans **Temps & plannings** (ou **Mon espace** dans
+le menu classique). Le tableau mensuel affiche l’effectif de tous les
+secteurs. Il indique les absences sans en afficher le motif ni les totaux
+par catégorie. Ce tableau n’est pas un pointage en temps réel : « Présent »
+signifie jour ouvré sous contrat sans absence enregistrée. L’accès détaillé
+de la direction et de la comptabilité reste inchangé.

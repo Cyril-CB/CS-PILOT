@@ -34,10 +34,14 @@
     {# ── Légende ── #}
     <div class="pe-legende">
         <span class="pe-chip pe-present">P Présent</span>
+        {% if masque_motifs %}
+        <span class="pe-chip pe-autre">A Absent</span>
+        {% else %}
         <span class="pe-chip pe-maladie">M Arrêt maladie</span>
         <span class="pe-chip pe-conges">C Congés</span>
         <span class="pe-chip pe-recup">R Récupération</span>
         <span class="pe-chip pe-autre">A Autre absence</span>
+        {% endif %}
         <span class="pe-chip pe-ferie">F Férié</span>
         <span class="pe-chip pe-weekend">Week-end</span>
         <span class="pe-chip pe-hors">Hors contrat</span>
@@ -57,7 +61,7 @@
                             <span class="pe-jour-lettre">{{ j.lettre }}</span>{{ j.num }}
                         </th>
                         {% endfor %}
-                        <th class="pe-total" title="Jours d'absence du mois : Maladie / Congés / Récup / Autre">M / C / R / A</th>
+                        {% if not masque_motifs %}<th class="pe-total" title="Jours d'absence du mois : Maladie / Congés / Récup / Autre">M / C / R / A</th>{% endif %}
                     </tr>
                 </thead>
                 <tbody>
@@ -67,7 +71,7 @@
                     {% set ns.secteur = s.secteur %}
                     <tr class="pe-secteur">
                         <td class="pe-nom">🏢 {{ s.secteur }}</td>
-                        <td colspan="{{ jours|length + 1 }}"></td>
+                        <td colspan="{{ jours|length + (0 if masque_motifs else 1) }}"></td>
                     </tr>
                     {% endif %}
                     <tr>
@@ -83,12 +87,14 @@
                             {%- endif -%}
                         </td>
                         {% endfor %}
+                        {% if not masque_motifs %}
                         <td class="pe-total">
                             <span class="pe-mini pe-maladie">{{ s.compteurs.maladie }}</span>
                             <span class="pe-mini pe-conges">{{ s.compteurs.conges }}</span>
                             <span class="pe-mini pe-recup">{{ s.compteurs.recup }}</span>
                             <span class="pe-mini pe-autre">{{ s.compteurs.autre }}</span>
                         </td>
+                        {% endif %}
                     </tr>
                     {% endfor %}
                 </tbody>
@@ -102,7 +108,7 @@
                             {%- endif -%}
                         </td>
                         {% endfor %}
-                        <td class="pe-total"></td>
+                        {% if not masque_motifs %}<td class="pe-total"></td>{% endif %}
                     </tr>
                 </tfoot>
             </table>
@@ -115,12 +121,17 @@
     <div class="help-box">
         <h4>ℹ️ Lecture du tableau</h4>
         <ul>
+            {% if masque_motifs %}
+            <li><strong>Présent</strong> : jour ouvré sous contrat sans absence enregistrée, pas un pointage en temps réel.</li>
+            <li><strong>Absent</strong> : absence ou récupération à la journée, sans indication du motif.</li>
+            {% else %}
             <li><strong>Congés</strong> regroupe : congé payé, congé conventionnel et forfait jour (direction).</li>
             <li><strong>Autre absence</strong> regroupe les motifs restants : congé parental, jour enfant malade,
                 accident du travail, évènement familial, sans solde, mi-temps thérapeutique…
                 Le motif exact s'affiche au survol de la case.</li>
             <li><strong>Récupération</strong> : journées de récupération validées.</li>
             <li>La colonne <strong>M / C / R / A</strong> totalise les jours d'absence du mois par catégorie.</li>
+            {% endif %}
             <li>La ligne <strong>Absents</strong> compte les absents par jour (hors week-ends et fériés).</li>
         </ul>
     </div>

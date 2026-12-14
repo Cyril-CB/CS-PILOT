@@ -338,7 +338,7 @@ from blueprints.bilan_action import bilan_action_bp
 from blueprints.alsh import alsh_bp
 from blueprints.mise_a_jour import mise_a_jour_bp
 from blueprints.rh_statistiques import rh_statistiques_bp
-from blueprints.presence_effectif import presence_effectif_bp
+from blueprints.presence_effectif import acces_presence_effectif, presence_effectif_bp
 from blueprints.dashboard_responsable import dashboard_responsable_bp
 from blueprints.dashboard_comptable import dashboard_comptable_bp
 from blueprints.compte_resultat import compte_resultat_bp
@@ -512,6 +512,18 @@ def inject_approvisionnement():
     except sqlite3.Error:
         logger.warning('Accès approvisionnement indisponibles', exc_info=True)
         return defaults
+    finally:
+        conn.close()
+
+
+@app.context_processor
+def inject_presence_pilotage():
+    if session.get('profil') != 'salarie' or not session.get('user_id'):
+        return {}
+    conn = get_db()
+    try:
+        return {'can_access_presence_pilotage':
+                acces_presence_effectif(conn, session['user_id']) == 'pilotage'}
     finally:
         conn.close()
 
