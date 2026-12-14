@@ -1,0 +1,6 @@
+<form method="post" action="{{ url_for('accueil_bp.confirmer_consigne_fin_cdd') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="contrat_id" value="{{ a.contrat_id }}">
+    <input type="hidden" name="date_fin" value="{{ a.date_fin }}">
+    <button type="submit" class="btn btn-sm btn-secondary" aria-label="Consigne transmise pour {{ a.titre }}">✓ Consigne transmise</button>
+</form>

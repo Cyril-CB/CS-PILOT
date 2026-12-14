@@ -60,6 +60,7 @@ def accueil():
     if redirection is not None:
         return redirection
 
+    from rappels_fin_cdd import cartes as cartes_fin_cdd
     with transaction() as conn:
         user = utilisateur(conn)
         if user['profil'] in ('directeur', 'comptable'):
@@ -70,10 +71,11 @@ def accueil():
             cloturer_mois_absences_completes(conn, today.month-1 or 12,
                 today.year if today.month > 1 else today.year-1, aujourdhui=today)
         etat = _etat(conn, user)
+        rappels_cdd = cartes_fin_cdd(conn, user['profil'], user['id'], aujourd_hui())
     jour = aujourd_hui()
     date_texte = f"{jour.day} {NOMS_MOIS[jour.month].lower()} {jour.year}"
     return render_template('espace/accueil.html', etat=etat,
-                           rappel_fiche=rappel_fiche,
+                           rappel_fiche=rappel_fiche, rappels_cdd=rappels_cdd,
                            bonjour=session.pop('espace_bonjour', False), date_texte=date_texte,
                            **contexte_modeles())
 

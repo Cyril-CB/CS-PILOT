@@ -819,8 +819,10 @@ if __name__ == '__main__':
     print(f"   ou http://192.168.X.X:{port} (depuis un autre PC)\n")
 
     from formations_suivi import demarrer_rappels
+    from rappels_fin_cdd import demarrer_rappels_fin_cdd
     if not debug or os.environ.get('WERKZEUG_RUN_MAIN') == 'true':
         demarrer_rappels(app)
+        demarrer_rappels_fin_cdd(app)
     if debug:
         print("   MODE DEVELOPPEMENT (Flask debug)\n")
         print("=" * 60)

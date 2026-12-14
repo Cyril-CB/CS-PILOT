@@ -52,6 +52,8 @@ ACTION_GENERATION_CONTRAT = 'generation_contrat'
 ACTION_CREATION_USER = 'creation_user'
 ACTION_MODIF_USER = 'modification_user'
 ACTION_STATUT_USER = 'changement_statut_user'
+ACTION_CONSIGNE_FIN_CDD = 'consigne_fin_cdd_transmise'
+ACTION_MAIL_FIN_CDD = 'tentative_mail_fin_cdd'
 ACTION_VALIDATION_MOIS = 'validation_mois'
 ACTION_DEVERROUILLAGE_MOIS = 'deverrouillage_mois'
 ACTION_REGULARISATION_HEURES = 'regularisation_heures'
@@ -72,6 +74,8 @@ ACTIONS_LABELS = {
     ACTION_CREATION_USER: 'Création d\'un utilisateur',
     ACTION_MODIF_USER: 'Modification d\'un utilisateur',
     ACTION_STATUT_USER: 'Activation / désactivation d\'un utilisateur',
+    ACTION_CONSIGNE_FIN_CDD: 'Consigne de fin de CDD transmise',
+    ACTION_MAIL_FIN_CDD: 'Tentative de mail de fin de CDD',
     ACTION_VALIDATION_MOIS: 'Validation mensuelle d\'une fiche',
     ACTION_REGULARISATION_HEURES: 'Régularisation d’heures',
     ACTION_DEVERROUILLAGE_MOIS: 'Déverrouillage d\'une fiche validée',

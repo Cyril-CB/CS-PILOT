@@ -25,6 +25,26 @@ couvrant la date du jour suspend le rappel. L’accueil personnel vérifie si un
 clôture pour absence complète doit être appliquée à cette fiche avant de
 demander une signature.
 
+## Consigne avant la fin d’un CDD
+
+Le responsable voit à l’accueil un rappel pour montrer au salarié où saisir
+ses heures et lui préciser que la fiche sera à signer à partir du premier
+jour du mois suivant. Le rappel vise les contrats de type CDD ayant une date
+de fin. Il apparaît la veille, si le contrat a commencé, et le dernier jour,
+jamais après. Pour un CDD d’une journée, seul le rappel du jour même apparaît.
+
+Le responsable hiérarchique actif est prioritaire. À défaut d’un titulaire
+du profil responsable rattaché, les responsables actifs du secteur voient
+le rappel. **Consigne transmise** enregistre qui l’a confirmée, sans modifier
+ni signer une fiche. La confirmation vaut pour la date de fin indiquée :
+si elle change, la nouvelle échéance est réévaluée.
+
+Le serveur vérifie les rappels toutes les heures. Si la messagerie est
+configurée et que la consigne reste à transmettre, il tente un courriel
+générique au responsable (sans nom de salarié), au plus une fois par
+destinataire, contrat et jour. Un échec ne retire pas le rappel de l’accueil.
+Aucun courriel de rattrapage n’est envoyé après la fin du contrat.
+
 ## Clôture automatique pour absence complète
 
 Une fiche peut être **clôturée administrativement sans signatures** lorsque le

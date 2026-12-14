@@ -769,6 +769,10 @@ def construire_actions(conn, profil, user_id, secteur_id=None,
     # dates et les soldes de tout le monde.
     valide_des_demandes = profil in ('directeur', 'comptable', 'responsable')
 
+    # Une fin de contrat se prépare avant le départ, pas à la relance du mois.
+    from rappels_fin_cdd import cartes as cartes_fin_cdd
+    actions.extend(cartes_fin_cdd(conn, profil, user_id, today))
+
     # 0. Stagiaires attendus sur le secteur. Placés en tête : à urgence égale,
     # le tri conserve l'ordre d'insertion, et une arrivée ne se reporte pas.
     try:

@@ -319,6 +319,39 @@
       ]
     },
     {
+      "id": "rh.consigne_fin_cdd",
+      "title": "Rappel au responsable avant la fin d’un CDD",
+      "purpose": "Faire transmettre la consigne de saisie et de validation de la fiche d’heures avant le départ du salarié.",
+      "example_requests": ["Rappeler au responsable la consigne avant la fin du CDD"],
+      "capabilities": [
+        "Rappel nominatif dans les accueils classique, flux et espace, à J-1 et J si le salarié est sous contrat ce jour.",
+        "Courriel sans nom de salarié, au plus une tentative par CDD, destinataire et jour si le SMTP est configuré.",
+        "Le bouton Consigne transmise lève le rappel pour cette date de fin sans signer ou modifier la fiche."
+      ],
+      "entry_points": ["accueil_bp.confirmer_consigne_fin_cdd"],
+      "implementation": {
+        "route_files": ["blueprints/accueil.py"],
+        "service_files": ["rappels_fin_cdd.py", "dashboard_actions.py", "access_log.py", "app.py"],
+        "templates": ["templates/_consigne_fin_cdd.html", "templates/_dashboard_actions.html", "templates/_flux_actions.html", "templates/espace/accueil.html", "templates/espace/priorites.html"],
+        "tables": ["contrats", "users", "journal_actions"],
+        "tests": ["tests/test_rappels_fin_cdd.py"],
+        "docs": ["docs/fiches-mensuelles.md"]
+      },
+      "access": {
+        "summary": "Compte responsable actif avec rattachement direct ; à défaut, responsables actifs du secteur. Confirmation réévaluée dans la transaction.",
+        "scope": "Contrats de type CDD avec une date de fin et salarié actif, dans le périmètre attribué.",
+        "conditions": ["Le jour du centre est dans le contrat et à J-1 ou J de sa fin.", "La consigne n’a pas déjà été confirmée pour cette date de fin."],
+        "sources": ["rappels_fin_cdd.py", "blueprints/accueil.py", "sessions_securite.py"]
+      },
+      "invariants": [
+        "Aucune relance après la fin du contrat et aucune modification du circuit de signature.",
+        "La tentative de courriel est réservée avant SMTP afin de ne pas répéter un envoi incertain le même jour."
+      ],
+      "extension_points": [],
+      "related_features": ["rh.contrats_dossier", "temps.validation_fiches"],
+      "limitations": ["Un CDD d’une journée est rappelé le dernier jour seulement.", "Le mail utilise le SMTP déjà configuré ; l’application doit tourner pour envoyer." ]
+    },
+    {
       "id": "rh.generation_contrats",
       "title": "Génération de contrats DOCX et référentiels associés",
       "purpose": "Produire un DOCX de contrat à partir d’un modèle, des données du salarié et des paramètres saisis.",
