@@ -3,6 +3,7 @@
 {% block title %}Vue calendrier - {{ nom_mois }} {{ annee }}{% endblock %}
 
 {% block content %}
+{% include '_fiche_validation_retard.html' %}
 <div class="vue-mensuelle">
     {% set mobile_breakpoint_px = 768 %}
     <!-- Sélecteur d'utilisateur -->
@@ -475,7 +476,7 @@
                 <input type="hidden" name="user_id" value="{{ user_id_a_afficher }}">
                 <input type="hidden" name="mois" value="{{ mois }}">
                 <input type="hidden" name="annee" value="{{ annee }}">
-                <button type="submit" class="btn btn-primary">
+                <button type="submit" class="btn btn-primary" id="validation-fiche">
                     ✅ Valider ({{ roles_a_signer|join(' + ') }})
                 </button>
             </form>

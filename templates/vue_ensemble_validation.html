@@ -116,6 +116,8 @@
                         {% else %}
                         <span class="badge">{{ item.etape_libelle }}</span>
                         {% endif %}
+                        {% if item.retard_salarie %}<span class="badge">En retard côté salarié</span>{% endif %}
+                        {% if item.motif_signalement %}<div><small>Blocage signalé : {{ item.motif_signalement }}</small></div>{% endif %}
                         {% if v and v.bloque and v.circuit_version == 1 %}
                         <small>Circuit historique — verrouillage acquis.</small>
                         {% if item.confirmation %}<small>Confirmation salarié a posteriori le {{ item.confirmation.date_evenement[:10] }}.</small>{% endif %}

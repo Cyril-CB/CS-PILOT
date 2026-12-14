@@ -301,15 +301,17 @@
       "capabilities": [
         "Pour une fiche ordinaire (circuit 2), signature salarié puis responsable puis direction ; verrouillage après les trois accords sur la même version.",
         "Un responsable signant sa propre fiche enregistre deux accords distincts salarié/responsable ; un directeur responsable applicable peut signer responsable/direction après accord salarié.",
-        "Vue d’ensemble des validations avec étape attendue, navigation mensuelle et accès aux actions de relance selon droits.",
+        "Vue d’ensemble des validations avec étape attendue, navigation mensuelle, retard côté salarié, motifs de blocage visibles selon périmètre et accès aux relances selon droits.",
+        "Rappel du mois précédent du 1er au 5, puis redirection de l’accueil vers la fiche à partir du 6 pour le profil salarié encore attendu, sous contrat sur le mois et sans absence actuelle. Un motif prédéfini permet de retrouver l’accueil sans signer ; les accès directs aux autres pages restent ouverts.",
         "Régularisation datée et motivée du solde d’heures sur la fiche du mois en cours : montant signé, affiché aussi dans le PDF et repris dans le cumul, sans modifier les heures travaillées.",
         "Réouverture direction avec motif, conservation des preuves précédentes et retrait des approbations actives.",
         "Liste distincte des anciennes fiches verrouillées et confirmation personnelle a posteriori de leur instantané, sans modifier la clôture historique.",
         "Exception administrative (circuit 3) : après fin du mois, clôture idempotente sans aucune signature simulée si toutes les journées normalement travaillées sous contrat sont couvertes par des absences enregistrées et projetées, sans saisie manuelle ni heure travaillée. Exclut le mi-temps thérapeutique, une fiche déjà engagée ou réouverte ; la clôture ne prouve pas le paiement.",
-        "Synchronisation au prochain accès à l’accueil direction/comptable (mois précédent), au suivi des validations (mois demandé) ou avant une relance ; aucune tâche à minuit."
+        "Synchronisation au prochain accès à l’accueil direction/comptable (mois précédent), à l’accueil du salarié concerné (avant le rappel), au suivi des validations (mois demandé) ou avant une relance ; aucune tâche à minuit."
       ],
       "entry_points": [
         "validation_bp.valider_mois",
+        "validation_bp.signaler_blocage_validation",
         "validation_bp.regulariser_heures",
         "validation_bp.deverrouiller_mois",
         "validation_bp.vue_ensemble_validation",
@@ -328,7 +330,9 @@
           "fiches_db.py",
           "sessions_securite.py",
           "access_log.py",
-          "fiches_absences.py"
+          "fiches_absences.py",
+          "fiches_echeance.py",
+          "dashboard_actions.py"
         ],
         "templates": [
           "templates/vue_ensemble_validation.html",
@@ -336,7 +340,9 @@
           "templates/vue_mensuelle.html",
           "templates/_fiche_signatures.html",
           "templates/_regularisations_heures.html",
-          "templates/vue_calendrier.html"
+          "templates/vue_calendrier.html",
+          "templates/_rappel_validation_fiche.html",
+          "templates/_fiche_validation_retard.html"
         ],
         "tables": [
           "users",
@@ -352,6 +358,7 @@
         ],
         "tests": [
           "tests/test_circuit_fiches.py",
+          "tests/test_fiches_echeance.py",
           "tests/test_validation.py",
           "tests/test_regularisations_heures.py",
           "tests/test_fiches_versions.py",

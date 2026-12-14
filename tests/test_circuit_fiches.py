@@ -305,6 +305,7 @@ def test_confirmation_historique_actions_et_relance_separees(app, db, sample_use
     db.execute("UPDATE users SET email='sal@example.invalid', email_notifications_enabled=1 WHERE id=?", (uid,))
     db.commit()
     monkeypatch.setattr('dashboard_actions.aujourd_hui', lambda: date(2026,9,9))
+    monkeypatch.setattr('fiches_echeance.aujourd_hui', lambda: date(2026,9,9))
     monkeypatch.setattr('blueprints.notifications.is_email_configured', lambda: True)
     envois = []
     monkeypatch.setattr('email_service.notifier_relance_fiche', lambda *a, **k: (envois.append((a,k)) or True, 'Test'))

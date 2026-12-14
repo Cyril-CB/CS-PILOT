@@ -42,6 +42,7 @@
     </aside>
     <main class="ev-centre" id="evCentre">
         <div id="evAccueil">
+            {% include '_rappel_validation_fiche.html' %}
             <header class="ev-salutation"><div><p class="ev-surtitre">{{ date_texte }} · Votre espace de travail</p><h1>Bonjour {{ session.prenom }}<span class="ev-accent">.</span></h1><p id="evContexte">{{ etat.temporalite.titre }}</p></div><div class="ev-outils"><button type="button" id="evFiger" aria-pressed="false">◇ Figer l’espace</button><button type="button" id="evActualiser" title="Actualiser les données">↻ <span>Actualiser</span></button></div></header>
             <div id="evAnnonces"></div>
             <div class="ev-fil"><span><i></i> À portée de main</span><a href="{{ url_for('espace_bp.priorites') }}">Toutes mes priorités ›</a></div>

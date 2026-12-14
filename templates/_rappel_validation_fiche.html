@@ -1,0 +1,7 @@
+{% if rappel_fiche %}
+<section class="help-box fiche-rappel" aria-label="Rappel de validation de la fiche">
+    <strong>Fiche d’heures à vérifier : {{ rappel_fiche.periode }}</strong>
+    <p>Vérifiez votre fiche et transmettez-la à votre responsable avant le 6 du mois.</p>
+    <a class="btn btn-primary" href="{{ url_for('validation_bp.vue_mensuelle', mois=rappel_fiche.mois, annee=rappel_fiche.annee) }}">Vérifier et valider ma fiche</a>
+</section>
+{% endif %}

@@ -913,6 +913,39 @@ a.btn-icon:-webkit-any-link {
     animation: fadeIn var(--transition-slow) both;
 }
 
+.fiche-rappel p { margin: 0.5rem 0; }
+
+.fiche-rappel details { margin: 0.75rem 0; }
+.fiche-rappel summary { cursor: pointer; font-weight: 600; }
+
+.fiche-rappel form,
+.fiche-rappel-acces {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    margin-top: 0.75rem;
+}
+
+.fiche-rappel select {
+    max-width: 100%;
+    padding: 0.45rem;
+    border: 1px solid var(--gray-500);
+    border-radius: var(--radius-sm);
+    background: var(--white);
+    color: var(--gray-900);
+    font: inherit;
+}
+
+.fiche-rappel-acces a { color: var(--accent-text); text-decoration: underline; }
+
+#validation-fiche { scroll-margin-block: 4rem; }
+
+@media (max-width: 1024px) {
+    /* Laisser le bouton du menu mobile dégagé au-dessus du rappel. */
+    .has-sidebar .fiche-rappel { margin-top: 3rem; }
+}
+
 .help-box h4 {
     margin-top: 0;
     color: var(--primary-dark);

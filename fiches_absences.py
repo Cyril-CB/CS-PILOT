@@ -22,7 +22,7 @@ def salarie_absent_a_date(conn, user_id, jour):
     """, (user_id, jour_iso, jour_iso)).fetchone())
 
 
-def cloturer_mois_absences_completes(conn, mois, annee, aujourdhui=None):
+def cloturer_mois_absences_completes(conn, mois, annee, aujourdhui=None, *, user_id=None):
     """Clôture les fiches éligibles d'un mois fini, dans la transaction appelante.
 
     Appel idempotent : aucune signature existante n'est remplacée, aucune fiche
@@ -42,7 +42,8 @@ def cloturer_mois_absences_completes(conn, mois, annee, aujourdhui=None):
         WHERE u.actif=1 AND u.profil NOT IN ('directeur', 'prestataire')
           AND a.date_debut < ? AND a.date_fin >= ?
           AND a.motif != 'Mi-temps thérapeutique'
-    """, (suivant, premier)).fetchall()
+          AND (? IS NULL OR u.id = ?)
+    """, (suivant, premier, user_id, user_id)).fetchall()
 
     nb_cloturees = 0
     for candidat in candidats:

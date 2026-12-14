@@ -28,6 +28,11 @@ def dashboard():
     if interface_flux.interface_active(profil, session.get('user_id')):
         return redirect(url_for('accueil_bp.accueil'))
 
+    from fiches_echeance import rappel_accueil
+    rappel_fiche, redirection = rappel_accueil()
+    if redirection is not None:
+        return redirection
+
     if profil == 'directeur':
         return redirect(url_for('dashboard_direction_bp.dashboard_direction'))
     if profil == 'responsable':
@@ -135,6 +140,7 @@ def dashboard():
         conn.close()
 
     return render_template('dashboard.html',
+                         rappel_fiche=rappel_fiche,
                          user=user,
                          prevention_messages=prevention_messages,
                          heures=heures_enrichies,
