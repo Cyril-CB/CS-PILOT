@@ -376,6 +376,9 @@
 		                    <a href="{{ url_for('saisie_bp.saisie_heures') }}">✏️ Saisir heures</a>
 		                    <a href="{{ url_for('planning_bp.planning_theorique') }}">🗓️ Mon planning</a>
 		                    <a href="{{ url_for('mon_equipe_bp.mon_equipe') }}">👥 Mon équipe</a>
+                            {% if can_access_presence_pilotage %}
+                            <a href="{{ url_for('presence_effectif_bp.presence_effectif') }}">🗓️ Présence effectif</a>
+                            {% endif %}
 		                </div>
 	            </div>
             <div class="sidebar-section">

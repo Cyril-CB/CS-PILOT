@@ -118,6 +118,8 @@ def menu(conn, user, carte, prefs, jour):
                  'validation_bp.vue_ensemble_validation', 'recup_bp.validation_demandes_recup',
                  'stagiaires_bp.liste', 'administration_bp.options', 'espaces_bp.projets']
     fixes = [pages[e] for e in quotidien if e in pages]
+    if user['profil'] == 'salarie' and 'presence_effectif_bp.presence_effectif' in pages:
+        fixes.append(pages['presence_effectif_bp.presence_effectif'])
     if user['profil'] == 'salarie' and 'benevoles_bp.gestion_benevoles' in pages:
         fixes.append(pages['benevoles_bp.gestion_benevoles'])
     groupes = carte['zones'] + carte['directs']

@@ -53,6 +53,67 @@ def test_comptable_accede(comptable_client):
     assert resp.status_code == 200
 
 
+def _nommer_pilotage(db, sample_users):
+    db.execute("UPDATE secteurs SET nom=' PiLoTaGe ' WHERE id=?",
+               (sample_users['secteur_id'],))
+    db.commit()
+
+
+def test_pilotage_voit_tous_les_secteurs_sans_details_rh(app, db, sample_users, auth_client):
+    _nommer_pilotage(db, sample_users)
+    autre = db.execute("INSERT INTO secteurs(nom) VALUES ('Enfance')").lastrowid
+    uid = db.execute(
+        "INSERT INTO users(nom, prenom, profil, login, password, secteur_id) "
+        "VALUES ('Zola', 'Alice', 'salarie', 'zola', 'x', ?)", (autre,)).lastrowid
+    _contrat(db, uid)
+    _contrat(db, sample_users['salarie_id'])
+    _absence(db, uid, 'Arrêt maladie', '2026-03-02', '2026-03-02', sample_users['directeur_id'])
+    _absence(db, uid, 'Motif privé de test', '2026-03-03', '2026-03-03',
+             sample_users['directeur_id'])
+
+    chemin = '/presence-effectif?mois=3&annee=2026'
+    reponse = auth_client.get(chemin + '&masque_motifs=0')
+    html = reponse.get_data(as_text=True)
+    assert reponse.status_code == 200 and 'no-store' in reponse.headers['Cache-Control']
+    assert all(texte in html for texte in ('Enfance', 'Zola', 'Martin', '2026-03-02 — Absent',
+                                            '2026-03-03 — Absent', '2026-03-04 — Présent'))
+    assert all(texte not in html for texte in ('Arrêt maladie', 'Motif privé de test', 'M / C / R / A',
+                                                'pe-cell pe-maladie'))
+    assert 'href="/presence-effectif"' in auth_client.get('/dashboard', follow_redirects=True).get_data(as_text=True)
+    assert auth_client.get('/infos_salaries', follow_redirects=False).status_code != 200
+
+    direction = app.test_client()
+    direction.post('/login', data={'login': 'admin', 'password': 'Admin1234'})
+    detail = direction.get(chemin).get_data(as_text=True)
+    assert '2026-03-02 — Arrêt maladie' in detail and 'Motif privé de test' in detail
+
+
+def test_retrait_du_secteur_masque_menu_et_refuse_url(db, sample_users, auth_client):
+    _nommer_pilotage(db, sample_users)
+    assert auth_client.get('/presence-effectif').status_code == 200
+    db.execute("UPDATE users SET secteur_id=NULL WHERE id=?", (sample_users['salarie_id'],))
+    db.commit()
+    assert auth_client.get('/presence-effectif').status_code == 302
+    assert b'href="/presence-effectif"' not in auth_client.get('/dashboard', follow_redirects=True).data
+
+
+def test_prestataire_rattache_a_pilotage_reste_refuse(db, sample_users, prestataire_client):
+    _nommer_pilotage(db, sample_users)
+    db.execute("UPDATE users SET secteur_id=? WHERE login='presta_test'",
+               (sample_users['secteur_id'],))
+    db.commit()
+    assert prestataire_client.get('/presence-effectif').status_code == 302
+
+
+def test_pilotage_ne_donne_pas_acces_au_responsable(db, sample_users, resp_client):
+    _nommer_pilotage(db, sample_users)
+    assert resp_client.get('/presence-effectif').status_code == 302
+
+
+def test_anonyme_refuse(client):
+    assert client.get('/presence-effectif').headers['Location'].startswith('/login')
+
+
 # ──────────────────────────────────────────────────────────────────────────
 #  Liste des salariés en contrat sur la période
 # ──────────────────────────────────────────────────────────────────────────

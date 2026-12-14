@@ -180,6 +180,7 @@ def _drapeaux(profil, user_id):
         'can_access_alsh': False,
         'sites_fournitures': [],
         'can_access_assistant': False,
+        'can_access_presence_pilotage': False,
     }
 
     try:
@@ -199,6 +200,10 @@ def _drapeaux(profil, user_id):
             from assistant_stockage import acces_autorise
             user = conn.execute('SELECT id,profil,secteur_id FROM users WHERE id=? AND actif=1', (user_id,)).fetchone()
             drapeaux['can_access_assistant'] = bool(user and acces_autorise(conn, user))
+            if profil == 'salarie':
+                from blueprints.presence_effectif import acces_presence_effectif
+                drapeaux['can_access_presence_pilotage'] = (
+                    acces_presence_effectif(conn, user_id) == 'pilotage')
             drapeaux['can_access_alsh'] = droits_alsh(conn, user_id)['consulter']
             drapeaux['can_access_entretien'] = a_acces_entretien(conn, user_id)
             drapeaux['sites_fournitures'] = [dict(s) for s in sites_fournitures(conn, user_id)]

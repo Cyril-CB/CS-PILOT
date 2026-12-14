@@ -63,6 +63,8 @@ def test_pilotage_et_salarie_delegue_hors_pilotage(app, db, sample_users, vivant
     endpoints={p['endpoint'] for g in d['menu']['groupes'] for p in g['pages']}
     assert 'assistant_bp.assistant' in endpoints and 'espaces_bp.bibliotheque' in endpoints
     assert 'benevoles_bp.gestion_benevoles' in {p['endpoint'] for p in d['menu']['fixes']}
+    assert 'presence_effectif_bp.presence_effectif' in endpoints
+    assert 'presence_effectif_bp.presence_effectif' in {p['endpoint'] for p in d['menu']['fixes']}
     assert 'subventions_bp.gestion_subventions' not in endpoints and 'factures_bp.liste_factures' not in endpoints
     assert not any(b['id']=='subvention' for b in d['briques'])
     assert c.get('/gestion_factures',follow_redirects=False).status_code != 200
