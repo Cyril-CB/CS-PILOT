@@ -55,6 +55,11 @@ def _etat(conn, user):
 @espace_bp.route('/espace')
 @espace_required
 def accueil():
+    from fiches_echeance import rappel_accueil
+    rappel_fiche, redirection = rappel_accueil()
+    if redirection is not None:
+        return redirection
+
     with transaction() as conn:
         user = utilisateur(conn)
         if user['profil'] in ('directeur', 'comptable'):
@@ -68,6 +73,7 @@ def accueil():
     jour = aujourd_hui()
     date_texte = f"{jour.day} {NOMS_MOIS[jour.month].lower()} {jour.year}"
     return render_template('espace/accueil.html', etat=etat,
+                           rappel_fiche=rappel_fiche,
                            bonjour=session.pop('espace_bonjour', False), date_texte=date_texte,
                            **contexte_modeles())
 

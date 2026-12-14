@@ -1,5 +1,30 @@
 # Fiches mensuelles : signatures et réouverture
 
+## Fiche du mois précédent à valider
+
+Pour le profil **Salarié**, du 1er au 5, un rappel ouvre la fiche du mois
+précédent depuis l’accueil. À partir du 6 (heure du centre), l’ouverture de
+l’accueil amène directement à la fiche tant que sa signature est attendue.
+Cela vaut pour l’accueil classique, le flux et le nouvel espace. Les autres
+pages ne sont pas bloquées : la fiche comporte des liens directs pour saisir
+les heures, poser un congé ou consulter le planning.
+
+Le bouton **Je ne peux pas valider** enregistre un motif parmi les choix
+proposés, sans texte libre, et rend l’accueil à nouveau accessible. Ce motif
+n’approuve ni ne modifie les heures. Il figure dans le suivi des validations
+pour l’équipe concernée, la direction et la comptabilité, pas pour un
+délégataire hors périmètre. Il n’est plus présenté comme actif après la
+signature ou la réouverture de la fiche. Le tableau de bord du responsable
+propose un accès au suivi du mois écoulé lorsque des signatures sont en retard.
+Aucun courriel supplémentaire n’est envoyé.
+
+Ce rappel ne s’applique ni aux comptes de gestion ou prestataires, ni aux mois
+antérieurs au précédent, ni aux fiches déjà signées par le salarié ou
+verrouillées. Un contrat doit recouper le mois concerné. Une absence enregistrée
+couvrant la date du jour suspend le rappel. L’accueil personnel vérifie si une
+clôture pour absence complète doit être appliquée à cette fiche avant de
+demander une signature.
+
 ## Clôture automatique pour absence complète
 
 Une fiche peut être **clôturée administrativement sans signatures** lorsque le
@@ -21,7 +46,8 @@ Une validation, même partielle, déjà engagée est conservée et interdit
 la clôture automatique.
 
 La synchronisation idempotente a lieu lorsque la direction ou la comptabilité
-ouvre l'accueil (pour le mois précédent), dans la vue d'ensemble des validations
+ouvre l'accueil (pour le mois précédent), à l’accueil du salarié concerné avant
+le rappel de sa fiche du mois précédent, dans la vue d'ensemble des validations
 (pour le mois affiché), ou avant les relances manuelles. Il n'y a **pas de
 processus planifié à minuit** : un mois devient éligible le premier jour du
 mois suivant, puis est traité au prochain de ces accès.

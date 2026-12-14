@@ -108,6 +108,11 @@ def accueil():
     if not interface_flux.interface_active(profil, user_id):
         return redirect(url_for('dashboard_bp.dashboard'))
 
+    from fiches_echeance import rappel_accueil
+    rappel_fiche, redirection = rappel_accueil()
+    if redirection is not None:
+        return redirection
+
     secteur_id = _secteur_de(user_id) if profil == 'responsable' else None
     today = datetime.now()
 
@@ -142,6 +147,7 @@ def accueil():
 
     return render_template(
         'accueil_flux.html',
+        rappel_fiche=rappel_fiche,
         salutation=f"{salutation}{' ' + prenom if prenom else ''}.",
         date_texte=(f"{JOURS_SEMAINE[today.weekday()]} {today.day} "
                     f"{NOMS_MOIS[today.month].lower()} {today.year}"),

@@ -20,6 +20,8 @@ from fiches_versions import (FicheVerrouillee, enregistrer_version, empreinte, e
                              lire_contenu, presenter_validation)
 from access_log import (journaliser_action, ACTION_VALIDATION_MOIS,
                         ACTION_DEVERROUILLAGE_MOIS, ACTION_REGULARISATION_HEURES)
+from fiches_echeance import (EVENEMENT, MOTIFS, fiche_attendue, mois_ecoule,
+                             motif_en_cours)
 from regularisations_heures import lire_centiemes
 
 validation_bp = Blueprint('validation_bp', __name__)
@@ -297,17 +299,32 @@ def vue_ensemble_validation():
 
         # Pour chaque utilisateur, récupérer l'état de validation
         users_validation = []
+        jour = aujourd_hui()
+        fin_ecoulee = mois_ecoule(jour)
         for user in users:
             validation = conn.execute('''
                 SELECT * FROM validations
                 WHERE user_id = ? AND mois = ? AND annee = ?
             ''', (user['id'], mois, annee)).fetchone()
 
+            peut_voir_motif = profil in ('directeur', 'comptable') or (
+                profil == 'responsable' and
+                est_dans_equipe_responsable(conn, session['user_id'], user['id']))
+            motif = None
+            retard_salarie = False
+            if peut_voir_motif and etape_courante(validation) == 'salarie':
+                motif = motif_en_cours(conn, user['id'], mois, annee)
+                if (mois, annee) == (fin_ecoulee.month, fin_ecoulee.year):
+                    fiche = fiche_attendue(conn, user['id'], jour)
+                    retard_salarie = bool(fiche and fiche['en_retard'])
+
             users_validation.append({
                 'user': dict(user),
                 'validation': presenter_validation(validation),
                 'etape_libelle': LIBELLES_ETAPES[etape_courante(validation)],
                 'confirmation': confirmation_historique(conn, validation),
+                'motif_signalement': motif,
+                'retard_salarie': retard_salarie,
             })
     finally:
         conn.close()
@@ -465,7 +482,20 @@ def _get_vue_mensuelle_data_impl(conn, mois, annee, user_id_param, redirect_rout
                  'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre']
 
     date_locale = aujourd_hui()
+    rappel_retard = None
+    motif_signalement = None
+    if session.get('profil') == 'salarie' and user_id_a_afficher == session['user_id']:
+        fin_ecoulee = mois_ecoule(date_locale)
+        if (mois, annee) == (fin_ecoulee.month, fin_ecoulee.year):
+            fiche = fiche_attendue(conn, user_id_a_afficher, date_locale)
+            if fiche and fiche['en_retard']:
+                rappel_retard = fiche
+                motif_signalement = motif_en_cours(conn, user_id_a_afficher, mois, annee)
+
     template_data = dict(
+        rappel_fiche_retard=rappel_retard,
+        motif_signalement=motif_signalement,
+        motifs_signalement=MOTIFS,
         empreinte_fiche=(conn.execute('SELECT empreinte FROM fiches_versions WHERE id=?',
                                       (validation['version_courante_id'],)).fetchone()[0]
                          if validation and validation['bloque'] else
@@ -518,6 +548,45 @@ def _get_vue_mensuelle_data_impl(conn, mois, annee, user_id_param, redirect_rout
     )
 
     return template_data, None
+
+
+@validation_bp.route('/signaler_blocage_validation', methods=['POST'])
+@login_required
+def signaler_blocage_validation():
+    if session.get('profil') != 'salarie':
+        abort(403)
+    uid = session['user_id']
+    jour = aujourd_hui()
+    fin = mois_ecoule(jour)
+    mois, annee = fin.month, fin.year
+    retour_fiche = url_for('validation_bp.vue_mensuelle', mois=mois, annee=annee)
+    motif = request.form.get('motif', '')
+    if (request.form.get('mois', type=int), request.form.get('annee', type=int)) != (mois, annee):
+        flash('La période a changé. Vérifiez la fiche affichée.', 'warning')
+        return redirect(retour_fiche, code=303)
+    if motif not in MOTIFS:
+        flash('Choisissez un motif pour signaler le blocage.', 'error')
+        return redirect(retour_fiche, code=303)
+
+    conn = get_db()
+    try:
+        conn.execute('BEGIN IMMEDIATE')
+        refus = verifier_action(conn)
+        if refus is not None:
+            return refus
+        fiche = fiche_attendue(conn, uid, jour)
+        if not fiche or not fiche['en_retard']:
+            flash('Aucun signalement n’est nécessaire pour cette fiche.', 'info')
+            return redirect(url_for('dashboard_bp.dashboard'), code=303)
+        if not motif_en_cours(conn, uid, mois, annee):
+            evenement(conn, uid, annee, mois, EVENEMENT, role='salarie',
+                      auteur_id=uid, details={'motif': motif})
+        conn.commit()
+    finally:
+        conn.close()
+
+    flash('Motif enregistré dans le suivi des validations. Votre fiche n’est pas signée.', 'success')
+    return redirect(url_for('dashboard_bp.dashboard'), code=303)
 
 
 @validation_bp.route('/regulariser_heures', methods=['POST'])

@@ -299,6 +299,27 @@ def _fiches_a_valider(conn, profil, user_id, secteur_id, today):
     return actions
 
 
+def _suivi_signatures_salaries(conn, profil, user_id, secteur_id, today):
+    from fiches_echeance import JOUR_RETARD, fiche_attendue, mois_ecoule
+    if profil != 'responsable' or today.day < JOUR_RETARD:
+        return []
+    candidats = conn.execute('''
+        SELECT id FROM users WHERE actif=1 AND profil='salarie'
+          AND (secteur_id=? OR responsable_id=?)
+    ''', (secteur_id, user_id)).fetchall()
+    if not any(fiche_attendue(conn, u['id'], today) for u in candidats):
+        return []
+    fin = mois_ecoule(today)
+    return [{
+        'id': f'suivi-signatures-{fin.year}-{fin.month:02d}',
+        'categorie': 'validation', 'type': 'lien', 'icone': '📋',
+        'titre': 'Suivre les fiches en retard de mon équipe',
+        'detail': f'{NOMS_MOIS[fin.month]} {fin.year} : signatures salarié et blocages à suivre.',
+        'lien': url_for('validation_bp.vue_ensemble_validation', mois=fin.month, annee=fin.year),
+        'lien_texte': 'Voir le suivi', 'urgence': 'retard',
+    }]
+
+
 def _factures_a_valider(conn, profil, user_id, secteur_id, today):
     """Factures en attente d'approbation dans le périmètre d'un responsable.
 
@@ -919,6 +940,7 @@ def construire_actions(conn, profil, user_id, secteur_id=None,
     # rien à dire : une famille sans objet ne laisse aucune trace dans le fil.
     for constructeur, arguments in (
         (_fiches_a_valider, (profil, user_id, secteur_id, today)),
+        (_suivi_signatures_salaries, (profil, user_id, secteur_id, today)),
         (_confirmations_historiques, (profil, user_id)),
         (_ma_fiche_a_valider, (profil, user_id, today)),
         (_factures_a_valider, (profil, user_id, secteur_id, today)),
