@@ -24,7 +24,11 @@
                 <button type="submit" class="btn btn-sm btn-secondary">✓ J’ai lu</button>
             </form>
             {% endif %}
+            {% if a.type == 'fin_cdd' %}
+            {% include '_consigne_fin_cdd.html' %}
+            {% else %}
             <a href="{{ a.lien }}" class="btn btn-sm btn-primary action-lien">{{ a.lien_texte }} →</a>
+            {% endif %}
         </li>
         {% endfor %}
     </ul>

@@ -183,6 +183,8 @@ def briques(conn, user, carte, jour):
     actions = _fil_du_profil(conn, user['profil'], user['id'], user['secteur_id'])
     groupes = defaultdict(list)
     for a in actions:
+        if a['type'] == 'fin_cdd':
+            continue  # La consigne figure déjà en clair sur l’accueil.
         cat = a.get('type') if a.get('type') in ('demande', 'stagiaire') else a.get('categorie')
         groupes[cat if cat in ('subvention','facture','demande','validation','rh','stagiaire') else 'autres'].append(a)
     titres = {'subvention':'Subventions et étapes à suivre', 'facture':'Factures à suivre',

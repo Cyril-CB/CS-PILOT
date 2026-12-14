@@ -14,7 +14,7 @@ concerné de revenir au menu latéral historique, et d'y retourner.
 import logging
 from datetime import datetime
 
-from flask import (Blueprint, jsonify, redirect, render_template, request,
+from flask import (Blueprint, abort, flash, jsonify, redirect, render_template, request,
                    session, url_for)
 
 import interface_flux
@@ -90,6 +90,39 @@ def _fil_du_profil(conn, profil, user_id, secteur_id):
         actions, _ = _construire_file_actions(conn, profil, user_id, _lire_seuils())
         return actions
     return construire_actions(conn, profil, user_id, secteur_id=secteur_id)
+
+
+@accueil_bp.route('/confirmer_consigne_fin_cdd', methods=['POST'])
+@login_required
+def confirmer_consigne_fin_cdd():
+    from access_log import ACTION_CONSIGNE_FIN_CDD, journaliser_action
+    from rappels_fin_cdd import rappels
+    from sessions_securite import verifier_action
+
+    if session.get('profil') != 'responsable':
+        abort(403)
+    cid = request.form.get('contrat_id', type=int)
+    fin = request.form.get('date_fin', '')
+    if not cid or not 1 <= cid <= 2**63 - 1:
+        abort(400)
+
+    conn = get_db()
+    try:
+        conn.execute('BEGIN IMMEDIATE')
+        refus = verifier_action(conn)
+        if refus is not None:
+            return refus
+        lignes = rappels(conn, aujourd_hui(), responsable_id=session['user_id'], contrat_id=cid)
+        if not lignes or lignes[0]['date_fin'] != fin:
+            flash('Ce rappel n’est plus disponible dans votre périmètre.', 'warning')
+        else:
+            journaliser_action(conn, ACTION_CONSIGNE_FIN_CDD, cible_type='contrat',
+                               cible_id=cid, details=fin)
+            conn.commit()
+            flash('Consigne transmise. La fiche d’heures n’a pas été modifiée.', 'success')
+    finally:
+        conn.close()
+    return redirect(url_for('dashboard_bp.dashboard'), code=303)
 
 
 @accueil_bp.route('/accueil')
