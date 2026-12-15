@@ -4,6 +4,7 @@ Page de preparation de paie mensuelle : synthese de toutes les infos
 necessaires pour le traitement de la paie de chaque salarie.
 Accessible par comptable, directeur et prestataire.
 """
+from contextlib import closing
 import logging
 from io import BytesIO
 from flask import (Blueprint, render_template, request, redirect,
@@ -11,7 +12,7 @@ from flask import (Blueprint, render_template, request, redirect,
 from datetime import datetime
 from database import get_db
 from sessions_securite import verifier_action
-from prepa_paie_donnees import donnees_salarie, empreinte, reference, MOTIFS_ABSENCE_PAIE
+from prepa_paie_donnees import donnees_salarie, donnees_salaries, empreinte, reference
 from utils import login_required, NOMS_MOIS
 from access_log import journaliser_action, ACTION_MAJ_STATUT_PREPA_PAIE
 
@@ -59,15 +60,14 @@ def _get_salaries_avec_contrat_actif(conn, mois, annee):
         LEFT JOIN secteurs s ON u.secteur_id = s.id
         WHERE u.profil != 'prestataire'
         AND (
-            EXISTS (
-                SELECT 1 FROM contrats c
-                WHERE c.user_id = u.id
-                  AND c.date_debut <= ?
+            u.id IN (
+                SELECT c.user_id FROM contrats c
+                WHERE c.date_debut <= ?
                   AND (c.date_fin IS NULL OR c.date_fin >= ?)
             )
-            OR EXISTS (
-                SELECT 1 FROM variables_paie vp
-                WHERE vp.user_id = u.id AND vp.mois = ? AND vp.annee = ?
+            OR u.id IN (
+                SELECT vp.user_id FROM variables_paie vp
+                WHERE vp.mois = ? AND vp.annee = ?
                   AND (vp.heures_reelles IS NOT NULL
                        OR vp.heures_supps IS NOT NULL
                        OR COALESCE(vp.transport, 0) <> 0
@@ -79,16 +79,17 @@ def _get_salaries_avec_contrat_actif(conn, mois, annee):
         ORDER BY u.nom, u.prenom
     ''', (date_fin_mois, date_debut_mois, mois, annee)).fetchall()
 
-    return salaries, date_debut_mois, date_fin_mois
+    return salaries
 
 
-def _get_donnees_prepa(conn, salaries, mois, annee, date_debut_mois, date_fin_mois):
+def _get_donnees_prepa(conn, salaries, mois, annee):
     """Grille et références issues de la même lecture SQLite cohérente."""
     statuts = {r['user_id']: dict(r) for r in conn.execute(
         'SELECT * FROM prepa_paie_statut WHERE mois=? AND annee=?', (mois, annee))}
+    dossiers = donnees_salaries(conn, (s['id'] for s in salaries), mois, annee)
     grille = []
     for sal in salaries:
-        d = donnees_salarie(conn, sal['id'], mois, annee)
+        d = dossiers[sal['id']]
         statut = statuts.get(sal['id'], {})
         ref = reference(d, mois, annee, statut)
         courant = bool(statut.get('traite') and statut.get('empreinte_verifiee') == empreinte(d))
@@ -104,6 +105,13 @@ def _get_donnees_prepa(conn, salaries, mois, annee, date_debut_mois, date_fin_mo
                  verifie_le=statut.get('verifie_le'), modifie_le=statut.get('modifie_le'))
         grille.append(d)
     return grille
+
+
+def _charger_grille(mois, annee):
+    with closing(get_db()) as conn:
+        conn.execute('BEGIN')
+        salaries = _get_salaries_avec_contrat_actif(conn, mois, annee)
+        return _get_donnees_prepa(conn, salaries, mois, annee)
 
 
 @prepa_paie_bp.route('/prepa_paie', methods=['GET'])
@@ -125,13 +133,7 @@ def prepa_paie():
         mois = 1
         annee += 1
 
-    conn = get_db()
-    conn.execute('BEGIN')
-
-    salaries, date_debut_mois, date_fin_mois = _get_salaries_avec_contrat_actif(conn, mois, annee)
-    grille = _get_donnees_prepa(conn, salaries, mois, annee, date_debut_mois, date_fin_mois)
-
-    conn.close()
+    grille = _charger_grille(mois, annee)
 
     # Navigation mois
     if mois == 1:
@@ -180,7 +182,7 @@ def enregistrer_statut():
         if not _peut_acceder_prepa_paie():
             flash('Accès non autorisé.', 'error')
             return redirect(url_for('dashboard_bp.dashboard'))
-        salaries, _, _ = _get_salaries_avec_contrat_actif(conn, mois, annee)
+        salaries = _get_salaries_avec_contrat_actif(conn, mois, annee)
         eligibles = {r['id'] for r in salaries}
         if not user_ids or len(user_ids) != len(set(user_ids)) or not set(user_ids) <= eligibles:
             raise ValueError('Dossier absent de la préparation de ce mois. Rechargez la page.')
@@ -242,11 +244,7 @@ def export_excel():
     mois = request.args.get('mois', now.month, type=int)
     annee = request.args.get('annee', now.year, type=int)
 
-    conn = get_db()
-    conn.execute('BEGIN')
-    salaries, date_debut_mois, date_fin_mois = _get_salaries_avec_contrat_actif(conn, mois, annee)
-    grille = _get_donnees_prepa(conn, salaries, mois, annee, date_debut_mois, date_fin_mois)
-    conn.close()
+    grille = _charger_grille(mois, annee)
 
     try:
         from openpyxl import Workbook

@@ -12,28 +12,65 @@ MOTIFS_ABSENCE_PAIE = [
 ]
 
 
-def donnees_salarie(conn, uid, mois, annee):
-    debut = f'{annee:04d}-{mois:02d}-01'
-    fin = f'{annee:04d}-{mois:02d}-{monthrange(annee, mois)[1]:02d}'
-    sal = conn.execute('''SELECT u.nom,u.prenom,COALESCE(s.nom,'') secteur FROM users u
-        LEFT JOIN secteurs s ON s.id=u.secteur_id WHERE u.id=?''', (uid,)).fetchone()
-    contrats = conn.execute('''SELECT id,type_contrat,date_debut,date_fin,forfait,nbr_jours,
-        temps_hebdo,fichier_path,fichier_nom FROM contrats WHERE user_id=? AND date_debut<=?
-        AND (date_fin IS NULL OR date_fin>=?) ORDER BY date_debut DESC,id''', (uid, fin, debut)).fetchall()
-    placeholders = ','.join('?' for _ in MOTIFS_ABSENCE_PAIE)
-    absences = conn.execute(f'''SELECT id,motif,date_debut,date_fin,date_reprise,commentaire,
-        jours_ouvres,justificatif_path FROM absences WHERE user_id=? AND motif IN ({placeholders})
-        AND date_debut<=? AND date_fin>=? ORDER BY date_debut,id''', (uid, *MOTIFS_ABSENCE_PAIE, fin, debut)).fetchall()
-    row = conn.execute('SELECT * FROM variables_paie WHERE user_id=? AND mois=? AND annee=?', (uid, mois, annee)).fetchone()
-    vp = dict(row) if row else {}
+def _assembler_dossier(uid, sal, contrats, absences, vp):
     d = dict(sal) if sal else {'nom': '', 'prenom': '', 'secteur': ''}
-    d.update(user_id=uid, contrats=[dict(c) for c in contrats], absences=[dict(a) for a in absences],
+    d.update(user_id=uid, contrats=contrats, absences=absences,
              mutuelle=int(vp.get('mutuelle') or 0), nb_enfants=vp.get('nb_enfants') or 0,
              heures_reelles=vp.get('heures_reelles'), heures_supps=vp.get('heures_supps'),
              commentaire=vp.get('commentaire') or '')
     for k in ('transport', 'acompte', 'saisie_salaire', 'pret_avance', 'autres_regularisation'):
         d[k] = float(vp.get(k) or 0)
     return d
+
+
+def donnees_salaries(conn, uids, mois, annee):
+    """Lit les dossiers par lots dans la transaction de l'appelant.
+
+    Partagé par la grille et la vérification d'une ligne : mêmes sélections,
+    même ordre des contrats et absences, et mêmes données signées.
+    """
+    debut = f'{annee:04d}-{mois:02d}-01'
+    fin = f'{annee:04d}-{mois:02d}-{monthrange(annee, mois)[1]:02d}'
+    uids = list(dict.fromkeys(uids))
+    motifs_sql = ','.join('?' for _ in MOTIFS_ABSENCE_PAIE)
+    resultats = {}
+    for i in range(0, len(uids), 500):
+        lot = uids[i:i + 500]
+        ids_sql = ','.join('?' for _ in lot)
+        salaries = {r['id']: {'nom': r['nom'], 'prenom': r['prenom'], 'secteur': r['secteur']}
+                    for r in conn.execute(f"""
+            SELECT u.id,u.nom,u.prenom,COALESCE(s.nom,'') secteur FROM users u
+            LEFT JOIN secteurs s ON s.id=u.secteur_id WHERE u.id IN ({ids_sql})
+        """, lot)}
+        contrats = {uid: [] for uid in lot}
+        for r in conn.execute(f"""
+            SELECT user_id,id,type_contrat,date_debut,date_fin,forfait,nbr_jours,
+                   temps_hebdo,fichier_path,fichier_nom FROM contrats
+            WHERE user_id IN ({ids_sql}) AND date_debut<=?
+            AND (date_fin IS NULL OR date_fin>=?) ORDER BY user_id,date_debut DESC,id
+        """, (*lot, fin, debut)):
+            ligne = dict(r)
+            contrats[ligne.pop('user_id')].append(ligne)
+        absences = {uid: [] for uid in lot}
+        for r in conn.execute(f"""
+            SELECT user_id,id,motif,date_debut,date_fin,date_reprise,commentaire,
+                   jours_ouvres,justificatif_path FROM absences
+            WHERE user_id IN ({ids_sql}) AND motif IN ({motifs_sql})
+            AND date_debut<=? AND date_fin>=? ORDER BY user_id,date_debut,id
+        """, (*lot, *MOTIFS_ABSENCE_PAIE, fin, debut)):
+            ligne = dict(r)
+            absences[ligne.pop('user_id')].append(ligne)
+        variables = {r['user_id']: dict(r) for r in conn.execute(f"""
+            SELECT * FROM variables_paie WHERE user_id IN ({ids_sql}) AND mois=? AND annee=?
+        """, (*lot, mois, annee))}
+        for uid in lot:
+            resultats[uid] = _assembler_dossier(
+                uid, salaries.get(uid), contrats[uid], absences[uid], variables.get(uid, {}))
+    return resultats
+
+
+def donnees_salarie(conn, uid, mois, annee):
+    return donnees_salaries(conn, [uid], mois, annee)[uid]
 
 
 def empreinte(donnees):
