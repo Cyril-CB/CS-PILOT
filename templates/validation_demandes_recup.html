@@ -14,7 +14,9 @@
     </p>
     
     <div class="actions" style="margin-bottom: 2rem; margin-top: 0;">
-        {% if session.profil in ['directeur', 'comptable'] %}
+        {% if session.profil == 'responsable' %}
+        <a href="{{ url_for('recup_bp.historique_conges_equipe') }}" class="btn btn-secondary">Historique des congés de l’équipe</a>
+        {% elif session.profil in ['directeur', 'comptable'] %}
         <a href="{{ url_for('recup_bp.historique_demandes_recup') }}" class="btn btn-secondary">Voir l'historique complet</a>
         {% endif %}
         <a href="{{ url_for('dashboard_bp.dashboard') }}" class="btn btn-secondary">← Retour</a>

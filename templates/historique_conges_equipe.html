@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+
+{% block title %}Historique des congés de l’équipe{% endblock %}
+
+{% block content %}
+<div class="historique">
+    <h1>Historique des congés de l’équipe</h1>
+    <p class="subtitle">Demandes couvrant {{ titre_mois|lower }}, même si elles ont été déposées un autre mois.</p>
+    <div class="actions">
+        <a href="{{ url_for('recup_bp.validation_demandes_recup') }}" class="btn btn-secondary">Demandes à valider</a>
+    </div>
+
+    <form method="get" action="{{ url_for('recup_bp.historique_conges_equipe') }}" class="section">
+        <div class="form-group">
+            <label for="mois-conges-equipe">Mois des congés</label>
+            <input id="mois-conges-equipe" name="mois" type="month" value="{{ mois }}" required>
+        </div>
+        <button type="submit" class="btn btn-primary">Afficher</button>
+    </form>
+
+    <section class="section">
+        <h2>Demandes de congés</h2>
+        {% if demandes %}
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead><tr>
+                    <th scope="col">Salarié</th><th scope="col">Type</th>
+                    <th scope="col">Déposée le</th><th scope="col">Période demandée</th>
+                    <th scope="col">Durée de la demande</th><th scope="col">Statut</th>
+                </tr></thead>
+                <tbody>
+                    {% for d in demandes %}
+                    {% set libelle, classe = statuts.get(d.statut, ('Statut non renseigné', '')) %}
+                    <tr>
+                        <td>{{ d.prenom }} {{ d.nom }}</td>
+                        <td>{{ d.type_conge }}</td>
+                        <td>{{ (d.date_demande or '')[:10] or 'Non renseignée' }}</td>
+                        <td>Du {{ d.date_debut }} au {{ d.date_fin }}</td>
+                        <td>{{ '%g'|format(d.nb_jours) }} j</td>
+                        <td><span class="badge {{ classe }}">{{ libelle }}</span></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="no-data">Aucune demande de congés ne couvre ce mois pour votre équipe.</p>
+        {% endif %}
+    </section>
+
+    <section class="section">
+        <h2>Sans demande de congés sur ce mois ({{ sans_demande|length }})</h2>
+        <p class="subtitle">Salariés actifs de l’équipe. Les congés saisis directement dans les absences ne figurent pas ici.</p>
+        {% if sans_demande %}
+        <ul>
+            {% for salarie in sans_demande %}
+            <li>{{ salarie.prenom }} {{ salarie.nom }}</li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p>Aucun salarié actif à signaler.</p>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}

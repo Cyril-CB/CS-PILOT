@@ -161,3 +161,14 @@ connaître les modifications ultérieures et le volume réellement appliqué.
 Les arbitrages d'anciens chevauchements ambigus, fractions d'absence et corrections directes de fichiers par un
 opérateur restent des interventions à examiner séparément. Les exports
 comptables, sauvegardes et autres constats de l'audit ne sont pas modifiés.
+
+### Historique des congés de l’équipe
+
+Depuis **Validation des demandes**, un responsable peut consulter les congés
+de son secteur et de ses rattachements directs, y compris les demandes déjà
+validées, refusées ou transmises pour validation finale. Le filtre porte sur
+le mois des congés, pas sur la date du dépôt. Un congé à cheval sur deux mois
+apparaît dans les deux. La liste « Sans demande » recense les salariés actifs
+qui n’ont déposé aucune demande couvrant ce mois ; elle n’inclut pas les
+congés saisis directement dans les absences. Aucun motif ni donnée de paie
+n’est affiché. L’historique global de la direction/comptabilité est inchangé.

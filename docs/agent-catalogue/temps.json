@@ -773,6 +773,7 @@
         "Décision finale direction/comptable depuis les deux états d’attente autorisés.",
         "Congé approuvé : création d’absence, report calendrier horaire ou forfait et actualisation des compteurs via les helpers Absences.",
         "Récupération approuvée : création des journées ou des horaires restants, conservation de la provenance et journal d’application.",
+        "Suivi mensuel des congés de l’équipe pour le responsable : tous les statuts et salariés actifs sans demande sur la période.",
         "Historique global des décisions validées/refusées, statistiques et heures supplémentaires payées déduites du compteur.",
         "Notifications de décision seulement après commit réussi, selon configuration et autorisation email du salarié.",
         "La solidarité annuelle désignée dans les jours fériés est imputable en CP ou CC ; même liste de dates pour le décompte, le report et les projections de solde, sans modifier le quota de repos forfait.",
@@ -781,6 +782,7 @@
       "entry_points": [
         "recup_bp.validation_demandes_recup",
         "recup_bp.historique_demandes_recup",
+        "recup_bp.historique_conges_equipe",
         "recup_bp.annuler_recup"
       ],
       "implementation": {
@@ -800,7 +802,8 @@
         ],
         "templates": [
           "templates/validation_demandes_recup.html",
-          "templates/historique_demandes_recup.html"
+          "templates/historique_demandes_recup.html",
+          "templates/historique_conges_equipe.html"
         ],
         "tables": [
           "demandes_recup",
@@ -819,6 +822,7 @@
         ],
         "tests": [
           "tests/test_demandes_conges.py",
+          "tests/test_historique_conges_equipe.py",
           "tests/test_recup_partielle.py",
           "tests/test_coherence_rh.py",
           "tests/test_coherence_rh_versions.py",
@@ -834,7 +838,7 @@
         ]
       },
       "access": {
-        "summary": "Connexion requise. Responsable : demandes en_attente_responsable du même secteur OU rattachées directement. Directeur/comptable : demandes en_attente_responsable ou en_attente_direction de tous les salariés, avec possibilité de décision finale. Historique global : directeur/comptable seulement. Droits, session, cible et état relus sous BEGIN IMMEDIATE.",
+        "summary": "Connexion requise. Responsable : demandes en_attente_responsable du même secteur OU rattachées directement. Directeur/comptable : demandes en_attente_responsable ou en_attente_direction de tous les salariés, avec possibilité de décision finale. Historique global : directeur/comptable seulement. Suivi des congés d’équipe : responsable, en lecture seule et sans motifs, avec le même périmètre que la validation. Droits, session, cible et état relus sous BEGIN IMMEDIATE.",
         "scope": "Équipe autorisée ou totalité selon profil.",
         "conditions": [
           "Une validation finale de récupération exige les plannings nécessaires et des mois modifiables.",

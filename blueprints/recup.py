@@ -758,6 +758,58 @@ def validation_demandes_recup():
                            demandes_recup=demandes_recup,
                            demandes_conges=demandes_conges)
 
+@recup_bp.route('/historique_conges_equipe')
+@login_required
+def historique_conges_equipe():
+    """Suivi en lecture seule des congés de l'équipe du responsable."""
+    if session.get('profil') != 'responsable':
+        flash('Accès non autorisé', 'error')
+        return redirect(url_for('dashboard_bp.dashboard'))
+
+    from calendar import monthrange
+    from contextlib import closing
+
+    periode = aujourd_hui().replace(day=1)
+    mois_demande = request.args.get('mois')
+    if mois_demande:
+        try:
+            periode = date.fromisoformat(mois_demande + '-01')
+        except ValueError:
+            flash('Mois invalide. Le mois courant est affiché.', 'warning')
+    dernier_jour = periode.replace(day=monthrange(periode.year, periode.month)[1])
+
+    # Même périmètre que la validation : secteur ou rattachement direct.
+    # Un rattachement absent des deux côtés ne constitue jamais un lien.
+    with closing(get_db()) as conn:
+        lignes = conn.execute("""
+            SELECT u.id AS user_id, u.nom, u.prenom, u.actif,
+                   d.id AS demande_id, d.type_conge, d.date_debut,
+                   d.date_fin, d.date_demande, d.nb_jours, d.statut
+            FROM users u
+            JOIN users r ON r.id = ? AND r.profil = 'responsable' AND r.actif = 1
+            LEFT JOIN demandes_conges d ON d.user_id = u.id
+                AND d.date_debut <= ? AND d.date_fin >= ?
+            WHERE u.id != r.id AND u.profil != 'prestataire'
+              AND (u.responsable_id = r.id
+                   OR (r.secteur_id IS NOT NULL AND u.secteur_id = r.secteur_id))
+              AND (u.actif = 1 OR d.id IS NOT NULL)
+            ORDER BY u.nom COLLATE NOCASE, u.prenom COLLATE NOCASE, u.id,
+                     d.date_debut DESC, d.id DESC
+        """, (session['user_id'], dernier_jour.isoformat(), periode.isoformat())).fetchall()
+
+    return render_template(
+        'historique_conges_equipe.html',
+        demandes=[r for r in lignes if r['demande_id'] is not None],
+        sans_demande=[r for r in lignes if r['demande_id'] is None],
+        mois=periode.isoformat()[:7],
+        titre_mois=f'{NOMS_MOIS[periode.month]} {periode.year}',
+        statuts={'en_attente_responsable': ('En attente du responsable', 'badge-warning'),
+                 'en_attente_direction': ('En attente de validation finale', 'badge-warning'),
+                 'validee': ('Validée', 'badge-success'),
+                 'refusee': ('Refusée', 'badge-danger')},
+    )
+
+
 @recup_bp.route('/historique_demandes_recup')
 @login_required
 def historique_demandes_recup():
