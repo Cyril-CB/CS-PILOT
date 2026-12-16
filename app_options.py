@@ -15,6 +15,15 @@ OPTION_DEFINITIONS = {
         ),
         'default': False,
     },
+    'demandes_conges_en_ligne': {
+        'label': 'Autoriser les demandes de congés en ligne',
+        'description': (
+            'Décochez cette option pour passer aux demandes papier. '
+            'Les demandes déjà déposées restent consultables et traitables. '
+            'Les demandes de récupération et la saisie dans Absences avec un justificatif restent possibles.'
+        ),
+        'default': True,
+    },
     'saisie_afficher_declaration_conforme': {
         'label': 'Autoriser la déclaration conforme sur la saisie des heures',
         'description': (
@@ -70,11 +79,11 @@ OPTION_DEFINITIONS = {
 }
 
 
-def get_option_bool(key):
+def get_option_bool(key, *, conn=None):
     """Retourne une option applicative sous forme de booléen."""
     definition = OPTION_DEFINITIONS.get(key, {})
     default = definition.get('default', False)
-    value = get_setting(key)
+    value = get_setting(key, conn=conn)
     if value is None:
         return default
     return str(value).strip().lower() in ('1', 'true', 'yes', 'on')

@@ -9,6 +9,7 @@ from solidarite import jours_absence, verifier_recuperation
 from absences_coherence import ConflitAbsence, verifier_disponibilite, memoriser_projection
 from blueprints.absences import MOTIF_VERS_TYPE_FORFAIT
 from sessions_securite import verifier_action
+from app_options import get_option_bool
 from utils import (aujourd_hui, login_required, get_user_info, calculer_heures, est_dans_equipe_responsable,
                    calculer_stats_forfait_jour, compteur_forfait, get_heures_theoriques_jour, get_type_periode,
                    get_planning_valide_a_date, calculer_jours_ouvres, calculer_solde_recup, calculer_recup_partielle,
@@ -1026,6 +1027,11 @@ def donnees_projection_forfait(conn, user_id, annees):
     }
 
 
+def _renvoi_conges_papier():
+    flash('Les demandes de congés se font sur papier. Adressez-vous à votre responsable.', 'info')
+    return redirect(url_for('recup_bp.mes_demandes_conges'))
+
+
 @recup_bp.route('/demande_conge', methods=['GET', 'POST'])
 @login_required
 def demande_conge():
@@ -1035,6 +1041,9 @@ def demande_conge():
     auto-validée à la création et reportée immédiatement sur le calendrier forfait
     jour (et donc sur la prépa paie via la table absences).
     """
+    if not get_option_bool('demandes_conges_en_ligne'):
+        return _renvoi_conges_papier()
+
     if request.method == 'POST':
         type_conge = request.form.get('type_conge', '').strip()
         date_debut = request.form.get('date_debut')
@@ -1062,6 +1071,9 @@ def demande_conge():
             refus = verifier_action(conn)
             if refus is not None:
                 return refus
+            # L'option peut avoir changé depuis l'ouverture du formulaire.
+            if not get_option_bool('demandes_conges_en_ligne', conn=conn):
+                return _renvoi_conges_papier()
             if type_conge not in _types_conge_pour(session.get('profil')):
                 raise ConflitAbsence('Type de congé non autorisé avec vos droits actuels.')
             nb_jours = len(jours_absence(conn, date_debut, date_fin, type_conge))

@@ -27,7 +27,9 @@
     {% endif %}
     <nav class="fiche-rappel-acces" aria-label="Accès utiles">
         <a href="{{ url_for('saisie_bp.saisie_heures') }}">Saisir mes heures</a>
+        {% if demandes_conges_en_ligne %}
         <a href="{{ url_for('recup_bp.demande_conge') }}">Poser un congé</a>
+        {% endif %}
         <a href="{{ url_for('planning_bp.planning_theorique') }}">Consulter mon planning</a>
     </nav>
 </section>

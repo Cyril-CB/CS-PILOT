@@ -6,9 +6,14 @@
 <div class="vue-ensemble">
     <h1>Mes demandes de congé</h1>
     <p class="subtitle">Historique complet de vos demandes de congés</p>
+    {% if not demandes_conges_en_ligne %}
+    <p class="help-box">Les nouvelles demandes de congés se font sur papier.</p>
+    {% endif %}
     
     <div class="actions" style="margin-bottom: 2rem; margin-top: 0;">
+        {% if demandes_conges_en_ligne %}
         <a href="{{ url_for('recup_bp.demande_conge') }}" class="btn btn-primary">+ Nouvelle demande de congé</a>
+        {% endif %}
         <a href="{{ url_for('recup_bp.mes_demandes_recup') }}" class="btn btn-secondary">📄 Mes demandes récup</a>
         <a href="{{ url_for('dashboard_bp.dashboard') }}" class="btn btn-secondary">← Retour au tableau de bord</a>
     </div>
@@ -112,7 +117,9 @@
     {% else %}
     <div class="no-data">
         <p>Aucune demande de congé</p>
+        {% if demandes_conges_en_ligne %}
         <a href="{{ url_for('recup_bp.demande_conge') }}" class="btn btn-primary" style="margin-top: 1rem;">Créer ma première demande</a>
+        {% endif %}
     </div>
     {% endif %}
 </div>
