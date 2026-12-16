@@ -21,6 +21,7 @@ from urllib.parse import urlsplit
 from flask import current_app, url_for
 
 from utils import NOMS_MOIS
+from app_options import get_option_bool
 from navigation import EXPRESSIONS_MESSAGES_DIRECTION
 from alsh_acces import droits_alsh
 
@@ -472,6 +473,8 @@ def _analyser_recherche(conn, query, profil, today, user_id=None):
         return _redirect(url_for('pesee_alisfa_bp.pesee_alisfa'), 'Analyse / pesée ALISFA')
     # Déposer une demande de congés (direction et comptable y ont accès).
     if _RE_DEMANDE_CONGE.search(norm):
+        if not get_option_bool('demandes_conges_en_ligne', conn=conn):
+            return _aide('Les demandes de congés se font sur papier dans votre centre.')
         return _redirect(url_for('recup_bp.demande_conge'), 'Demande de congés')
     # Soldes de congés de l'effectif (avant le mot-clé « solde » → trésorerie).
     if _RE_SOLDE_CONGE.search(norm):

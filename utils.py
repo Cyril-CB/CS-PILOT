@@ -73,11 +73,15 @@ def decrypt_value(encrypted):
     return _get_fernet().decrypt(encrypted.encode()).decode()
 
 
-def get_setting(key):
-    """Récupère et déchiffre une valeur depuis app_settings."""
-    conn = get_db()
+def get_setting(key, *, conn=None):
+    """Récupère une valeur chiffrée, dans la transaction fournie si applicable."""
+    if conn is None:
+        conn = get_db()
+        try:
+            return get_setting(key, conn=conn)
+        finally:
+            conn.close()
     row = conn.execute("SELECT value FROM app_settings WHERE key = ?", (key,)).fetchone()
-    conn.close()
     if row:
         try:
             return decrypt_value(row['value'])

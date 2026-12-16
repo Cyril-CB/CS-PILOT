@@ -674,6 +674,7 @@
         "Imprimer ma demande de congés"
       ],
       "capabilities": [
+        "Dépôt en ligne activé par défaut ; l’option du centre peut le désactiver dans les menus, la barre intelligente, Mon espace et la route de création. Historique, décisions, récupérations et saisie manuelle de congés avec justificatif restent disponibles selon les droits existants.",
         "Création de congés sur un intervalle de dates, décompte en jours ouvrés et motif libre.",
         "Affichage des soldes CP/CC et avertissement d’anticipation sans rejet automatique, affiché seulement une fois la demande enregistrée ; pour la direction au forfait jours, soldes CP, CC et repos forfait issus de presence_forfait_jour via calculer_stats_forfait_jour (année en cours, indiquée sur le formulaire) et alerte calculée par _projection_conge sous le verrou d’écriture de la demande : un quota par année civile pour une demande à cheval sur deux années, jours déjà comptés dans le même compteur non imputés une seconde fois, type Forfait jour comparé au solde de repos forfait et libellé du quota dépassé propre au type.",
         "Statut initial en attente responsable, ou directement direction pour le profil responsable.",
@@ -693,6 +694,10 @@
         ],
         "service_files": [
           "utils.py",
+          "app_options.py",
+          "navigation.py",
+          "interface_flux.py",
+          "search_engine.py",
           "absences_coherence.py",
           "sessions_securite.py",
           "email_service.py",
@@ -701,6 +706,7 @@
         ],
         "templates": [
           "templates/demande_conge.html",
+          "templates/mon_espace.html",
           "templates/mes_demandes_conges.html"
         ],
         "tables": [
@@ -714,6 +720,7 @@
         ],
         "tests": [
           "tests/test_demandes_conges.py",
+          "tests/test_option_conges_papier.py",
           "tests/test_demande_conge_direction.py",
           "tests/test_profil_valideur_conges.py",
           "tests/test_coherence_rh.py",

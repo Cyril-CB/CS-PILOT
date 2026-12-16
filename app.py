@@ -620,11 +620,13 @@ def inject_app_options():
         return {
             'generation_contrats_responsable_autorise': get_option_bool('generation_contrats_responsable_autorise'),
             'budget_previsionnel_responsable_autorise': get_option_bool('budget_previsionnel_responsable_autorise'),
+            'demandes_conges_en_ligne': bool(session.get('user_id')) and get_option_bool('demandes_conges_en_ligne'),
         }
     except Exception:
         return {
             'generation_contrats_responsable_autorise': True,
             'budget_previsionnel_responsable_autorise': True,
+            'demandes_conges_en_ligne': False,
         }
 
 

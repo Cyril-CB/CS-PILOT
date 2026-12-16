@@ -447,6 +447,7 @@
         "désactiver la déclaration conforme"
       ],
       "capabilities": [
+        "Gestion de demandes_conges_en_ligne, active par défaut : permet de remplacer les nouveaux dépôts de congés par le circuit papier, sans couper les récupérations ni la saisie manuelle dans Absences.",
         "Gestion de saisie_afficher_declaration_conforme, active par défaut.",
         "Gestion de vue_mensuelle_afficher_horaires et mon_equipe_masquer_motifs_absence_salaries, inactives par défaut.",
         "Gestion de interface_sans_menu_active, active par défaut ; l’éligibilité par rôle/délégation et la préférence utilisateur sont traitées par l’interface.",
@@ -513,7 +514,7 @@
         "interface.espace_vivant"
       ],
       "limitations": [
-        "Cette page contient les six options déclarées dans OPTION_DEFINITIONS ; elle n’installe pas de code ni de nouveau module."
+        "Cette page expose les options déclarées dans OPTION_DEFINITIONS ; elle n’installe pas de code ni de nouveau module."
       ]
     },
     {

@@ -32,12 +32,17 @@
 </div>
 
 {# ── Poser une demande ── #}
-<form method="POST" action="{{ url_for('recup_bp.demande_conge') }}" id="flxDemandeForm" class="flx-demande">
-    <input type="hidden" name="type_conge" id="flxTypeConge" value="{{ types_demande[0].nom if types_demande }}">
+{% if not demandes_conges_en_ligne %}
+<p class="help-box">Les nouvelles demandes de congés se font sur papier.</p>
+{% endif %}
+{% if types_demande %}
+{% set mode_initial = types_demande[0].mode %}
+<form method="POST" action="{{ url_for('recup_bp.demande_recup' if mode_initial == 'recup' else 'recup_bp.demande_conge') }}" id="flxDemandeForm" class="flx-demande">
+    <input type="hidden" name="type_conge" id="flxTypeConge" value="{{ types_demande[0].nom }}">
     <input type="hidden" name="type_demande" value="journee">
 
     <div class="flx-demande-entete">
-        <span class="flx-etiquette">Poser une demande</span>
+        <span class="flx-etiquette">{{ "Poser une demande" if demandes_conges_en_ligne else "Demander une récupération" }}</span>
         <span class="flx-demande-note">
             {% if session.profil == 'directeur' %}
             Les demandes de votre équipe ne sont pas ici : elles arrivent dans votre flux.
@@ -78,6 +83,9 @@
         <a href="{{ url_for('recup_bp.demande_recup') }}">la page Demander une récupération</a>.
     </p>
 </form>
+{% else %}
+<p><a href="{{ url_for('recup_bp.demande_recup') }}" class="btn btn-secondary">Demander une récupération</a></p>
+{% endif %}
 
 {# ── Mes demandes ── #}
 <div class="flx-liste">
@@ -113,6 +121,7 @@
         Revenir au menu classique</button>. Vous pourrez y revenir à tout moment.
 </p>
 
+{% if types_demande %}
 <script>
 /* Le formulaire change de destination selon le type choisi : les congés et les
    récupérations ont chacun leur circuit de validation, on réutilise les routes
@@ -125,10 +134,10 @@
     var au = document.getElementById('flxAu');
     var calcul = document.getElementById('flxCalcul');
     var ACTIONS = {
-        conge: {{ url_for('recup_bp.demande_conge')|tojson }},
+        {% if demandes_conges_en_ligne %}conge: {{ url_for('recup_bp.demande_conge')|tojson }},{% endif %}
         recup: {{ url_for('recup_bp.demande_recup')|tojson }}
     };
-    var mode = 'conge';
+    var mode = {{ mode_initial|tojson }};
 
     // Aperçu du solde : même calcul que recup._projection_conge, qui fait foi
     // à l'envoi. Direction : un solde par année civile (PROJ.soldes[annee]) et
@@ -191,7 +200,7 @@
         var type = champType.value;
         var r = decompte(du.value, au.value, type);
         if (r.solidarite && mode === 'recup') {
-            calcul.textContent = 'La journée de solidarité ne peut pas être prise en récupération. Choisissez un congé payé ou conventionnel et séparez les périodes.';
+            calcul.textContent = {{ ('La journée de solidarité ne peut pas être prise en récupération. Choisissez un congé payé ou conventionnel et séparez les périodes.' if demandes_conges_en_ligne else 'La journée de solidarité ne peut pas être prise en récupération. Séparez les périodes et adressez-vous à votre responsable pour les congés papier.')|tojson }};
             return;
         }
         if (r.horsApercu) {
@@ -242,4 +251,5 @@
     majCalcul();
 })();
 </script>
+{% endif %}
 {% endblock %}

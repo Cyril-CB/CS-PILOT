@@ -18,6 +18,7 @@ from flask import (Blueprint, abort, flash, jsonify, redirect, render_template, 
                    session, url_for)
 
 import interface_flux
+from app_options import get_option_bool
 import navigation
 from dashboard_actions import construire_actions
 from blueprints.recup import _types_conge_pour, donnees_projection_forfait
@@ -360,7 +361,9 @@ def mon_espace():
 
     # Types proposés au dépôt : ceux de la page « Demander un congé », plus la
     # récupération quand le profil y a droit (la direction est au forfait jour).
-    types = [{'nom': t, 'mode': 'conge'} for t in _types_conge_pour(profil)]
+    conges_en_ligne = get_option_bool('demandes_conges_en_ligne')
+    types = ([{'nom': t, 'mode': 'conge'} for t in _types_conge_pour(profil)]
+             if conges_en_ligne else [])
     if profil != 'directeur':
         types.append({'nom': 'Récupération', 'mode': 'recup'})
 
@@ -380,6 +383,7 @@ def mon_espace():
         demandes=demandes[:12],
         nb_attente=sum(1 for d in demandes if d['ton'] == 'attente'),
         types_demande=types,
+        demandes_conges_en_ligne=conges_en_ligne,
         solde_recup=round(solde_recup, 1),
         feries=feries,
         solidarites=solidarites,

@@ -402,6 +402,7 @@ ZONES = [
                                'congés restants', 'mes récupérations',
                                'mon compteur')),
             _page('recup_bp.demande_conge', 'Demander un congé',
+                  condition='demandes_conges_en_ligne',
                   mots='conge cp vacances demande poser prendre repos',
                   expressions=('poser un congé', 'prendre un congé',
                                'demander des congés')),
@@ -612,6 +613,7 @@ def carte_navigation(contexte):
     Retourne `{'zones': [...], 'directs': [...]}`, chaque entrée portant ses
     pages déjà filtrées et leurs URL résolues.
     """
+    contexte = {'demandes_conges_en_ligne': True, **contexte}
     zones = [z for z in (_construire_groupe(g, contexte) for g in ZONES) if z]
     directs = [d for d in (_construire_groupe(g, contexte) for g in ACCES_DIRECTS) if d]
     return {'zones': zones, 'directs': directs}

@@ -176,6 +176,7 @@ def _drapeaux(profil, user_id):
         'can_access_vue_ensemble_validation': profil in ('directeur', 'comptable', 'responsable'),
         'generation_contrats_responsable_autorise': True,
         'budget_previsionnel_responsable_autorise': True,
+        'demandes_conges_en_ligne': False,
         'can_access_entretien': False,
         'can_access_alsh': False,
         'sites_fournitures': [],
@@ -189,6 +190,7 @@ def _drapeaux(profil, user_id):
             'generation_contrats_responsable_autorise')
         drapeaux['budget_previsionnel_responsable_autorise'] = get_option_bool(
             'budget_previsionnel_responsable_autorise')
+        drapeaux['demandes_conges_en_ligne'] = get_option_bool('demandes_conges_en_ligne')
     except Exception:
         logger.warning("Options applicatives illisibles", exc_info=True)
 

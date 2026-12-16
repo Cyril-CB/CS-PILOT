@@ -191,6 +191,14 @@ précisé par le secteur (« direction · Famille »).
 
 ### Mon espace (`/mon-espace`)
 
+Dans **Options**, la direction ou la comptabilité peut décocher **Autoriser les
+demandes de congés en ligne** (coché par défaut). Le nouveau dépôt se fait
+alors sur papier, y compris pour les comptes de gestion. Les demandes déjà
+déposées restent consultables et traitables. Les demandes de récupération
+continuent en ligne pour les profils concernés. La direction et la
+comptabilité peuvent saisir le congé dans **Absences** et joindre la demande
+papier comme justificatif ; les droits sur ce module ne changent pas.
+
 Ouvert par le nom, en haut à droite. Compteurs de congés payés, de congés
 conventionnels et de récupérations ; dépôt d'une demande (le formulaire poste
 sur les routes existantes `/demande_conge` et `/demande_recup`, donc le circuit
