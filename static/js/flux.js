@@ -35,6 +35,7 @@
     var champ = document.getElementById('flxChamp');
     var barre = document.getElementById('flxBarre');
     var ancragePalette = barre && barre.closest('.ev-recherche');
+    var espace = ancragePalette && ancragePalette.closest('#espaceVivant');
     var palette = null;      // élément DOM de la palette ouverte
     var ensemble = null;     // élément DOM de la vue d'ensemble ouverte
     var selection = 0;
@@ -153,8 +154,11 @@
                 '<div class="flx-palette-pied"><span>↑↓ parcourir · ↵ ouvrir</span>' +
                 "<span>Échap : vue d'ensemble</span></div>";
             palette._voile = voile;
-            document.body.appendChild(voile);
+            // Même contexte d’empilement que le champ, y compris pendant
+            // le fondu d’entrée du conteneur de l’espace.
+            (espace || document.body).appendChild(voile);
             (ancragePalette || document.body).appendChild(palette);
+            if (espace) espace.classList.add('flx-recherche-active');
             if (barre) barre.classList.add('flx-ouverte');
         }
         if (typeof valeurInitiale === 'string' && champ) champ.value = valeurInitiale;
@@ -188,6 +192,7 @@
         palette = null;
         clearTimeout(temporisateurRecherche);
         if (controleurRecherche) controleurRecherche.abort();
+        if (espace) espace.classList.remove('flx-recherche-active');
         if (barre) barre.classList.remove('flx-ouverte');
         if (champ) { champ.value = ''; champ.blur(); }
     }

@@ -19,9 +19,10 @@ def navigateur():
 
 
 @pytest.mark.parametrize("largeur", [1366, 390])
-@pytest.mark.parametrize("espace", [True, False], ids=["espace", "flux"])
+@pytest.mark.parametrize("vue", ["flux", "espace", "espace-fondu", "module-seul"])
 @pytest.mark.parametrize("theme", ["light", "dark"])
-def test_saisie_et_suggestions_au_premier_plan(app, admin_client, navigateur, largeur, espace, theme):
+def test_saisie_et_suggestions_au_premier_plan(app, admin_client, navigateur, largeur, vue, theme):
+    espace = vue != "flux"
     with app.app_context():
         set_option_bool("espace_vivant_actif", espace)
         set_option_bool("interface_sans_menu_active", True)
@@ -37,7 +38,10 @@ def test_saisie_et_suggestions_au_premier_plan(app, admin_client, navigateur, la
             method=route.request.method,
             data=route.request.post_data,
             content_type=route.request.headers.get("content-type"),
-            headers={"User-Agent": route.request.headers.get("user-agent", "")},
+            headers={
+                "User-Agent": route.request.headers.get("user-agent", ""),
+                "Sec-Fetch-Dest": "iframe" if route.request.frame.parent_frame else "document",
+            },
         )
         route.fulfill(status=response.status_code, headers=dict(response.headers), body=response.data)
 
@@ -47,10 +51,23 @@ def test_saisie_et_suggestions_au_premier_plan(app, admin_client, navigateur, la
         if espace:
             assert admin_client.get("/espace").status_code == 200
             assert admin_client.post("/api/espace/equipe-vue", json={"jour": aujourd_hui().isoformat()}).status_code == 200
-        page.goto("http://localhost/espace" if espace else "http://localhost/accueil")
+        adresse = {
+            "flux": "/accueil", "espace": "/espace", "espace-fondu": "/espace",
+            "module-seul": "/espace?vue=module&module=%2Fprojets",
+        }[vue]
+        page.goto("http://localhost" + adresse)
         page.evaluate("(theme) => document.documentElement.dataset.theme = theme", theme)
+        if vue in ("espace-fondu", "module-seul"):
+            # Fige le contexte d’empilement créé par le fondu d’entrée, sans
+            # dépendre des millisecondes qui séparent le chargement du premier clic.
+            page.add_style_tag(content=".espace-vivant .main-content > .container { animation: none; opacity: .99; }")
         champ = page.locator("#flxChamp")
-        champ.click()
+        if vue == "module-seul":
+            assert not champ.is_visible()
+            cadre = page.frame_locator("#evModuleCadre")
+            cadre.locator("body.espace-module").press("Control+k")
+        else:
+            champ.click()
         champ.press_sequentially("congés")
         assert champ.input_value() == "congés"
         liste = page.locator(".flx-palette")
@@ -61,10 +78,13 @@ def test_saisie_et_suggestions_au_premier_plan(app, admin_client, navigateur, la
             return top === el;
         }"""), "Le voile ou la palette recouvre le champ de saisie"
         assert champ.evaluate("el => getComputedStyle(el.form).backdropFilter") == "none"
+        assert page.locator(".flx-voile").evaluate("el => getComputedStyle(el).backdropFilter") == "none"
         assert liste.bounding_box()["y"] >= champ.bounding_box()["y"] + champ.bounding_box()["height"]
         liste.locator(".flx-res").first.click(trial=True)
         page.keyboard.press("ArrowDown")
         page.keyboard.press("Escape")
         liste.wait_for(state="detached")
+        if vue == "module-seul":
+            assert not champ.is_visible()
     finally:
         page.close()
