@@ -4319,15 +4319,14 @@ body.flx .main-content {
 .flx-recherche-boite { width: 100%; max-width: 620px; pointer-events: auto; }
 .flx-barre {
     display: flex; align-items: center; gap: 12px; padding: 12px 16px;
-    border-radius: 14px; background: color-mix(in srgb, var(--white) 90%, transparent);
+    border-radius: 14px; background: var(--white);
     border: 1px solid var(--gray-300);
     box-shadow: 0 10px 30px -14px rgba(35,70,61,0.12);
-    -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
-    transition: border-color .18s, background .18s, box-shadow .18s;
+    transition: border-color .18s, box-shadow .18s;
     cursor: text;
 }
 .flx-barre.flx-ouverte {
-    background: var(--white); border-color: rgba(47,93,80,0.38);
+    border-color: rgba(47,93,80,0.38);
     box-shadow: 0 0 0 4px rgba(47,93,80,0.08);
 }
 .flx-barre-icone { font-size: 0.9rem; color: var(--primary); flex: 0 0 auto; }

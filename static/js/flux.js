@@ -34,6 +34,7 @@
 
     var champ = document.getElementById('flxChamp');
     var barre = document.getElementById('flxBarre');
+    var ancragePalette = barre && barre.closest('.ev-recherche');
     var palette = null;      // élément DOM de la palette ouverte
     var ensemble = null;     // élément DOM de la vue d'ensemble ouverte
     var selection = 0;
@@ -153,7 +154,7 @@
                 "<span>Échap : vue d'ensemble</span></div>";
             palette._voile = voile;
             document.body.appendChild(voile);
-            document.body.appendChild(palette);
+            (ancragePalette || document.body).appendChild(palette);
             if (barre) barre.classList.add('flx-ouverte');
         }
         if (typeof valeurInitiale === 'string' && champ) champ.value = valeurInitiale;
