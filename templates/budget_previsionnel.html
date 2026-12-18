@@ -501,7 +501,7 @@ function chargerBudget(){
         salaryMeta = data;
         currentRows = (data.rows || []).map(r => Object.assign({}, r));
         renderBudgetTable('budgetTables', currentRows, data, false);
-        renderResult('budgetResultat', data.totaux);
+        renderResult('budgetResultat', data.totaux, data.logistique);
         const type = document.getElementById('typeBudget').value;
         const info = type === 'actualise' ? (data.parametres.mois_arrete === null ? 'Arrêté du réalisé à choisir.' : 'Réalisé retenu : ' + (data.last_month ? 'fin ' + data.last_month_label : 'aucun mois') + '.') : '';
         document.getElementById('budgetInfos').innerHTML = escapeHtml(info) +
@@ -734,13 +734,35 @@ function updateEcartCell(compte){
     renderResultFromRows();
 }
 
-function renderResult(targetId, totaux){
+function renderResult(targetId, totaux, logistique){
     document.getElementById(targetId).innerHTML =
       '<strong>Compte de résultat</strong><br>' +
       'Temporaire : Produits ' + fmtTotalBudget(totaux.produits_temp, true) + ' - Charges ' + fmtTotalBudget(totaux.charges_temp, true) +
       ' = <strong>' + fmtTotalBudget(totaux.resultat_temp, true) + '</strong><br>' +
       'Définitif : Produits ' + fmtTotalBudget(totaux.produits_def, true) + ' - Charges ' + fmtTotalBudget(totaux.charges_def, true) +
-      ' = <strong>' + fmtTotalBudget(totaux.resultat_def, true) + '</strong>';
+      ' = <strong>' + fmtTotalBudget(totaux.resultat_def, true) + '</strong>' + renduLogistique(logistique);
+}
+
+function renduLogistique(info){
+    if (!info) return '';
+    const messages = {
+        secteur_absent: 'Aucun secteur « Logistique » trouvé.',
+        secteur_ambigu: 'Plusieurs secteurs portent le nom « Logistique ».',
+        secteur_logistique: 'Non applicable au secteur Logistique lui-même.',
+        sans_charges: 'Le secteur Logistique n’a pas de charges définitives.',
+        logistique_incomplete: 'Les charges définitives du secteur Logistique sont à compléter.',
+        logistique_negative: 'Les charges définitives du secteur Logistique sont négatives.',
+        charges_incompletes: 'Les charges définitives ne sont pas renseignées pour tous les comptes.',
+        total_non_positif: 'Le total des charges définitives n’est pas positif.',
+        resultat_incomplet: 'Le résultat définitif du secteur est à compléter.',
+        saisies_en_cours: 'Enregistrez les montants pour actualiser l’indicateur.'
+    };
+    const libelle = '<strong>Résultat avec logistique</strong> <small>(indicatif, sur le définitif)</small>';
+    const detail = info.etat === 'calcule'
+        ? 'Charge logistique estimée (' + fmt(info.taux_pct) + ' %) : ' + fmtTotalBudget(info.charge, true) +
+          '<br>' + libelle + ' : <strong>' + fmtTotalBudget(info.resultat, true) + '</strong>'
+        : libelle + '<br>' + escapeHtml(messages[info.etat] || 'Calcul indisponible.');
+    return '<div class="bp-logistique" style="margin-top:12px;">' + detail + '</div>';
 }
 
 // Détail d'une somme compta : ouvre la fenêtre et liste les opérations (FEC).
@@ -1017,7 +1039,10 @@ function renderResultFromRows(){
     };
     tot.resultat_temp = tot.produits_temp == null || tot.charges_temp == null ? null : tot.produits_temp - tot.charges_temp;
     tot.resultat_def = tot.produits_def == null || tot.charges_def == null ? null : tot.produits_def - tot.charges_def;
-    renderResult('budgetResultat', tot);
+    // Les autres secteurs et le taux proviennent du dernier budget enregistré.
+    const logistique = salaryMeta.logistique;
+    renderResult('budgetResultat', tot, logistique && logistique.etat !== 'secteur_logistique'
+        ? {etat:'saisies_en_cours'} : logistique);
 }
 
 // ---- Étape 2 : paramétrage des comptes PS ----

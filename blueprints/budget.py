@@ -4,6 +4,7 @@ import io
 import json
 import sqlite3
 from datetime import datetime, date, timedelta
+from decimal import Decimal, ROUND_HALF_UP
 from flask import Blueprint, render_template, request, redirect, url_for, session, flash, jsonify, current_app
 from database import get_db
 from utils import login_required
@@ -107,16 +108,20 @@ def _totaux_budget(rows):
     return totaux
 
 
-def _compute_budget_previsionnel(conn, type_budget, annee, secteur_id=None, inflation=0, global_mode=False, *, comptes_seuls=False):
-    if global_mode:
-        return _budget_global(conn, type_budget, annee, inflation)
-    years = [annee - 2, annee - 1, annee]
-    rows = conn.execute('''
+def _lignes_fec_budget(conn, annee):
+    return conn.execute("""
         SELECT compte_num, libelle, code_analytique, annee, mois, montant
         FROM bilan_fec_donnees
         WHERE annee IN (?, ?, ?)
           AND (compte_num LIKE '6%' OR compte_num LIKE '7%')
-    ''', (years[0], years[1], years[2])).fetchall()
+    """, (annee - 2, annee - 1, annee)).fetchall()
+
+
+def _compute_budget_previsionnel(conn, type_budget, annee, secteur_id=None, inflation=0,
+                                 global_mode=False, *, comptes_seuls=False, lignes_fec=None):
+    if global_mode:
+        return _budget_global(conn, type_budget, annee, inflation)
+    rows = _lignes_fec_budget(conn, annee) if lignes_fec is None else lignes_fec
 
     allowed_codes = set()
     if secteur_id and not global_mode:
@@ -682,6 +687,53 @@ def api_budget_previsionnel_config_delete(config_id):
         conn.close()
 
 
+def _resultat_avec_logistique(conn, type_budget, annee, secteur_id, totaux, lignes_fec):
+    """Indicateur en lecture seule, basé uniquement sur les montants définitifs."""
+    secteurs = conn.execute('SELECT id, nom FROM secteurs').fetchall()
+    logistiques = [s['id'] for s in secteurs if s['nom'].strip().casefold() == 'logistique']
+    if not logistiques:
+        return {'etat': 'secteur_absent'}
+    if len(logistiques) != 1:
+        return {'etat': 'secteur_ambigu'}
+    logistique_id = logistiques[0]
+    if secteur_id == logistique_id:
+        return {'etat': 'secteur_logistique'}
+
+    def charges_def(sid):
+        if sid == secteur_id:
+            return totaux['charges_def']
+        # Le périmètre des comptes est le même qu'à l'écran. Il est inutile de
+        # recalculer la paie ou les propositions des autres secteurs.
+        comptes = _compute_budget_previsionnel(
+            conn, type_budget, annee, sid, comptes_seuls=True, lignes_fec=lignes_fec,
+        )
+        return _totaux_budget(comptes)['charges_def']
+
+    charges_logistique = charges_def(logistique_id)
+    if charges_logistique is None:
+        return {'etat': 'logistique_incomplete'}
+    if charges_logistique == 0:
+        return {'etat': 'sans_charges'}
+    if charges_logistique < 0:
+        return {'etat': 'logistique_negative'}
+
+    charges = [charges_def(s['id']) for s in secteurs if s['id'] != logistique_id]
+    if any(c is None for c in charges):
+        return {'etat': 'charges_incompletes'}
+    charges_totales = Decimal(str(charges_logistique)) + sum(Decimal(str(c)) for c in charges)
+    if charges_totales <= 0:
+        return {'etat': 'total_non_positif'}
+    if totaux['resultat_def'] is None:
+        return {'etat': 'resultat_incomplet'}
+
+    taux = Decimal(str(charges_logistique)) / charges_totales
+    quote_part = (Decimal(str(totaux['charges_def'])) * taux).quantize(
+        Decimal('0.01'), rounding=ROUND_HALF_UP,
+    )
+    return {'etat': 'calcule', 'taux_pct': float(taux * 100), 'charge': float(quote_part),
+            'resultat': float(Decimal(str(totaux['resultat_def'])) - quote_part)}
+
+
 @budget_bp.route('/api/budget-previsionnel/donnees')
 @login_required
 def api_budget_previsionnel_donnees():
@@ -720,15 +772,20 @@ def api_budget_previsionnel_donnees():
         elif not secteur_id:
             return jsonify({'error': 'Secteur requis'}), 400
 
+        lignes_fec = None if global_mode else _lignes_fec_budget(conn, annee)
         data = _compute_budget_previsionnel(
             conn=conn,
             type_budget=type_budget,
             annee=annee,
             secteur_id=secteur_id,
             inflation=inflation or 0,
-            global_mode=global_mode
+            global_mode=global_mode,
+            lignes_fec=lignes_fec,
         )
         if not global_mode:
+            data['logistique'] = _resultat_avec_logistique(
+                conn, type_budget, annee, secteur_id, data['totaux'], lignes_fec,
+            )
             data['reference_budget'] = reference_budget(conn, type_budget, annee, secteur_id)
             data['annees_reference'] = [r[0] for r in conn.execute(
                 'SELECT DISTINCT annee FROM bilan_fec_donnees WHERE annee < ? ORDER BY annee DESC', (annee,))]
