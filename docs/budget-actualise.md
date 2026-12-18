@@ -262,3 +262,24 @@ cohérente ; le downgrade refuse de supprimer ces paramètres silencieusement.
 
 Les montants produits sont des estimations budgétaires. Ce chantier ne change
 ni les règles de paie, ni les imports AIGA, ni les règles d'appartenance aux équipes.
+
+## Résultat avec logistique
+
+En bas du **Budget secteur**, le compte de résultat indique en plus une
+estimation sur les montants **définitifs** du type et de l’exercice sélectionnés
+(initial, actualisé ou alternatif). Le taux correspond aux charges du secteur
+nommé **Logistique** divisées par le total des charges de tous les secteurs,
+Logistique comprise. La charge estimée est le total des charges du secteur
+affiché multiplié par ce taux. Elle est déduite de son résultat définitif.
+
+Exemple : si le taux est de 20 %, un secteur avec 100 000 € de charges et
+145 000 € de produits affiche une charge estimée de 20 000 € et un résultat
+avec logistique de 25 000 € (45 000 € avant logistique). La Logistique ne
+se refacture pas à elle-même. Il s’agit d’un indicateur, pas d’une répartition
+intégrale des charges de la Logistique entre les autres secteurs.
+
+Un message remplace le calcul si le secteur Logistique est absent, s’il n’a
+pas de charges ou si des montants nécessaires ne sont pas renseignés. Les
+modifications en cours doivent être enregistrées pour actualiser l’indicateur.
+Cette ligne n’est ni enregistrée ni reportée dans le budget général, le suivi
+budgétaire ou les PDF.
