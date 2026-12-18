@@ -18,7 +18,7 @@ def ventilations(contenu):
     par_secteur = contenu.get('calcul', {}).get('ventilation', {})
     result = {}
     for ligne in contenu['lignes']:
-        if not ligne['compte'].startswith('6'):
+        if not ligne['compte'].startswith(('6', '86')):
             continue
         calendrier = par_secteur.get(ligne['secteur_id'], {}).get(ligne['compte'], [])
         if len(calendrier) != 12 or any(valeur is None for valeur in calendrier):
@@ -258,7 +258,7 @@ def etat_mensuel(contenu, lignes, details, evenements, gel_id, confidentiel):
     sans_codes = secteurs.intersection(arrete['secteurs_sans_codes'])
     totaux = dict.fromkeys(('initial', 'reel', 'restant', 'annuel', 'ecart'), ZERO)
     for ident, ligne in comptes.items():
-        signe = -1 if ligne['compte'].startswith('6') else 1
+        signe = -1 if ligne['compte'].startswith(('6', '86')) else 1
         reel = montant_arrete(arrete, ident, ligne['secteur_id'], ligne['compte'])
         variation = ligne.pop('variation')
         annuel = (None if variation is None or ident in comptes_hors_budget

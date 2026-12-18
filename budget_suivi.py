@@ -359,7 +359,7 @@ def suivi(conn, annee, secteur_id=None, confidentiel=True, revision_arrete=None)
     lignes = [dict(l) for l in contenu['lignes'] if l['secteur_id'] in secteurs]
     base = {l['id']: l for l in contenu['lignes'] + contenu['elements']}
     details, incomplets, rubriques = [], 0, {}
-    initial = sum((montant(l['montant']) * (-1 if l['compte'].startswith('6') else 1) for l in lignes), Decimal(0))
+    initial = sum((montant(l['montant']) * (-1 if l['compte'].startswith(('6', '86')) else 1) for l in lignes), Decimal(0))
     impact = Decimal(0)
     for ident, e in derniers(evenements).items():
         d = e['donnees']

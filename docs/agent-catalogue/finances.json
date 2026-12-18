@@ -17,6 +17,7 @@
         "Budgets initial et actualisé distincts, comparaison avec réalisé BI N/N-1/N-2 ; comptes 6/7, propositions, montants enregistrés et commentaires.",
         "Une copie alternative modifiable par exercice reprend les saisies, paramètres, modes, fiches, simulations et construction détaillée enregistrés dans l’initial de tous les secteurs. PDF secteur et global identifiés comme alternatifs.",
         "Hors comptes 63/64, proposition initiale : produits N-1, charges sur N s’il est non nul sinon N-1 avec taux d’inflation saisi ; actualisé : réel à l’arrêté + mois restants de N-1, sauf proposition déjà enregistrée.",
+        "Le secteur Logistique peut ajouter les comptes 86 et 87 existants du plan général au budget : 86 en charges, 87 en produits, avec prise en compte dans le taux et les totaux. Les lignes restent visibles si le secteur est renommé.",
         "Résultat avec logistique : indicateur en pied du budget secteur, calculé sur les charges définitives de Logistique rapportées aux charges de tous les secteurs du même budget, sans report dans les totaux ou PDF.",
         "Rattachement sectoriel via comptes analytiques et budget_prev_config_codes ; gestion API de ce complément de correspondances.",
         "Arrêté explicite du réalisé, année antérieure de référence et confirmation de sa complétude liée à l’empreinte des données et du périmètre.",

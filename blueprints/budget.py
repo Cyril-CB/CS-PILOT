@@ -108,6 +108,16 @@ def _totaux_budget(rows):
     return totaux
 
 
+def _ids_secteur_logistique(secteurs):
+    return [s['id'] for s in secteurs if s['nom'].strip().casefold() == 'logistique']
+
+
+def _budget_autorise_classe_8(conn, secteur_id):
+    return secteur_id is not None and _ids_secteur_logistique(
+        conn.execute('SELECT id, nom FROM secteurs')
+    ) == [secteur_id]
+
+
 def _lignes_fec_budget(conn, annee):
     return conn.execute("""
         SELECT compte_num, libelle, code_analytique, annee, mois, montant
@@ -231,10 +241,12 @@ def _compute_budget_previsionnel(conn, type_budget, annee, secteur_id=None, infl
         ''', (annee, secteur_id, type_budget, type_comparatif)).fetchall()
     else:
         lignes_manuelles = []
+    # Le périmètre Logistique est vérifié lors de l'ajout, pas à la lecture :
+    # un renommage du secteur ne doit pas masquer les saisies enregistrées.
     comptes_manuels = set()
     for r in lignes_manuelles:
         compte = (r['compte_num'] or '').strip()
-        if not compte or compte in totals or not compte.startswith(('6', '7')):
+        if not compte or compte in totals or not compte.startswith(('6', '7', '86', '87')):
             continue
         comptes_manuels.add(compte)
         totals[compte] = {
@@ -249,7 +261,7 @@ def _compute_budget_previsionnel(conn, type_budget, annee, secteur_id=None, infl
         n2 = round(vals['N-2'], 2)
         n1 = round(vals['N-1'], 2)
         n_full = round(vals['N'], 2)
-        nature = 'charges' if compte.startswith('6') else 'produits'
+        nature = 'charges' if compte.startswith(('6', '86')) else 'produits'
         # Comptes 63/64 : mode explicite ; le premier 641 est le brut de base.
         is_salary = compte.startswith(('63', '64'))
         n_partiel = round(sum(
@@ -690,7 +702,7 @@ def api_budget_previsionnel_config_delete(config_id):
 def _resultat_avec_logistique(conn, type_budget, annee, secteur_id, totaux, lignes_fec):
     """Indicateur en lecture seule, basé uniquement sur les montants définitifs."""
     secteurs = conn.execute('SELECT id, nom FROM secteurs').fetchall()
-    logistiques = [s['id'] for s in secteurs if s['nom'].strip().casefold() == 'logistique']
+    logistiques = _ids_secteur_logistique(secteurs)
     if not logistiques:
         return {'etat': 'secteur_absent'}
     if len(logistiques) != 1:
@@ -896,18 +908,19 @@ def api_budget_previsionnel_effacer_montants():
 @budget_bp.route('/api/budget-previsionnel/comptes-disponibles')
 @login_required
 def api_budget_prev_comptes_disponibles():
-    """Comptes 6x/7x proposables à l'ajout manuel : plan comptable général,
-    complété des comptes déjà vus dans les écritures FEC."""
+    """Classes 6/7 habituelles et 86/87 du plan général pour Logistique."""
     profil = session.get('profil')
     if profil not in ['directeur', 'comptable']:
         return jsonify({'error': 'Accès non autorisé'}), 403
     conn = get_db()
     try:
+        classe_8 = _budget_autorise_classe_8(conn, request.args.get('secteur_id', type=int))
         comptes = {}
         for r in conn.execute('''
             SELECT compte_num, libelle FROM plan_comptable_general
             WHERE compte_num LIKE '6%' OR compte_num LIKE '7%'
-        ''').fetchall():
+                OR (? AND (compte_num LIKE '86%' OR compte_num LIKE '87%'))
+        ''', (classe_8,)).fetchall():
             comptes[r['compte_num']] = r['libelle'] or r['compte_num']
         for r in conn.execute('''
             SELECT DISTINCT compte_num, libelle FROM bilan_fec_donnees
@@ -940,8 +953,8 @@ def api_budget_prev_ajouter_compte():
         return jsonify({'error': 'Type de budget invalide'}), 400
     if not annee or not secteur_id or not compte_num:
         return jsonify({'error': 'Champs requis manquants'}), 400
-    if not compte_num.startswith(('6', '7')):
-        return jsonify({'error': 'Seuls les comptes de charges (6x) et de produits (7x) sont budgétables'}), 400
+    if not compte_num.startswith(('6', '7', '86', '87')):
+        return jsonify({'error': 'Ce compte n’est pas budgétable : choisissez un compte 6, 7, ou un compte 86/87 pour Logistique.'}), 400
     conn = get_db()
     try:
         conn.execute('BEGIN IMMEDIATE')
@@ -951,6 +964,11 @@ def api_budget_prev_ajouter_compte():
         if session.get('profil') not in ('directeur', 'comptable'):
             return jsonify({'error': 'Accès non autorisé.'}), 403
         annee, secteur_id = contexte_valide(conn, type_budget, annee, secteur_id)
+        if compte_num.startswith(('86', '87')) and not (
+            _budget_autorise_classe_8(conn, secteur_id)
+            and conn.execute('SELECT 1 FROM plan_comptable_general WHERE compte_num = ?', (compte_num,)).fetchone()
+        ):
+            return jsonify({'error': 'Les comptes 86 et 87 doivent exister dans le plan comptable général et sont réservés au secteur Logistique.'}), 400
         cur = conn.execute('''
             INSERT OR IGNORE INTO budget_prev_saisies
             (type_budget, annee, secteur_id, compte_num, valeur_def, updated_by, updated_at)

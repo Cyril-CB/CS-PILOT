@@ -283,3 +283,13 @@ pas de charges ou si des montants nécessaires ne sont pas renseignés. Les
 modifications en cours doivent être enregistrées pour actualiser l’indicateur.
 Cette ligne n’est ni enregistrée ni reportée dans le budget général, le suivi
 budgétaire ou les PDF.
+
+Pour **Logistique** uniquement, la direction et la comptabilité peuvent ajouter
+des comptes **86** (emplois en charges) et **87** (contributions en produits)
+déjà présents dans le plan comptable général. Les 86 entrent dans le calcul
+du taux, à la fois dans les charges de Logistique et dans le dénominateur.
+Les 87 entrent dans les produits. Une paire saisie pour le même montant ne
+modifie pas le résultat du budget mais peut modifier le taux. Ces lignes
+manuelles figurent dans les totaux et dans les PDF du budget, comme les autres
+comptes budgétés. L’import du réalisé n’est pas élargi aux comptes de classe 8.
+Un renommage du secteur n’efface ni ne masque les lignes 86/87 déjà saisies.
