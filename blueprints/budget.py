@@ -241,12 +241,12 @@ def _compute_budget_previsionnel(conn, type_budget, annee, secteur_id=None, infl
         ''', (annee, secteur_id, type_budget, type_comparatif)).fetchall()
     else:
         lignes_manuelles = []
-    classe_8 = any((r['compte_num'] or '').startswith(('86', '87')) for r in lignes_manuelles)
-    prefixes = ('6', '7', '86', '87') if classe_8 and _budget_autorise_classe_8(conn, secteur_id) else ('6', '7')
+    # Le périmètre Logistique est vérifié lors de l'ajout, pas à la lecture :
+    # un renommage du secteur ne doit pas masquer les saisies enregistrées.
     comptes_manuels = set()
     for r in lignes_manuelles:
         compte = (r['compte_num'] or '').strip()
-        if not compte or compte in totals or not compte.startswith(prefixes):
+        if not compte or compte in totals or not compte.startswith(('6', '7', '86', '87')):
             continue
         comptes_manuels.add(compte)
         totals[compte] = {

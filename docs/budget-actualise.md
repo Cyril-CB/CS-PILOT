@@ -292,3 +292,4 @@ Les 87 entrent dans les produits. Une paire saisie pour le même montant ne
 modifie pas le résultat du budget mais peut modifier le taux. Ces lignes
 manuelles figurent dans les totaux et dans les PDF du budget, comme les autres
 comptes budgétés. L’import du réalisé n’est pas élargi aux comptes de classe 8.
+Un renommage du secteur n’efface ni ne masque les lignes 86/87 déjà saisies.

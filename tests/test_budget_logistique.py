@@ -189,3 +189,42 @@ def test_classe_8_budget_taux_pdf_et_gel(db, secteurs, admin_client, sample_user
     figer(db, 2027, controle['empreinte'], sample_users['directeur_id'], 'Recette fictive', True)
     db.commit()
     assert suivi(db, 2027, log)['initial'] == '5000.00'
+
+
+def test_renommer_logistique_conserve_comptes_enregistres(db, secteurs, admin_client):
+    from tests.test_budget_pdf_initial import montants
+
+    sid, log, _ = secteurs
+    db.executemany("INSERT INTO plan_comptable_general (compte_num, libelle) VALUES (?, ?)", [
+        ('861000', 'Emploi fictif'), ('871000', 'Contribution fictive'),
+        ('862000', 'Autre emploi fictif'),
+    ])
+    for compte in ('861000', '871000'):
+        saisie(db, log, compte, 25000)
+    saisie(db, sid, '606100', 100000)
+    db.commit()
+
+    avant = lire(admin_client, log)
+    global_avant = lire(admin_client, sid, global_mode=True)
+    db.execute("UPDATE secteurs SET nom='Fonctions support' WHERE id=?", (log,))
+    db.commit()
+
+    apres = lire(admin_client, log)
+    assert apres['rows'] == avant['rows']
+    assert apres['totaux'] == avant['totaux']
+    assert apres['logistique'] == {'etat': 'secteur_absent'}
+    assert lire(admin_client, sid, global_mode=True)['totaux'] == global_avant['totaux']
+    for global_mode in (0, 1):
+        pdf = admin_client.get('/api/budget-previsionnel/export-pdf', query_string={
+            'secteur_id': log, 'annee': 2027, 'type_budget': 'initial', 'global': global_mode,
+        })
+        assert pdf.status_code == 200
+        valeur_budget = -1 if global_mode else -2
+        for compte in ('861000', '871000'):
+            assert montants(pdf.data, compte)[valeur_budget] == '25000.00'
+    options = admin_client.get('/api/budget-previsionnel/comptes-disponibles',
+                               query_string={'secteur_id': log}).get_json()['comptes']
+    assert not any(c['compte_num'].startswith(('86', '87')) for c in options)
+    assert admin_client.post('/api/budget-previsionnel/ajouter-compte', json={
+        'secteur_id': log, 'annee': 2027, 'type_budget': 'initial', 'compte_num': '862000',
+    }).status_code == 400
