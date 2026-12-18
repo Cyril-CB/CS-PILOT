@@ -123,3 +123,69 @@ def test_indicateur_respecte_acces_responsable(app, db, secteurs, resp_client):
     }
     assert resp_client.get(API, query_string={**params, 'global': 1}).status_code == 403
     assert resp_client.get(API, query_string={**params, 'type_budget': 'alternatif'}).status_code == 403
+
+
+def test_classe_8_plan_et_perimetre(db, secteurs, admin_client):
+    sid, log, autre = secteurs
+    conn = db
+    conn.executemany("INSERT INTO plan_comptable_general (compte_num, libelle) VALUES (?, ?)", [
+        ('861000', 'Mise à disposition fictive'), ('871000', 'Prestation fictive'),
+        ('890000', 'Bilan fictif'),
+    ])
+    conn.commit()
+
+    def disponibles(secteur):
+        r = admin_client.get('/api/budget-previsionnel/comptes-disponibles', query_string={'secteur_id': secteur})
+        return {c['compte_num'] for c in r.get_json()['comptes']}
+
+    assert disponibles(log) & {'861000', '871000', '890000'} == {'861000', '871000'}
+    assert not disponibles(sid) & {'861000', '871000'}
+    for secteur, compte in [(autre, '861000'), (log, '862999'), (log, '890000')]:
+        assert admin_client.post('/api/budget-previsionnel/ajouter-compte', json={
+            'secteur_id': secteur, 'annee': 2027, 'type_budget': 'initial', 'compte_num': compte,
+        }).status_code == 400
+    assert not conn.execute('SELECT 1 FROM budget_prev_saisies').fetchone()
+
+
+def test_classe_8_budget_taux_pdf_et_gel(db, secteurs, admin_client, sample_users):
+    from budget_suivi import figer, suivi, verifier_initial
+    from tests.test_budget_pdf_initial import montants
+
+    sid, log, autre = secteurs
+    db.executemany("INSERT INTO plan_comptable_general (compte_num, libelle) VALUES (?, ?)", [
+        ('861000', 'Mise à disposition fictive'), ('871000', 'Prestation fictive'),
+    ])
+    for s, compte, valeur in [(sid, '606100', 100000), (sid, '706100', 140000),
+                              (log, '606100', 25000), (log, '706100', 30000),
+                              (autre, '606100', 0)]:
+        saisie(db, s, compte, valeur)
+    db.commit()
+    assert lire(admin_client, sid)['logistique']['taux_pct'] == 20
+    scope = {'secteur_id': log, 'annee': 2027, 'type_budget': 'initial'}
+    for compte in ('861000', '871000'):
+        assert admin_client.post('/api/budget-previsionnel/ajouter-compte',
+                                 json={**scope, 'compte_num': compte}).status_code == 200
+    etat = lire(admin_client, log)
+    nature = {r['compte_num']: r['nature'] for r in etat['rows']}
+    assert (nature['861000'], nature['871000']) == ('charges', 'produits')
+    assert lire(admin_client, sid)['logistique'] == {'etat': 'logistique_incomplete'}
+    assert admin_client.post('/api/budget-previsionnel/save-lines', json={
+        **scope, 'reference_budget': etat['reference_budget'],
+        'lignes': [{'compte_num': compte, 'valeur_def': 25000} for compte in ('861000', '871000')],
+    }).status_code == 200
+    log_totaux = lire(admin_client, log)['totaux']
+    assert (log_totaux['charges_def'], log_totaux['produits_def'], log_totaux['resultat_def']) == (50000, 55000, 5000)
+    assert lire(admin_client, sid)['logistique']['charge'] == 33333.33
+    assert lire(admin_client, sid, global_mode=True)['totaux']['resultat_def'] == 45000
+    for global_mode in (0, 1):
+        pdf = admin_client.get('/api/budget-previsionnel/export-pdf',
+                               query_string={**scope, 'global': global_mode})
+        assert pdf.status_code == 200
+        valeur_budget = -1 if global_mode else -2
+        assert montants(pdf.data, '861000')[valeur_budget] == '25000.00'
+        assert montants(pdf.data, '871000')[valeur_budget] == '25000.00'
+    controle = verifier_initial(db, 2027)
+    assert not controle['blocages']
+    figer(db, 2027, controle['empreinte'], sample_users['directeur_id'], 'Recette fictive', True)
+    db.commit()
+    assert suivi(db, 2027, log)['initial'] == '5000.00'

@@ -378,8 +378,9 @@
         <div style="padding:0 1.5rem 1.5rem;">
             <p class="help-text" style="margin-top:0;">
                 Pour budgéter un compte absent du tableau (ex. compte tout neuf, jamais
-                mouvementé), choisissez-le dans le plan comptable général — charges (6x)
-                ou produits (7x). Il sera ajouté au budget <strong id="ajoutCompteContexte"></strong>
+                mouvementé), choisissez-le dans le plan comptable général : charges (6x)
+                et produits (7x). Pour Logistique, les comptes 86 (charges) et 87 (produits) sont aussi proposés.
+                Il sera ajouté au budget <strong id="ajoutCompteContexte"></strong>
                 avec un historique à zéro, et apparaîtra aussi dans le budget général.
             </p>
             <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;">
@@ -1131,17 +1132,18 @@ function closeAjoutCompte(){
     if (modal) modal.style.display = 'none';
 }
 function loadAjoutCompteOptions(){
-    fetch('/api/budget-previsionnel/comptes-disponibles')
+    const secteur = document.getElementById('secteurBudget').value;
+    fetch('/api/budget-previsionnel/comptes-disponibles?secteur_id=' + encodeURIComponent(secteur))
         .then(r => r.json())
         .then(data => {
             var sel = document.getElementById('ajoutCompteSelect');
-            if (!sel) return;
+            if (!sel || secteur !== document.getElementById('secteurBudget').value) return;
             // Ne proposer que les comptes absents du tableau affiché.
             var deja = {};
             currentRows.forEach(function(r){ deja[r.compte_num] = true; });
             var list = ((data && data.comptes) || []).filter(function(c){ return !deja[c.compte_num]; });
             if (!list.length){
-                sel.innerHTML = '<option value="">Aucun compte 6x/7x à ajouter (plan comptable vide ou comptes déjà affichés)</option>';
+                sel.innerHTML = '<option value="">Aucun compte à ajouter (plan comptable vide ou comptes déjà affichés)</option>';
                 return;
             }
             sel.innerHTML = list.map(function(c){
