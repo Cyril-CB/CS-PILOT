@@ -17,7 +17,7 @@
         "API métier renvoyant redirect, choices ou none ; résolution des salariés, secteurs et synonymes, fournisseurs et alias, actions analytiques, subventions et numéros de facture.",
         "Extraction déterministe des mois, années et périodes relatives ; intentions RH, contrats, heures, plannings, factures, budgets, bilans, trésorerie, subventions et salles.",
         "Palette commune aux pages de navigation et aux résultats métier : accents, pluriels, proximité orthographique, expressions précises, classement et déduplication sans fusionner les homonymes.",
-        "Dans l’espace de travail, le champ et les suggestions restent au premier plan ; seules les autres zones sont estompées.",
+        "Dans l’espace de travail, le champ et les suggestions restent au premier plan, même pendant le fondu d’entrée. Le voile assombrit les autres zones sans flou.",
         "Solution de repli « Voir tout l'espace » systématiquement en dernier.",
         "Journalisation des recherches métier exécutées et des recherches sans résultat explicitement abandonnées ; masquage des noms/prénoms de salariés dans termes et libellés.",
         "Proposer une amélioration après une recherche vaine ou des résultats insatisfaisants, dans la palette et la recherche classique ; reprise explicite de la recherche vers un formulaire authentifié.",
