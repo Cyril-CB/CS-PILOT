@@ -1,0 +1,101 @@
+{% extends 'base.html' %}
+{% block title %}Veille du centre — CS-PILOT{% endblock %}
+{% macro securite() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+{% block content %}
+{% include 'espaces/_style.html' %}
+<header class="esp-entete">
+    <div><p class="esp-surtitre">Actualités et financements · {{ commune or 'Commune non renseignée' }}</p>
+    <h1>Veille du centre</h1>
+    <p>{% if not etat.active %}Veille suspendue{% elif etat.demande %}Collecte programmée{% elif etat.debut and not etat.fin %}Collecte en cours{% else %}Collecte quotidienne à 3 h{% endif %}
+    {% if etat.fin %} · Dernière analyse le {{ etat.fin[8:10] }}/{{ etat.fin[5:7] }}/{{ etat.fin[:4] }} à {{ etat.fin[11:16] }} · {{ etat.bilan }}{% endif %}</p></div>
+    <div class="esp-actions">
+        {% if gestion %}<a class="btn btn-secondary" href="#sources">Gérer les sources</a>{% endif %}
+        <a class="btn btn-primary" href="{{ url_for('espaces_bp.bibliotheque') }}">Bibliothèque</a>
+    </div>
+</header>
+<form class="section esp-actions" method="get">
+    <div class="form-group" style="margin:0"><label for="theme">Sélection</label>
+    <select name="theme" id="theme">
+    {% for cle, nom in [('secteur','Mon secteur'), ('tout','Tous les thèmes')] %}
+        <option value="{{ cle }}" {% if filtre == cle %}selected{% endif %}>{{ nom }}</option>
+    {% endfor %}
+    {% for nom in themes %}<option {% if filtre == nom %}selected{% endif %}>{{ nom }}</option>{% endfor %}
+    </select></div>
+    {% if commune %}<label><input type="checkbox" name="local" value="1" {% if local %}checked{% endif %}> {{ commune }} uniquement</label>{% endif %}
+    <button class="btn btn-secondary btn-sm" type="submit">Filtrer</button>
+    <span class="esp-note">{{ total }} résultat{{ 's' if total > 1 }}</span>
+</form>
+<div class="esp-cartes">
+{% for a in articles %}
+<article id="article-{{ a.id }}" class="section esp-carte">
+    <span class="esp-tag">{% if a.local %}{{ commune }} · {% endif %}{{ a.themes|join(' · ') }}</span>
+    <h2>{{ a.titre }}</h2>
+    <small>{{ a.source }} · Repéré le {{ a.collecte[8:10] }}/{{ a.collecte[5:7] }}/{{ a.collecte[:4] }}</small>
+    {% if a.resume %}<p><strong>Résumé IA à vérifier</strong> · {{ a.resume }}</p>
+    {% elif a.extrait %}<p>{{ a.extrait|truncate(360) }}</p>{% endif %}
+    <div class="esp-actions">
+        <a class="btn btn-secondary btn-sm" rel="noopener noreferrer" target="_blank" href="{{ a.url }}">Consulter la source</a>
+        {% if a.empreinte %}<a class="btn btn-primary btn-sm" href="{{ url_for('veille_bp.pdf', empreinte=a.empreinte) }}">Télécharger le PDF</a>{% endif %}
+    </div>
+</article>
+{% else %}
+<section class="section esp-carte">
+    <h2>Aucune publication pour cette sélection</h2>
+    <p>{% if not etat.active %}La direction ou la comptabilité peut activer la veille dans les réglages des sources.
+    {% else %}Élargissez les filtres ou revenez après la prochaine collecte.{% endif %}</p>
+</section>
+{% endfor %}
+</div>
+{% if pages > 1 %}
+<nav class="esp-actions" aria-label="Pages de la veille">
+    {% if page > 1 %}<a class="btn btn-secondary btn-sm" href="{{ url_for('veille_bp.index', page=page-1, theme=filtre, local=local|int) }}">Précédente</a>{% endif %}
+    <span>Page {{ page }} sur {{ pages }}</span>
+    {% if page < pages %}<a class="btn btn-secondary btn-sm" href="{{ url_for('veille_bp.index', page=page+1, theme=filtre, local=local|int) }}">Suivante</a>{% endif %}
+</nav>
+{% endif %}
+{% if gestion %}
+<section class="section" id="sources">
+    <h2>Sources et collecte</h2>
+    <p class="esp-note">La veille consulte les sources du centre à 3 h ou au redémarrage. Enregistrez avec la veille active pour lancer une collecte dans la minute.</p>
+    <form method="post" class="esp-form" action="{{ url_for('veille_bp.reglages') }}">
+        {{ securite() }}
+        <label><input type="checkbox" name="active" value="1" {% if etat.active %}checked{% endif %}> Activer la veille du centre</label>
+        <label><input type="checkbox" name="ia" value="1" {% if etat.ia %}checked{% endif %}> Résumer les nouveautés avec l’assistant</label>
+        <p class="esp-note">L’option IA transmet les titres et extraits publics au modèle configuré. Jusqu’à quatre appels facturables par collecte. Sans IA, les extraits restent disponibles.</p>
+        <button type="submit" class="btn btn-primary" name="action" value="options">Enregistrer les réglages</button>
+    </form>
+</section>
+<div class="esp-deux">
+<section class="section esp-carte">
+    <h2>Sites suivis ({{ sources|length }}/15)</h2>
+    <p class="esp-note">Autorisez uniquement les éditeurs de confiance qui permettent la conservation. Seuls les PDF du même hôte sont importés. Les contrôles ne remplacent pas un antivirus.</p>
+    {% for s in sources %}
+    <form method="post" action="{{ url_for('veille_bp.reglages') }}">
+        {{ securite() }}<input type="hidden" name="id" value="{{ s.id }}">
+        <h3>{{ s.nom }}{% if s.commune %} · {{ s.commune }}{% endif %}</h3>
+        <small>{{ s.url }}</small>
+        <p>{{ 'Import PDF autorisé' if s.confiance else 'Liens uniquement' }} · {{ s.bilan or 'En attente' }}</p>
+        <div class="esp-actions">
+            <button type="submit" class="btn btn-secondary btn-sm" name="action" value="{{ 'bloquer' if s.confiance else 'autoriser' }}">{{ 'Bloquer les PDF' if s.confiance else 'Autoriser les PDF' }}</button>
+            <button type="submit" class="btn btn-secondary btn-sm" name="action" value="retirer">Retirer la source</button>
+        </div>
+    </form>
+    {% endfor %}
+</section>
+<section class="section esp-carte">
+    <h2>Ajouter une source</h2>
+    <form method="post" class="esp-form form-group" action="{{ url_for('veille_bp.reglages') }}">
+        {{ securite() }}
+        <label for="nom">Organisme</label><input type="text" id="nom" name="nom" maxlength="80" required>
+        <label for="url">Page publique ou flux RSS / Atom</label><input id="url" type="text" inputmode="url" name="url" placeholder="https://" maxlength="1024" required>
+        <label for="commune">Commune concernée (facultatif)</label><input type="text" id="commune" name="commune" maxlength="100" placeholder="{{ commune }}">
+        <p class="esp-note">Laissez vide pour les sources nationales ou départementales. Une source communale est consultée si la commune correspond à la fiche du centre.</p>
+        <div class="esp-actions">
+            <button type="submit" class="btn btn-primary" name="action" value="ajouter">Ajouter la source</button>
+            <a class="btn btn-secondary btn-sm" href="{{ url_for('identite_centre_bp.fiche') }}">Fiche du centre</a>
+        </div>
+    </form>
+</section>
+</div>
+{% endif %}
+{% endblock %}

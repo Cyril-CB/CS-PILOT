@@ -136,6 +136,9 @@ navigateur.
 
 ## Bibliothèque commune
 
+La [veille du centre](veille.md) peut aussi enrichir une section PDF distincte
+et proposer trois titres dans une brique de l’accueil.
+
 Direction et comptabilité ajoutent et modifient les documents ; les utilisateurs
 de l’assistant les lisent. Catégories libres sur quatre niveaux maximum, titre,
 résumé, référence de la source et version/date. Import `.md` UTF-8 de 60 Ko

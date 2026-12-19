@@ -358,6 +358,7 @@ from blueprints.stagiaires import stagiaires_bp
 from blueprints.formations import formations_bp
 from blueprints.accueil import accueil_bp
 from blueprints.espaces import espaces_bp
+from blueprints.veille import veille_bp
 from blueprints.espace import espace_bp
 
 app.register_blueprint(auth)
@@ -426,6 +427,7 @@ app.register_blueprint(identite_centre_bp)
 app.register_blueprint(stagiaires_bp)
 app.register_blueprint(formations_bp)
 app.register_blueprint(espaces_bp)
+app.register_blueprint(veille_bp)
 app.register_blueprint(espace_bp)
 
 
@@ -713,6 +715,11 @@ def inject_interface_flux():
         from contextlib import closing
         with closing(get_db()) as conn:
             contexte['ui_assistant_autorise'] = bool(session.get('user_id') and acces_autorise(conn, session))
+            if contexte['ui_assistant_autorise'] and request.endpoint in (
+                    'accueil_bp.accueil', 'dashboard_bp.dashboard', 'dashboard_direction_bp.dashboard_direction',
+                    'dashboard_responsable_bp.dashboard_responsable', 'dashboard_comptable_bp.dashboard_comptable'):
+                from veille import apercu
+                contexte['veille_accueil'] = apercu(conn, session)
         if contexte.get('ui_flux'):
             contexte['flux_infos'] = interface_flux.flux_infos_page()
         return contexte
@@ -835,6 +842,8 @@ if __name__ == '__main__':
     from formations_suivi import demarrer_rappels
     from rappels_fin_cdd import demarrer_rappels_fin_cdd
     if not debug or os.environ.get('WERKZEUG_RUN_MAIN') == 'true':
+        from veille import demarrer_veille
+        demarrer_veille(app)
         demarrer_rappels(app)
         demarrer_rappels_fin_cdd(app)
     if debug:

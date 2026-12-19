@@ -130,7 +130,8 @@
         "Messages de la direction accessibles dans RH & Paie aux profils directeur/comptable uniquement, comme dans le menu classique.",
         "Analyse ALSH accessible au responsable rattaché au secteur Enfance, dans le menu classique, la carte et la barre intelligente ; autres secteurs exclus. Lecture et saisie NOÉ seulement, configuration masquée et refusée côté serveur.",
         "Bibliothèque, assistant et projets dans la carte filtrée ; option espace_vivant_actif remplaçant Flux pour sa cohorte exacte, autres comptes et téléphones classiques.",
-        "Formations dans Mon espace hors prestataires. La mission suivi_formations rend un salarié éligible au flux classique."
+        "Formations dans Mon espace hors prestataires. La mission suivi_formations rend un salarié éligible au flux classique.",
+        "Accès à la veille du centre avec les droits de lecture de la bibliothèque."
       ],
       "entry_points": [
         "accueil_bp.api_basculer"
@@ -211,7 +212,8 @@
         "interface.espace_vivant",
         "interface.bibliotheque_documentaire",
         "association.projets_partages",
-        "rh.formations"
+        "rh.formations",
+        "interface.veille"
       ],
       "limitations": [
         "Les bandeaux sont définis uniquement pour les endpoints présents dans flux_infos.CONSTRUCTEURS ; une erreur de lecture produit un flux vide pour préserver la page."
@@ -235,7 +237,8 @@
         "Bouton « Pourquoi ? » des cartes : déroulé explicatif des étapes, rôles, étape courante et conséquences de l'attente, adapté au circuit de la demande.",
         "Annonces de stagiaires acquittables individuellement avec « J’ai lu », y compris la carte groupée : choix personnel persistant, sans effacer les fiches ni masquer les annonces des collègues.",
         "Besoins de fournitures et d’entretien adressés au seul responsable de chaque site/module ; avis de réception entretien personnels sur les pages de l’application.",
-        "Quand le nouvel espace est activé pour le compte, /accueil redirige vers /espace ; les constructeurs des priorités restent partagés."
+        "Quand le nouvel espace est activé pour le compte, /accueil redirige vers /espace ; les constructeurs des priorités restent partagés.",
+        "Veille du centre activée et autorisée, jusqu’à trois publications suggérées par secteur et commune."
       ],
       "entry_points": [
         "accueil_bp.accueil",
@@ -338,7 +341,8 @@
         "temps.validation_fiches",
         "association.produits_entretien",
         "administration.sites_physiques",
-        "interface.espace_vivant"
+        "interface.espace_vivant",
+        "interface.veille"
       ],
       "limitations": []
     },
@@ -1122,7 +1126,8 @@
         "Au quotidien démarre replié ; favoris visibles en liste. Choix direct d’un groupe et flèches de navigation. Jusqu’à trois liens mis en avant ; les autres se déplient sur demande. Un groupe à un seul lien affiche directement ce lien. La rotation attend la fin de la navigation clavier ou de la consultation des autres liens.",
         "Favoris explicites et fréquence personnelle sur trente jours inclusifs, dédoublonnage des visites à dix minutes. Un favori appris retiré peut être masqué ; reprise récente et rapprochement budget/subventions/bilans.",
         "Cadre de même origine avec pages natives, scripts et CSRF inchangés ; les accès directs et les liens de groupe de la Vue d’ensemble conservent le cadre et l’historique du module. Ouvrir à part conserve l’habillage et affiche le module seul dans un nouvel onglet, avec un repli vers la vue classique si le cadre échoue. Plein écran demandé sur clic, sortie par Échap ou par le bouton de l’en-tête.",
-        "Dépôt PDF avec commentaire et mini-dialogue via les API de l’assistant existant ; aucun appel IA pour la disposition ou la navigation."
+        "Dépôt PDF avec commentaire et mini-dialogue via les API de l’assistant existant ; aucun appel IA pour la disposition ou la navigation.",
+        "Veille du centre activée et autorisée, jusqu’à trois publications suggérées par secteur et commune."
       ],
       "entry_points": [
         "espace_bp.accueil",
@@ -1194,7 +1199,8 @@
         "interface.assistant_personnel",
         "temps.equipe_hebdomadaire",
         "association.projets_partages",
-        "interface.bibliotheque_documentaire"
+        "interface.bibliotheque_documentaire",
+        "interface.veille"
       ],
       "limitations": [
         "La grille quotidienne reprend lundi–vendredi ; message de repli le week-end.",
@@ -1204,7 +1210,7 @@
     },
     {
       "id": "interface.bibliotheque_documentaire",
-      "title": "Bibliothèque commune de textes Markdown",
+      "title": "Bibliothèque commune de textes Markdown et de PDF de veille",
       "purpose": "Organiser des références par catégorie et les sélectionner explicitement pour une question IA.",
       "example_requests": [
         "Bibliothèque commune de textes Markdown"
@@ -1213,7 +1219,8 @@
         "Création et modification direction/comptabilité ; lecture par les utilisateurs de l’assistant, dont Pilotage.",
         "Quatre niveaux de catégories, titre, résumé, source et version/date ; saisie ou import Markdown UTF-8 de 60 Ko, texte limité à 60 000 caractères, téléchargement texte.",
         "Trois documents et un projet maximum dans une question ; plafonds sans troncature réglables dans Clés API (60 000 par chapitre et 160 000 caractères sérialisés par sélection par défaut). Sources serveur C1, C2… et contrôle des révisions avant chaque phase et avant restitution.",
-        "Contenus chiffrés en SQLite ; schéma initial, migration 0092 et rechiffrement de restauration communs."
+        "Contenus chiffrés en SQLite ; schéma initial, migration 0092 et rechiffrement de restauration communs.",
+        "Les PDF publics de veille sont téléchargeables séparément des textes Markdown chiffrés. Ils ne sont pas inclus dans le contexte IA."
       ],
       "entry_points": [
         "espaces_bp.bibliotheque",
@@ -1244,13 +1251,16 @@
           "templates/assistant.html"
         ],
         "tables": [
-          "bibliotheque_documents"
+          "bibliotheque_documents",
+          "veille_pdf"
         ],
         "tests": [
-          "tests/test_espaces_travail.py"
+          "tests/test_espaces_travail.py",
+          "tests/test_veille.py"
         ],
         "docs": [
-          "docs/espace-vivant.md"
+          "docs/espace-vivant.md",
+          "docs/veille.md"
         ]
       },
       "access": {
@@ -1265,7 +1275,7 @@
         ]
       },
       "invariants": [
-        "Texte échappé, aucun HTML exécuté, aucun téléchargement d’URL par le serveur.",
+        "Texte échappé, aucun HTML exécuté. Les références Markdown ne déclenchent aucune requête réseau.",
         "Une page ancienne ne peut pas écraser une nouvelle révision ; modification pendant l’appel IA refuse le retour.",
         "Ni convention collective préchargée ni certification automatique de version juridique."
       ],
@@ -1275,11 +1285,104 @@
       "related_features": [
         "interface.assistant_personnel",
         "association.projets_partages",
-        "administration.resilience_hors_ligne"
+        "administration.resilience_hors_ligne",
+        "interface.veille"
       ],
       "limitations": [
-        "Première version limitée à 500 documents ; pas de suppression, historique éditorial, OCR ou index vectoriel.",
+        "Première version limitée à 500 documents Markdown ; pas de suppression, historique éditorial, OCR ou index vectoriel.",
         "Les textes sélectionnés sont transmis au fournisseur configuré ; la bibliothèque n’est pas chargée intégralement."
+      ]
+    },
+    {
+      "id": "interface.veille",
+      "title": "Veille du centre",
+      "purpose": "Repérer des actualités, appels à projets et ressources publiques pour une installation.",
+      "example_requests": [
+        "veille du centre",
+        "veille documentaire"
+      ],
+      "capabilities": [
+        "Collecte à partir de 3 h, rattrapage du jour et demande manuelle par enregistrement des réglages actifs.",
+        "Pages HTML et flux RSS ou Atom configurables. Classement par mots-clés, filtre communal et suggestion sectorielle sur les accueils.",
+        "Résumés optionnels avec le modèle de l’assistant. Titres et extraits publics seuls, quatre appels maximum par collecte.",
+        "Import automatique de PDF autorisés du même hôte dans une section de la bibliothèque. Vérification de l’empreinte au téléchargement."
+      ],
+      "entry_points": [
+        "veille_bp.index",
+        "veille_bp.reglages",
+        "veille_bp.pdf"
+      ],
+      "implementation": {
+        "route_files": [
+          "blueprints/veille.py",
+          "blueprints/espaces.py"
+        ],
+        "service_files": [
+          "veille.py",
+          "veille_web.py",
+          "schema_veille.py",
+          "migrations/0096_veille.py",
+          "app.py",
+          "database.py",
+          "resilience.py",
+          "navigation.py",
+          "espace_vivant.py",
+          "assistant_fournisseurs.py"
+        ],
+        "templates": [
+          "templates/veille.html",
+          "templates/_veille_accueil.html",
+          "templates/espaces/bibliotheque.html",
+          "templates/accueil_flux.html",
+          "templates/dashboard.html",
+          "templates/dashboard_direction.html",
+          "templates/dashboard_comptable.html",
+          "templates/dashboard_responsable.html",
+          "templates/base.html"
+        ],
+        "tables": [
+          "veille_etat",
+          "veille_sources",
+          "veille_articles",
+          "veille_pdf",
+          "identite_centre",
+          "secteurs"
+        ],
+        "tests": [
+          "tests/test_veille.py"
+        ],
+        "docs": [
+          "docs/veille.md"
+        ]
+      },
+      "access": {
+        "summary": "Direction et comptabilité gèrent les réglages. Lecture également ouverte aux responsables et salariés Pilotage.",
+        "scope": "Installation unique. Le filtre de secteur est une suggestion parmi les publications publiques.",
+        "conditions": [
+          "Session active et droits de la bibliothèque revérifiés côté serveur."
+        ],
+        "sources": [
+          "blueprints/veille.py",
+          "espaces_travail.py",
+          "assistant_stockage.py"
+        ]
+      },
+      "invariants": [
+        "Veille et option IA désactivées par défaut. Les sources ajoutées commencent sans import PDF.",
+        "HTTPS public, résolution contrôlée, redirections limitées au même hôte, pièces jointes bornées, sans exécution."
+      ],
+      "extension_points": [
+        "Étendre les thèmes dans veille.py et vérifier les sélections proposées par secteur."
+      ],
+      "related_features": [
+        "association.identite_centre",
+        "interface.bibliotheque_documentaire",
+        "interface.espace_vivant",
+        "interface.accueil_flux"
+      ],
+      "limitations": [
+        "Quinze sources et 500 publications consultables. Pages dynamiques et versions à URL identique non prises en charge.",
+        "Cent PDF ou 100 Mio, 5 Mio par fichier. Pas d’antivirus, de suppression individuelle ni de garantie d’actualité."
       ]
     }
   ]

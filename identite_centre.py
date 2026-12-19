@@ -41,6 +41,7 @@ def cle_libelle(libelle):
 def valider_identite(form):
     valeurs = {k: texte(form.get(k, ''), maximum, libelle) for k, maximum, libelle in (
         ('nom', 160, 'Nom du centre'), ('siren', 20, 'SIREN'),
+        ('commune', 100, 'Commune'),
         ('siret', 25, 'SIRET'), ('ape', 10, 'Code APE'),
         ('convention_collective_code', 50, 'Code de convention collective'))}
     # Les identifiants restent du texte : conserver les zéros initiaux.

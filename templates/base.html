@@ -42,6 +42,7 @@
             {% if ui_assistant_autorise %}
             <a href="{{ url_for('assistant_bp.assistant') }}" class="sidebar-link">✦ Mon assistant</a>
             <a href="{{ url_for('espaces_bp.bibliotheque') }}" class="sidebar-link">▤ Bibliothèque</a>
+            <a href="{{ url_for('veille_bp.index') }}" class="sidebar-link">◎ Veille du centre</a>
             {% endif %}
             {% if nav_carte is defined and nav_carte %}<a href="{{ url_for('espace_bp.accueil') }}" class="sidebar-link">◈ Mon espace de travail</a>{% endif %}
             {% endif %}

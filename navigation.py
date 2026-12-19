@@ -442,6 +442,9 @@ ACCES_DIRECTS = [
         'pages': [
             _page('assistant_bp.assistant', 'Mon assistant', profils=(), condition='can_access_assistant',
                   mots='assistant ia cerveau question document pdf reception', expressions=('mon assistant', 'boîte de réception')),
+            _page('veille_bp.index', 'Veille du centre', profils=(), condition='can_access_assistant',
+                  mots='veille actualites alsh creche appels projets financement subvention',
+                  expressions=('veille', 'veille du centre', 'veille documentaire')),
             _page('espaces_bp.bibliotheque', 'Bibliothèque', profils=(), condition='can_access_assistant',
                   mots='bibliotheque document source markdown convention chapitre reference',
                   expressions=('bibliothèque', 'bibliothèque documentaire')),
@@ -461,7 +464,7 @@ ACCES_DIRECTS = [
                   profils=('directeur', 'comptable', 'responsable'),
                   resume='SIREN, SIRET, APE, convention collective et documents partagés.',
                   mots='identite centre association asso siren siret ape naf legal statuts document commun convention collective idcc',
-                  expressions=('siret asso', 'siret association', 'siret du centre',
+                  expressions=('commune du centre', 'siret asso', 'siret association', 'siret du centre',
                                'fiche identité', 'fiche du centre', 'statuts association',
                                'statuts de l’association', 'code de convention collective')),
         ],
