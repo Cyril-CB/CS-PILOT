@@ -74,8 +74,10 @@ les critères d’éligibilité et les échéances sur le site d’origine.
 - Chaque source ajoutée commence en mode **Liens uniquement**. Choisir
   **Autoriser les PDF** après vérification de l’éditeur et des droits de
   conservation. Seuls les liens pertinents en .pdf sur le même hôte HTTPS
-  sont téléchargés. Au plus dix essais par passage, 5 Mio par fichier et un
-  plafond de 100 PDF ou 100 Mio pour la bibliothèque de veille. Une fois la
+  sont téléchargés. Toutes les sources partagent dix essais par passage.
+  Les PDF jamais essayés passent en premier, puis les échecs les plus anciens.
+  Chaque URL est essayée une seule fois par passage. Limite de 5 Mio par fichier et
+  de 100 PDF ou 100 Mio pour la bibliothèque de veille. Une fois la
   limite atteinte, les nouveaux documents restent accessibles par leur lien.
 - Les contrôles portent sur le type MIME, des marqueurs de structure et
   certains contenus actifs. Ils ne remplacent pas un antivirus. Les PDF sont

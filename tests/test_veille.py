@@ -322,3 +322,50 @@ def test_recherche_et_inactivation(admin_client, db):
         assert reponse.json['suggestions'][0]['url'] == cible
     assert 'Explorer la veille' not in admin_client.get('/dashboard_direction').text
     assert not db.execute('SELECT active FROM veille_etat').fetchone()[0]
+
+
+def test_validation_des_libelles_dns():
+    assert veille_web.url_publique('https://CAF-01.Exemple.FR/flux') == 'https://caf-01.exemple.fr/flux'
+    limite = '.'.join(['a' * 63] * 3 + ['b' * 58, 'fr'])
+    assert len(limite) == 253
+    assert veille_web.url_publique('https://' + limite) == 'https://' + limite
+    for hote in ('0.' * 400 + 'fr', 'a.' + limite, 'a' * 64 + '.fr',
+                 'a..fr', '-a.fr', 'a-.fr', 'a_b.fr', 'a.f', 'a.42', 'a.fr.'):
+        with pytest.raises(ValueError):
+            veille_web.url_publique('https://' + hote)
+
+
+def test_pdf_en_echec_ne_bloquent_pas_les_sources_suivantes(web, db, monkeypatch):
+    db.execute("INSERT INTO veille_sources(nom,url,confiance) VALUES ('Suite','https://suite.fr/flux',1)")
+    db.commit()
+    valide = 'https://suite.fr/guide.pdf'
+    essais = []
+
+    def publications(url):
+        if url == URL:
+            for i in range(10):
+                yield f'https://exemple.fr/{i}.pdf', 'Guide ALSH', ''
+        else:
+            yield valide, 'Guide crèche', ''
+
+    def telecharger(url):
+        essais.append(url)
+        if url != valide:
+            raise ValueError
+        return PDF
+
+    monkeypatch.setattr(veille_web, 'publications', publications)
+    monkeypatch.setattr(veille_web, 'pdf_verifie', telecharger)
+    for jour in (1, 2, 3):
+        essais.clear()
+        veille.collecter(lambda: datetime(2026, 3, jour, 3))
+        assert len(essais) == len(set(essais)) == 10
+        if jour == 2:
+            assert essais[0] == valide
+            bilans = dict(db.execute('SELECT nom, bilan FROM veille_sources'))
+            assert 'PDF importés : 1' in bilans['Suite']
+            assert 'PDF refusés : 9' in bilans['Test']
+        if jour == 3:
+            assert valide not in essais
+    assert db.execute('SELECT url FROM veille_pdf').fetchone()[0] == valide
+    assert 'PDF importés : 0' in db.execute("SELECT bilan FROM veille_sources WHERE nom='Suite'").fetchone()[0]

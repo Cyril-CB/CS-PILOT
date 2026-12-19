@@ -1305,7 +1305,8 @@
         "Collecte à partir de 3 h, rattrapage du jour et demande manuelle par enregistrement des réglages actifs.",
         "Pages HTML et flux RSS ou Atom configurables. Classement par mots-clés, filtre communal et suggestion sectorielle sur les accueils.",
         "Résumés optionnels avec le modèle de l’assistant. Titres et extraits publics seuls, quatre appels maximum par collecte.",
-        "Import automatique de PDF autorisés du même hôte dans une section de la bibliothèque. Vérification de l’empreinte au téléchargement."
+        "Import automatique de PDF autorisés du même hôte dans une section de la bibliothèque. Vérification de l’empreinte au téléchargement.",
+        "Dix essais PDF par collecte, toutes sources confondues. Priorité aux liens jamais essayés, puis aux échecs les plus anciens. Un seul essai par URL et par passage."
       ],
       "entry_points": [
         "veille_bp.index",
@@ -1369,7 +1370,7 @@
       },
       "invariants": [
         "Veille et option IA désactivées par défaut. Les sources ajoutées commencent sans import PDF.",
-        "HTTPS public, résolution contrôlée, redirections limitées au même hôte, pièces jointes bornées, sans exécution."
+        "HTTPS public, noms DNS contrôlés par libellé et limités à 253 caractères, résolution contrôlée, redirections limitées au même hôte, pièces jointes bornées, sans exécution."
       ],
       "extension_points": [
         "Étendre les thèmes dans veille.py et vérifier les sélections proposées par secteur."

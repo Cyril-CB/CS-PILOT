@@ -1,4 +1,5 @@
 """Veille du centre. Les lectures web et IA se font hors transaction d’écriture."""
+from collections import Counter
 from contextlib import closing
 from datetime import timedelta
 import hashlib
@@ -122,7 +123,7 @@ def _importer(conn, source, url, titre, date):
 
 def _traiter(conn, source, date, budget):
     if not _autorisee(conn, source):
-        return 'Hors commune ou veille suspendue.'
+        return 'Hors commune ou veille suspendue.', None
     nouveaux, fichiers = [], []
     liens = 0
     for url, titre, extrait in veille_web.publications(source['url']):
@@ -137,7 +138,7 @@ def _traiter(conn, source, date, budget):
         if (source['confiance'] and cible.hostname == urlsplit(source['url']).hostname
                 and cible.path.lower().endswith('.pdf')
                 and not (ancien and ancien['empreinte'])):
-            fichiers.append((ancien['tentative_pdf'] if ancien else None, url, titre))
+            fichiers.append((ancien['tentative_pdf'] if ancien else None, source, url, titre))
         if len(nouveaux) >= 20:
             break
 
@@ -152,32 +153,39 @@ def _traiter(conn, source, date, budget):
     with conn:
         conn.execute('BEGIN IMMEDIATE')
         if not _autorisee(conn, source):
-            return 'Collecte interrompue.'
+            return 'Collecte interrompue.', None
         for i in reversed(range(len(nouveaux))):
             url, titre, extrait, themes = nouveaux[i]
             conn.execute('''INSERT OR IGNORE INTO veille_articles
                 (url,titre,extrait,themes,resume,source,commune,collecte,empreinte)
                 VALUES (?,?,?,?,?,?,?,?,(SELECT empreinte FROM veille_pdf WHERE url=?))''',
                 (url, titre, extrait, themes, resumes.get(i), source['nom'], source['commune'], date, url))
-    imports = refus = 0
-    # Les échecs de lecture passent après les documents jamais essayés.
-    fichiers.sort(key=lambda f: f[0] or '')
-    for _, url, titre in fichiers[:budget['pdf']]:
-        if conn.execute('SELECT empreinte FROM veille_articles WHERE url=?', (url,)).fetchone()[0]:
-            continue
-        if not _autorisee(conn, source, 'pdf'):
+    if not liens:
+        return 'Aucun lien exploitable. Vérifiez la page ou le flux.', None
+    bilan = f'Liens analysés : {liens} · Nouveautés : {len(nouveaux)} · Résumés IA : {len(resumes)}'
+    return bilan, fichiers
+
+
+def _importer_pdf(conn, fichiers, date):
+    """Partager les dix essais entre toutes les sources, puis réessayer les échecs les plus anciens."""
+    imports, refus = Counter(), Counter()
+    essais = set()
+    for _, source, url, titre in sorted(fichiers, key=lambda f: f[0] or ''):
+        if len(essais) >= 10:
             break
-        budget['pdf'] -= 1
+        if url in essais or not _autorisee(conn, source, 'pdf'):
+            continue
+        article = conn.execute('SELECT empreinte FROM veille_articles WHERE url=?', (url,)).fetchone()
+        if not article or article['empreinte']:
+            continue
+        essais.add(url)
         try:
-            imports += _importer(conn, source, url, titre, date)
+            imports[source['id']] += _importer(conn, source, url, titre, date)
         except (OSError, ValueError, HTTPException):
-            refus += 1
+            refus[source['id']] += 1
             with conn:
                 conn.execute('UPDATE veille_articles SET tentative_pdf=? WHERE url=?', (date, url))
-    if not liens:
-        return 'Aucun lien exploitable. Vérifiez la page ou le flux.'
-    return (f'Liens analysés : {liens} · Nouveautés : {len(nouveaux)} · Résumés IA : {len(resumes)} · '
-            f'PDF importés : {imports} · PDF refusés : {refus}')
+    return imports, refus
 
 
 def collecter(horloge=maintenant):
@@ -199,18 +207,26 @@ def collecter(horloge=maintenant):
             conn.execute('''UPDATE veille_etat SET demande=0, debut=?, fin=NULL, bilan=NULL, jour=?''',
                          (date, jour if instant.hour >= 3 else etat['jour']))
             sources = conn.execute('SELECT * FROM veille_sources ORDER BY id').fetchall()
-        budget = {'ia': 4, 'pdf': 10}
+        budget = {'ia': 4}
+        bilans, fichiers = {}, []
         erreurs = 0
         for source in sources:
             try:
-                bilan = _traiter(conn, source, date, budget)
+                bilan, candidats = _traiter(conn, source, date, budget)
+                if candidats is not None:
+                    fichiers.extend(candidats)
             except Exception:
                 # Ne jamais journaliser de réponse externe. Isoler les pannes par source.
                 erreurs += 1
+                candidats = None
                 bilan = 'Lecture impossible. Vérifiez l’adresse HTTPS et le format.'
-            with conn:
-                conn.execute('UPDATE veille_sources SET bilan=? WHERE id=?', (bilan, source['id']))
+            bilans[source['id']] = (bilan, candidats is not None)
+        imports, refus = _importer_pdf(conn, fichiers, date)
         with conn:
+            for identifiant, (bilan, analyse) in bilans.items():
+                if analyse:
+                    bilan += f' · PDF importés : {imports[identifiant]} · PDF refusés : {refus[identifiant]}'
+                conn.execute('UPDATE veille_sources SET bilan=? WHERE id=?', (bilan, identifiant))
             # Garder plus de liens que les 500 affichés pour ne pas retraiter chaque nuit
             # les mêmes index (15 sources de 300 liens au maximum).
             conn.execute('''DELETE FROM veille_articles WHERE id NOT IN

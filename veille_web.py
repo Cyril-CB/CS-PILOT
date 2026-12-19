@@ -12,13 +12,25 @@ from xml.etree import ElementTree
 MIO = 1024 ** 2
 
 
+def _domaine_valide(hote):
+    """Contrôler chaque libellé séparément, sans motif imbriqué sur le nom entier."""
+    if not hote or len(hote) > 253 or not hote.isascii():
+        return False
+    parties = hote.split('.')
+    suffixe = parties[-1]
+    if len(parties) < 2 or not 2 <= len(suffixe) <= 63 or not suffixe.isalpha():
+        return False
+    return all(1 <= len(partie) <= 63 and partie[0].isalnum() and partie[-1].isalnum()
+               and all(c.isalnum() or c == '-' for c in partie) for partie in parties[:-1])
+
+
 def url_publique(url):
     if (not url or len(url) > 1024 or not url.isascii() or '\\' in url
             or any(ord(c) <= 32 or ord(c) == 127 for c in url)):
         raise ValueError
     p = urlsplit(url)
     if (p.scheme != 'https' or p.netloc.lower() != p.hostname
-            or not re.fullmatch(r'(?:[a-z0-9][a-z0-9-]{0,62}\.)+[a-z]{2,63}', p.hostname)
+            or not _domaine_valide(p.hostname)
             or p.hostname.endswith(('.localhost', '.local', '.internal'))):
         raise ValueError
     return p._replace(netloc=p.hostname, fragment='').geturl()
