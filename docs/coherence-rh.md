@@ -60,7 +60,17 @@ refus explicite actuel, ajouter un remplacement explicite avec restitution des
 compteurs, ou modéliser des créneaux cumulables. Cette PR ne choisit aucune
 priorité implicite entre absences. Le remplacement d’une récupération par arrêt et son annulation motivée sont désormais pris en charge, uniquement sur les jours concernés ; voir [le parcours dédié](annulation-recuperations.md).
 
+Dans **Variables de paie**, le solde de récupération affiché (hors direction)
+est calculé à la lecture sur une connexion partagée. Les journées déclarées
+conformes ne nécessitent aucune recherche de planning : elles n’ajoutent et
+ne retirent aucune heure. Les heures payées et régularisations sont toujours
+prises en compte, sans conserver de solde en cache.
+
 ## Préparation de paie
+
+La grille et l’export lisent les contrats, absences et variables par lots
+dans une même lecture SQLite, sans modifier le contenu ni la référence de
+vérification de chaque dossier.
 
 « Traité » signifie désormais : les données actuellement affichées ont été
 vérifiées. Une empreinte SHA-256 porte uniquement sur le dossier réellement

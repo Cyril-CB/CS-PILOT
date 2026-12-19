@@ -6,6 +6,7 @@ Inclut la cloture mensuelle des conges.
 """
 import json
 import calendar
+from contextlib import closing
 import logging
 from flask import (Blueprint, render_template, request, redirect,
                    url_for, session, flash)
@@ -52,6 +53,24 @@ def _variables_modifiees(ancien, nouveau):
     if (a.get('commentaire') or '') != (nouveau['commentaire'] or ''):
         return True
     return False
+
+
+def _soldes_recup_grille(salaries):
+    """Relit les soldes actuels sans rouvrir SQLite pour chaque jour travaillé."""
+    soldes = {}
+    periodes = {}
+    with closing(get_db()) as conn:
+        # Planning, périodes, heures payées et régularisations du même instant.
+        conn.execute('BEGIN')
+        for sal in salaries:
+            if sal['profil'] == 'directeur':
+                continue
+            uid = sal['id']
+            try:
+                soldes[uid] = calculer_solde_recup(uid, conn=conn, periodes_cache=periodes)
+            except Exception:
+                logger.exception("Solde recup indisponible pour user %s", uid)
+    return soldes
 
 
 @variables_paie_bp.route('/variables_paie', methods=['GET'])
@@ -107,6 +126,7 @@ def variables_paie():
     conn.close()
 
     # Construire la liste combinee : donnees du mois OU defauts
+    soldes_recup = _soldes_recup_grille(salaries)
     grille = []
     for sal in salaries:
         uid = sal['id']
@@ -137,22 +157,13 @@ def variables_paie():
         d['mutuelle'] = int(d.get('mutuelle') or 0)
         # Lignes enregistrees avant la migration 0057 : NULL = non deduit.
         d['hs_deduites_compteur'] = int(d.get('hs_deduites_compteur') or 0)
-        # Solde de recuperation actuel : aide a decider combien payer (et a
-        # solder pile un CDD qui part). Sans objet pour le directeur (forfait
-        # jours, pas de compteur d'heures).
-        solde_recup = None
-        if sal['profil'] != 'directeur':
-            try:
-                solde_recup = calculer_solde_recup(uid)
-            except Exception:
-                logger.exception("Solde recup indisponible pour user %s", uid)
         grille.append({
             'user_id': uid,
             'nom': sal['nom'],
             'prenom': sal['prenom'],
             'secteur': sal['secteur_nom'],
             'data': d,
-            'solde_recup': solde_recup,
+            'solde_recup': soldes_recup.get(uid),
             'saved': uid in donnees_mois,
         })
 

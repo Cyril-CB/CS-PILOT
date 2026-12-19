@@ -164,3 +164,34 @@ class TestPagePrepaPaie:
         ws = load_workbook(BytesIO(resp.data)).active
         noms = [ws.cell(row=r, column=2).value for r in range(2, ws.max_row + 1)]
         assert any(n and 'Martin' in n for n in noms)
+
+
+def test_grille_lit_en_lot_et_conserve_les_references(
+        app, db, comptable_client, sample_users, monkeypatch):
+    from blueprints import prepa_paie as module
+    from prepa_paie_donnees import donnees_salarie, reference
+
+    uid = sample_users['salarie_id']
+    _inserer_contrat_cdd(db, uid)
+    _inserer_contrat(db, sample_users['responsable_id'])
+    db.execute("""INSERT INTO absences
+                  (user_id,motif,date_debut,date_fin,jours_ouvres,saisi_par)
+                  VALUES(?,'Congé payé','2026-06-02','2026-06-02',1,?)""",
+               (uid, sample_users['directeur_id']))
+    db.commit()
+
+    requetes = []
+    connexion = module.get_db
+
+    def tracer():
+        conn = connexion()
+        conn.set_trace_callback(requetes.append)
+        return conn
+
+    monkeypatch.setattr(module, 'get_db', tracer)
+    r = comptable_client.get('/prepa_paie?mois=6&annee=2026')
+    assert r.status_code == 200 and 'Congé payé' in r.get_data(as_text=True)
+    assert sum(q.lstrip().upper().startswith('SELECT') for q in requetes) == 6
+    with app.app_context():
+        attendu = reference(donnees_salarie(db, uid, 6, 2026), 6, 2026, {})
+    assert attendu in r.get_data(as_text=True)
