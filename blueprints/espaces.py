@@ -58,7 +58,9 @@ def bibliotheque():
     with transaction() as conn:
         user = espaces.utilisateur(conn)
         docs = espaces.documents(conn, user)
-    return render_template('espaces/bibliotheque.html', documents=docs,
+        pdfs = conn.execute('''SELECT empreinte, titre, source, url, importe FROM veille_pdf
+                               ORDER BY importe DESC LIMIT 100''').fetchall()
+    return render_template('espaces/bibliotheque.html', documents=docs, pdfs=pdfs,
                            peut_modifier=user['profil'] in ('directeur', 'comptable'))
 
 

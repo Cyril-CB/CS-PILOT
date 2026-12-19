@@ -5,6 +5,7 @@ def creer_schema(conn):
     conn.execute('''CREATE TABLE IF NOT EXISTS identite_centre (
         id INTEGER PRIMARY KEY CHECK(id=1),
         nom TEXT NOT NULL DEFAULT '',
+        commune TEXT NOT NULL DEFAULT '',
         siren TEXT NOT NULL DEFAULT '',
         siret TEXT NOT NULL DEFAULT '',
         ape TEXT NOT NULL DEFAULT '',

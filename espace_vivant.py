@@ -176,7 +176,7 @@ def equipe_du_jour(conn, user, jour):
 
 
 IDS_BRIQUES = {'equipe','agenda','subvention','facture','demande','validation','rh','stagiaire',
-               'autres','projets','bibliotheque','paie','budget','reception'}
+               'autres','projets','veille','bibliotheque','paie','budget','reception'}
 
 
 def briques(conn, user, carte, jour):
@@ -219,6 +219,15 @@ def briques(conn, user, carte, jour):
                      'lignes':[{'titre':'Réunir les bonnes personnes', 'detail':'Documents, étapes et planning dans un espace privé.'}],
                      'lien':url_for('espaces_bp.projets'), 'action':'Découvrir les projets','score':35,'stable':False})
     pages = pages_carte(carte)
+    from veille import apercu
+    articles = apercu(conn, user)
+    if articles is not None:
+        pool.append({'id': 'veille', 'titre': 'Veille du centre', 'icone': '◎',
+                     'raison': 'Sélection pour votre secteur', 'score': 95 if articles else 30, 'stable': False,
+                     'lignes': [{'titre': a['titre'], 'detail': a['source'],
+                                 'lien': url_for('veille_bp.index', _anchor=f"article-{a['id']}")}
+                                for a in articles] or [{'titre': 'Aucune nouveauté pour le moment.', 'detail': ''}],
+                     'lien': url_for('veille_bp.index'), 'action': 'Explorer la veille'})
     decouverte = [('bibliotheque','Bibliothèque du centre','▤','espaces_bp.bibliotheque','Retrouver les textes de référence et les ajouter à vos questions.'),
                   ('paie','Préparer la paie','▦','prepa_paie_bp.prepa_paie','Contrôler les informations dans le circuit habituel.'),
                   ('budget','Budget et suivi','◴','budget_bp.budget_previsionnel','Retrouver vos budgets et leur suivi dans le module complet.'),

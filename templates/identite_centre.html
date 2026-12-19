@@ -17,7 +17,7 @@
             {{ securite() }}<input type="hidden" name="action" value="enregistrer">
             <div class="form-group"><label for="nom">Nom du centre / de l’association</label><input id="nom" name="nom" type="text" maxlength="160" value="{{ valeurs.nom }}"></div>
             <div class="identite-grille">
-                {% for cle, libelle, maximum in [('siren', 'SIREN', 20), ('siret', 'SIRET', 25), ('ape', 'Code APE / NAF', 10), ('convention_collective_code', 'Code de convention collective (IDCC)', 50)] %}
+                {% for cle, libelle, maximum in [('commune', 'Commune', 100), ('siren', 'SIREN', 20), ('siret', 'SIRET', 25), ('ape', 'Code APE / NAF', 10), ('convention_collective_code', 'Code de convention collective (IDCC)', 50)] %}
                 <div class="form-group"><label for="{{ cle }}">{{ libelle }}</label><input id="{{ cle }}" name="{{ cle }}" type="text" maxlength="{{ maximum }}" value="{{ valeurs[cle] }}"{% if cle in ('siren', 'siret') %} inputmode="numeric"{% endif %}></div>
                 {% endfor %}
             </div>
@@ -26,7 +26,7 @@
         </form>
         {% else %}
         <dl class="identite-grille">
-            {% for cle, libelle in [('nom', 'Nom du centre / de l’association'), ('siren', 'SIREN'), ('siret', 'SIRET'), ('ape', 'Code APE / NAF'), ('convention_collective_code', 'Code de convention collective (IDCC)')] %}
+            {% for cle, libelle in [('nom', 'Nom du centre / de l’association'), ('commune', 'Commune'), ('siren', 'SIREN'), ('siret', 'SIRET'), ('ape', 'Code APE / NAF'), ('convention_collective_code', 'Code de convention collective (IDCC)')] %}
             <div><dt>{{ libelle }}</dt><dd>{{ fiche[cle] or 'Non renseigné' }}</dd></div>
             {% endfor %}
         </dl>

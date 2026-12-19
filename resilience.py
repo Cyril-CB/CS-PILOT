@@ -127,6 +127,7 @@ TABLES_REQUISES = {
     '0093': ('heures_regularisations',),
     '0094': ('budget_alternatifs',),
     '0095': ('formations', 'formation_contacts', 'formation_pieces', 'formation_plafonds'),
+    '0096': ('veille_etat', 'veille_sources', 'veille_articles', 'veille_pdf'),
 }
 
 TABLES_RETIREES = {

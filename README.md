@@ -428,6 +428,13 @@ Le catalogue des modèles et les paramètres d’appel sont documentés dans
 questions sur les pages est retiré ; l’assistant RH et la pesée ALISFA restent
 accessibles dans leurs modules.
 
+### Veille du centre
+
+La [veille du centre](docs/veille.md) suit des sources publiques chaque nuit,
+propose une sélection par secteur et commune et peut classer les PDF de
+confiance dans la bibliothèque. La direction et la comptabilité activent la
+collecte et, séparément, les résumés IA.
+
 ### Assistant personnel — première version
 
 Une première version du [nouvel espace de travail](docs/espace-vivant.md) est

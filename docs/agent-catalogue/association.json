@@ -1411,15 +1411,17 @@
         "SIRET asso",
         "SIREN association",
         "statuts association",
-        "code de convention collective"
+        "code de convention collective",
+        "commune du centre"
       ],
       "capabilities": [
-        "Une fiche unique par installation : nom, SIREN, SIRET, APE/NAF et code de convention collective informatif ; saisie progressive facultative.",
+        "Une fiche unique par installation : nom, commune, SIREN, SIRET, APE/NAF et code de convention collective informatif ; saisie progressive facultative.",
         "30 champs libellé (80 caractères) et valeur texte (2000 caractères), uniques après normalisation de la casse Unicode ; création/modification/suppression sous droits ; aucun calcul.",
         "50 documents de 5 Mio maximum, un fichier par ajout ; titre, téléchargement en pièce jointe et suppression après commit ; contrôle de nom, format, taille, empreinte et chemin.",
         "Contrôle de version de fiche pour refuser l'écrasement d'une modification concurrente ; session et profil revérifiés sous transaction.",
         "Accès par la barre intelligente et Tout explorer, interfaces classique/flux et mobile.",
-        "Migration 0073 idempotente et schéma neuf commun ; tables/références couvertes par sauvegarde, restauration et protocole de mise à jour."
+        "Migration 0073 idempotente et schéma neuf commun ; tables/références couvertes par sauvegarde, restauration et protocole de mise à jour.",
+        "Commune facultative de 100 caractères pour la veille locale, ajoutée par la migration 0096."
       ],
       "entry_points": [
         "identite_centre_bp.fiche",
@@ -1440,7 +1442,9 @@
           "app.py",
           "navigation.py",
           "static/css/style.css",
-          "migrations/0073_identite_centre.py"
+          "migrations/0073_identite_centre.py",
+          "schema_veille.py",
+          "migrations/0096_veille.py"
         ],
         "templates": [
           "templates/identite_centre.html",
@@ -1456,7 +1460,8 @@
           "tests/test_identite_centre.py",
           "tests/test_propositions.py",
           "tests/test_migrations_resilience.py",
-          "tests/test_update_engine.py"
+          "tests/test_update_engine.py",
+          "tests/test_veille.py"
         ],
         "docs": [
           "docs/identite-centre.md",
@@ -1492,7 +1497,8 @@
       "related_features": [
         "association.subventions_documents",
         "administration.stockage_documents",
-        "interface.recherche"
+        "interface.recherche",
+        "interface.veille"
       ],
       "limitations": [
         "Aucune vérification auprès d'un registre officiel ni certification des identifiants ; aucun barème de paie.",

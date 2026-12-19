@@ -136,6 +136,7 @@ ALL_MIGRATION_VERSIONS = [
     ('0093', 'Régularisations de solde d’heures'),
     ('0094', 'Budget initial alternatif'),
     ('0095', 'Demandes et suivi des formations'),
+    ('0096', 'Veille du centre'),
 ]
 
 # Types de subvention par defaut (migration 0052)
@@ -2089,6 +2090,8 @@ def _initialiser_schema(conn, neuve):
     creer_schema_stagiaires_lectures(conn)
     from schema_formations import creer_schema as creer_schema_formations
     creer_schema_formations(conn)
+    from schema_veille import creer_schema as creer_schema_veille
+    creer_schema_veille(conn)
     if neuve or conn.execute("SELECT 1 FROM schema_migrations WHERE version='0094' AND statut='ok'").fetchone():
         from schema_budget_alternatif import creer_schema as creer_schema_budget_alternatif
         creer_schema_budget_alternatif(conn)
