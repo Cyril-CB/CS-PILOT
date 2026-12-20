@@ -392,3 +392,27 @@ def test_ia_sigle_hors_lot_quotidien(public, fournisseur, admin_client):
     nuit()
     assert len(fournisseur) == 1 and 'ALSH' in str(fournisseur)
     assert 'FDVA' not in str(fournisseur)
+
+
+def test_wiki_ignore_une_offre_meme_si_elle_correspond_a_un_dossier(public, db, admin_client):
+    pages, lectures = public
+    wiki = 'https://wikilleurbanne.fr/'
+    adresse = wiki + '?AteliersArtsPlastiquesToutPublic'
+    titre = 'Mission de service civique : Ateliers arts plastiques'
+    pages[wiki] = f'''<main><h1>{titre}</h1>
+                       <p>Candidatures jusqu’au 31 décembre 2026.</p>
+                       <a href="{adresse}">{titre}</a></main>'''
+    db.execute('UPDATE veille_sources SET url=?', (wiki,))
+    source = db.execute('SELECT id FROM veille_sources').fetchone()[0]
+    db.execute("INSERT INTO subventions(nom,annee_action) VALUES ('Ateliers arts plastiques',2026)")
+    sub_id = db.execute("SELECT id FROM subventions").fetchone()[0]
+    db.execute("""INSERT INTO radar_appels(source_id,cle,url,titre,extrait,ferme,cible,verifie,modification,subvention_id)
+                  VALUES (?,?,?,?,'Ateliers arts plastiques',0,1,'2026-12-19','2026-12-19',?)""",
+               (source, adresse, adresse, titre, sub_id))
+    db.commit()
+    assert titre not in admin_client.get(RADAR).text
+    nuit()
+    assert lectures == [wiki]
+    assert db.execute('SELECT count(*) FROM radar_appels').fetchone()[0] == 1
+    assert titre not in admin_client.get(RADAR).text
+    assert db.execute('SELECT id FROM subventions').fetchone()[0] == sub_id

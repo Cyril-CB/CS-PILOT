@@ -59,6 +59,14 @@ Un PDF déjà importé reste disponible dans la bibliothèque. Vérifier la cart
 Les liens génériques « Voir la fiche de contact » sont écartés automatiquement,
 y compris ceux collectés avant la mise à jour.
 
+### WikiVilleurbanne
+
+Les offres d’emploi, de stage, de bénévolat et de service civique repérées
+dans le titre sont filtrées à la collecte et à l’affichage des cartes déjà
+collectées. Le filtre vise les annonces liées à WikiVilleurbanne. Il conserve
+les guides, les formations et les appels à projets. Les dons de mobilier ou
+de matériel repérés dans le titre sont classés dans **Centres sociaux**.
+
 ## Radar des financements
 
 Ouvrir **Radar des financements** depuis **Veille du centre** ou **Subventions**.

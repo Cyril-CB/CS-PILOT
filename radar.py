@@ -8,6 +8,7 @@ from urllib.parse import urlsplit
 
 from radar_web import calendrier, normaliser
 import veille_web
+import veille_wiki
 
 VILLE = 'https://www.villeurbanne.fr/'
 METRO = 'https://www.grandlyon.com/mes-services-au-quotidien/etre-aide-en-tant-quassociation-ou-acteur-public/'
@@ -116,6 +117,8 @@ def chercher(source, blocs, liens, budget):
     base = source['url']
 
     def ajouter(cle, url, titre, texte, cible):
+        if veille_wiki.recrutement(url, titre):
+            return
         ouverture, cloture, ferme = calendrier(texte)
         contenu = (titre, texte[:2400], ouverture, cloture, ferme)
         empreinte = hashlib.sha256(json.dumps(contenu, ensure_ascii=False).encode()).hexdigest()
@@ -217,7 +220,7 @@ def selection(conn, user, jour):
             FROM radar_appels a LEFT JOIN radar_analyses r ON a.empreinte=r.empreinte
             ORDER BY a.modification DESC, a.id DESC'''):
         s = sources.get(ligne['source_id'])
-        if not s:
+        if not s or veille_wiki.recrutement(ligne['url'], ligne['titre']):
             continue
         a = dict(ligne)
         texte = a['titre'] + ' ' + a['extrait']
