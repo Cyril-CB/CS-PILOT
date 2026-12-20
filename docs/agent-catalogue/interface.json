@@ -1324,11 +1324,13 @@
         "Dix essais PDF par collecte, toutes sources confondues. Priorité aux liens jamais essayés, puis aux échecs les plus anciens. Un seul essai par URL et par passage.",
         "Sélection de six pages publiques selon le territoire, hors portails de connexion. Suivi de plusieurs appels à URL fixe et de leurs dates indicatives.",
         "Comparaison locale à chaque collecte avec les intitulés de subventions des deux dernières années d’action, année en cours incluse. Accès aux dossiers selon les affectations.",
+        "Retrait individuel des publications de veille par la direction ou la comptabilité, mémorisé par adresse et sans suppression des PDF. Les liens génériques de fiche de contact sont écartés.",
         "Direction et comptabilité peuvent relier un dossier suggéré ou en créer un avec quatre étapes depuis un appel non clôturé."
       ],
       "entry_points": [
         "veille_bp.index",
         "veille_bp.reglages",
+        "veille_bp.retirer_article",
         "veille_bp.pdf",
         "veille_bp.financements",
         "veille_bp.dossier"
@@ -1344,6 +1346,7 @@
           "veille_web.py",
           "schema_veille.py",
           "migrations/0096_veille.py",
+          "migrations/0098_retrait_veille.py",
           "app.py",
           "database.py",
           "resilience.py",

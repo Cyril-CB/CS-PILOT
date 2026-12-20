@@ -14,6 +14,7 @@ def creer_schema(conn):
         id INTEGER PRIMARY KEY AUTOINCREMENT, url TEXT NOT NULL UNIQUE,
         source TEXT NOT NULL, titre TEXT NOT NULL, extrait TEXT NOT NULL,
         resume TEXT, empreinte TEXT, tentative_pdf TEXT, themes TEXT NOT NULL, commune TEXT NOT NULL, collecte TEXT NOT NULL)''')
+    ajouter_retrait_article(conn)
     conn.execute('''CREATE TABLE IF NOT EXISTS veille_pdf (
         empreinte TEXT PRIMARY KEY, url TEXT UNIQUE NOT NULL, titre TEXT NOT NULL,
         source TEXT NOT NULL, importe TEXT NOT NULL, contenu BLOB NOT NULL)''')
@@ -25,3 +26,8 @@ def creer_schema(conn):
             ('Ministère des Solidarités', 'https://solidarites.gouv.fr/'),
             ('Fondation de France', 'https://www.fondationdefrance.org/fr/appels-a-projets'),
         ])
+
+
+def ajouter_retrait_article(conn):
+    if 'retire' not in {r[1] for r in conn.execute('PRAGMA table_info(veille_articles)')}:
+        conn.execute("ALTER TABLE veille_articles ADD COLUMN retire INTEGER NOT NULL DEFAULT 0")

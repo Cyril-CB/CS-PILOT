@@ -53,8 +53,9 @@ def selection(conn, user, filtre='secteur', local=False):
         if cibles:
             cibles.update(('Centres sociaux', 'Financements'))
     articles = []
-    for ligne in conn.execute('''SELECT * FROM veille_articles ORDER BY collecte DESC, id DESC LIMIT 500'''):
-        if veille_web.portail(ligne['url']):
+    for ligne in conn.execute('''SELECT * FROM veille_articles WHERE retire=0
+                                ORDER BY collecte DESC, id DESC LIMIT 500'''):
+        if veille_web.portail(ligne['url']) or veille_web.lien_fiche_contact(ligne['titre']):
             continue
         a = dict(ligne)
         a['themes'] = a['themes'].split('|')
@@ -115,6 +116,8 @@ def _importer(conn, source, url, titre, date):
         conn.execute('BEGIN IMMEDIATE')
         if not _autorisee(conn, source, 'pdf'):
             return 0
+        if not conn.execute('SELECT 1 FROM veille_articles WHERE url=? AND retire=0', (url,)).fetchone():
+            return 0
         nombre, total = conn.execute(
             'SELECT count(*), coalesce(sum(length(contenu)),0) FROM veille_pdf').fetchone()
         if nombre >= 100 or total + len(contenu) > 100 * veille_web.MIO:
@@ -143,7 +146,10 @@ def _traiter(conn, source, date, budget):
         themes = classer(titre + ' ' + extrait)
         if not themes:
             continue
-        ancien = conn.execute('SELECT empreinte, tentative_pdf FROM veille_articles WHERE url=?', (url,)).fetchone()
+        ancien = conn.execute('SELECT empreinte, tentative_pdf, retire FROM veille_articles WHERE url=?',
+                             (url,)).fetchone()
+        if ancien and ancien['retire']:
+            continue
         if not ancien:
             nouveaux.append((url, titre, extrait, '|'.join(themes)))
         cible = urlsplit(url)
@@ -194,7 +200,7 @@ def _importer_pdf(conn, fichiers, date):
             break
         if url in essais or not _autorisee(conn, source, 'pdf'):
             continue
-        article = conn.execute('SELECT empreinte FROM veille_articles WHERE url=?', (url,)).fetchone()
+        article = conn.execute('SELECT empreinte FROM veille_articles WHERE url=? AND retire=0', (url,)).fetchone()
         if not article or article['empreinte']:
             continue
         essais.add(url)
@@ -257,8 +263,9 @@ def collecter(horloge=maintenant):
                 conn.execute('UPDATE veille_sources SET bilan=? WHERE id=?', (bilan, identifiant))
             # Garder plus de liens que les 500 affichés pour ne pas retraiter chaque nuit
             # les mêmes index (15 sources de 300 liens au maximum).
-            conn.execute('''DELETE FROM veille_articles WHERE id NOT IN
-                            (SELECT id FROM veille_articles ORDER BY id DESC LIMIT 5000)''')
+            # Mémoriser les retraits même lorsque les anciennes cartes sont purgées.
+            conn.execute('''DELETE FROM veille_articles WHERE retire=0 AND id NOT IN
+                            (SELECT id FROM veille_articles WHERE retire=0 ORDER BY id DESC LIMIT 5000)''')
             bilan = f'Sources : {len(sources)} · Erreurs : {erreurs}'
             if budget.get('panne_ia'):
                 bilan += ' · IA indisponible, extraits conservés'

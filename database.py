@@ -138,6 +138,7 @@ ALL_MIGRATION_VERSIONS = [
     ('0095', 'Demandes et suivi des formations'),
     ('0096', 'Veille du centre'),
     ('0097', 'Radar des financements'),
+    ('0098', 'Retrait de publications de veille'),
 ]
 
 # Types de subvention par defaut (migration 0052)

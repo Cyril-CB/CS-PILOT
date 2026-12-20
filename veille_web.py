@@ -208,6 +208,11 @@ def publications(url):
     return Publications(_liens(liens, base, url), blocs)
 
 
+def lien_fiche_contact(titre):
+    """Filtrer les libellés de navigation, indépendamment de l’extrait voisin."""
+    return radar_web.normaliser(titre) in ('voir la fiche de contact', 'voir la fiche contact')
+
+
 def _liens(liens, base, url):
     vus = {base, url}
     for href, titre, extrait in liens:
@@ -223,7 +228,7 @@ def _liens(liens, base, url):
         if re.search(r'\b(?:se connecter|connexion|me connecter|mon compte|portail de depot)\b',
                      radar_web.normaliser(titre)):
             continue
-        if len(titre) < 6 or cible in vus:
+        if len(titre) < 6 or cible in vus or lien_fiche_contact(titre):
             continue
         vus.add(cible)
         extrait = ' '.join(re.sub('<[^>]*>', ' ', extrait[:5000]).split())[:900]
