@@ -1130,11 +1130,13 @@
       "purpose": "Organiser les demandes individuelles et collectives, la décision de direction et les justificatifs OPCO.",
       "example_requests": [
         "Demander une formation",
+        "Reprendre un dossier déjà accordé",
         "Suivre les pièces OPCO",
         "Régler le plafond Uniformation"
       ],
       "capabilities": [
         "Saisie individuelle ou collective, liste personnelle et tableau annuel avec historique et salariés sans demande.",
+        "Reprise manuelle individuelle ou collective avec état initial et choix indépendant des documents initiaux et de fin.",
         "Coût horaire par participant et alerte selon le plafond annuel. Courrier PDF nominatif après décision.",
         "Dépôt de PDF après accord, facture remise en main propre ou déposée, relances manuelles et contrôle des rappels de fin au démarrage puis toutes les 6 heures.",
         "Prise en charge signalée à la direction, suivi du remboursement et conservation des dossiers."
@@ -1143,6 +1145,8 @@
         "formations_bp.liste",
         "formations_bp.formulaire",
         "formations_bp.collective",
+        "formations_bp.reprise",
+        "formations_bp.reprise_collective",
         "formations_bp.plafond",
         "formations_bp.dossier",
         "formations_bp.decision",
@@ -1162,6 +1166,7 @@
           "formations_suivi.py",
           "schema_formations.py",
           "migrations/0095_formations.py",
+          "migrations/0099_reprise_formations.py",
           "blueprints/delegations.py",
           "email_service.py",
           "navigation.py",
@@ -1196,7 +1201,7 @@
       },
       "access": {
         "summary": "Salarié, responsable, comptabilité et direction. Seule la direction décide, règle le plafond et délègue. Comptabilité et direction gèrent tous les dossiers et courriers.",
-        "scope": "Demandes personnelles et collectives liées au compte. Saisie collective du responsable limitée à son secteur. Correction, pièces et OPCO des accords pour le délégataire.",
+        "scope": "Demandes personnelles et collectives liées au compte. Saisie collective du responsable limitée à son secteur. Correction, pièces et OPCO des accords pour le délégataire. La direction, la comptabilité et le délégataire peuvent reprendre un accord existant pour tout salarié actif du centre hors prestataires.",
         "conditions": [
           "Session active vérifiée, délégation relue, dépôt et téléchargement après accord pour son contact ou en gestion."
         ],
@@ -1208,6 +1213,7 @@
       },
       "invariants": [
         "Décision unique par dossier, indépendante des étapes OPCO. Ajournement réexaminable.",
+        "La reprise enregistre son auteur et un accord antérieur sans attribuer une nouvelle décision ni produire de courrier. Seuls les lots cochés sont demandés. Le dépôt volontaire reste possible et les dossiers remboursés ne sont pas relancés.",
         "Adresse e-mail facultative, limitée à 254 caractères ASCII. La partie locale et chaque composante du domaine sont vérifiées séparément.",
         "Coût global divisé par la durée et les participants, comparaison avant arrondi.",
         "Devis confirmé au nom du centre. Pièces communes pour l’organisateur et présences individuelles."

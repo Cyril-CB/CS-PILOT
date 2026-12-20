@@ -6,7 +6,7 @@
 {% endmacro %}
 {% block formation %}
 <header class="sv-header">
-    <div><p class="ft-tag">Dossier n° {{ d.id }} · {{ 'Collective' if d.collective else 'Individuelle' }}</p>
+    <div><p class="ft-tag">Dossier n° {{ d.id }} · {{ 'Collective' if d.collective else 'Individuelle' }}{% if d.reprise_par %} · Dossier repris{% endif %}</p>
         <h1>{{ d.intitule }}</h1><p class="subtitle">{{ d.organisme }} · {{ d.lieu }}</p></div>
     <div class="appro-actions">
         <a class="btn btn-secondary" href="{{ url_for('formations_bp.liste', annee=d.debut[:4]) if centre else url_for('formations_bp.liste', vue='moi') if not gestion else url_for('formations_bp.liste') }}">Toutes les formations</a>
@@ -75,8 +75,22 @@
 {% endif %}
 <section class="appro-card">
     <h2>Inscription et justificatifs</h2>
+    {% if d.reprise_par %}
+    {% if d.etat == 'remboursee' %}
+    <p>Cette formation est remboursée. Aucun justificatif supplémentaire n’est demandé.</p>
+    {% elif d.demander_inscription or d.demander_fin %}
+    <p>Documents demandés lors de la reprise
+        <strong>{{ '· Documents initiaux' if d.demander_inscription }} {{ '· Documents de fin' if d.demander_fin }}</strong>
+    </p>
+    {% else %}
+    <p>Aucun document demandé lors de la reprise.</p>
+    {% endif %}
+    <p class="appro-help">Vous pouvez aussi déposer des pièces à titre volontaire.</p>
+    {% if d.collective %}<p>La personne chargée de l’organisation gère les pièces communes. Les justificatifs de présence sont individuels.</p>{% endif %}
+    {% else %}
     {% if uid in participants|map(attribute='user_id') %}<p>Vous pouvez vous inscrire. Après signature par la direction, renvoyez la convention à l’organisme.</p>{% endif %}
     {% if d.collective %}<p>La personne qui organise la session centralise le devis, le programme, la convention et la facture. Chaque participant dépose son certificat ou ses feuilles d’émargement.</p>{% endif %}
+    {% endif %}
     <p class="appro-help">Fichiers PDF uniquement, jusqu’à 5 Mio chacun. Le devis doit impérativement être établi au nom du centre ({{ nom_centre }}).</p>
     {% for p in visibles %}
     <div class="ft-ligne">

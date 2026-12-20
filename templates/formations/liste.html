@@ -13,6 +13,7 @@
     </div>
     <div class="appro-actions">
         <a class="btn btn-primary" href="{{ url_for('formations_bp.formulaire') }}">Nouvelle demande</a>
+        {% if centre or delegue %}<a class="btn btn-secondary" href="{{ url_for('formations_bp.reprise') }}">Reprendre un dossier</a>{% endif %}
         {% if collectif %}<a class="btn btn-secondary" href="{{ url_for('formations_bp.collective') }}">Formation collective</a>{% endif %}
     </div>
 </header>
@@ -65,6 +66,7 @@
         </div></td>
         {% endif %}
         <td data-label="Formation"><div>
+            {% if f.reprise_par %}<small>Dossier repris</small>{% endif %}
             {% if f.collective %}<small>Collective · {{ f.secteur or 'Direction' }} · {{ f.effectif }} pers.</small><small>Par {{ f.auteur_prenom }} {{ f.auteur_nom }}</small>{% endif %}
             <strong>{{ f.intitule }}</strong><small>{{ f.organisme }}</small>
             <a class="btn btn-secondary btn-sm" href="{{ url_for('formations_bp.dossier', fid=f.id) }}">Dossier n° {{ f.id }}</a>
@@ -76,7 +78,7 @@
         </div></td>
         <td data-label="Logistique"><div>{{ f.lieu }}<small>{{ f.repas }} repas · {{ f.nuits ~ (' nuits' if f.nuits > 1 else ' nuit') if f.nuits else 'sans hébergement' }}</small></div></td>
         <td data-label="Décision"><div>{{ statut(f) }}
-            {% if f.etat %}<small>{{ etats[f.etat] }}</small>{% if suivi %}<small>{{ 'Prise en charge demandée le ' ~ date_fr(f.prise_en_charge_le) if f.prise_en_charge_le else 'Prise en charge à demander' }}</small>{% endif %}{% endif %}
+            {% if f.etat %}<small>{{ etats[f.etat] }}</small>{% if suivi %}<small>{{ 'Prise en charge demandée le ' ~ date_fr(f.prise_en_charge_le) if f.prise_en_charge_le else 'Prise en charge non renseignée' if f.reprise_par else 'Prise en charge à demander' }}</small>{% endif %}{% endif %}
         </div></td>
     </tr>
     {% endfor %}

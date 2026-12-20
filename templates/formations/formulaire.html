@@ -9,19 +9,63 @@
 {% endmacro %}
 {% block formation %}
 <header class="sv-header">
-    <div><h1>{{ 'Corriger la demande' if d else 'Formation collective' if collective else 'Demande de formation' }}</h1>
-    <p class="subtitle">{{ 'Les corrections conservent la décision et les pièces.' if d else 'La direction examinera votre demande.' }}</p></div>
+    <div><h1>{{ 'Reprendre un dossier' if reprise else 'Corriger la demande' if d else 'Formation collective' if collective else 'Demande de formation' }}</h1>
+    <p class="subtitle">{{ 'Saisissez une formation déjà accordée par la direction.' if reprise else 'Les corrections conservent la décision et les pièces.' if d else 'La direction examinera votre demande.' }}</p></div>
     <a class="btn btn-secondary" href="{{ url_for('formations_bp.dossier', fid=d.id) if d else url_for('formations_bp.liste') }}">Annuler</a>
 </header>
+{% if reprise %}
+<nav class="appro-tabs" aria-label="Type de dossier à reprendre">
+    {% for groupe, endpoint, libelle in [(false, 'formations_bp.reprise', 'Individuelle'), (true, 'formations_bp.reprise_collective', 'Collective')] %}
+    <a class="btn btn-sm {{ 'btn-primary' if groupe == collective else 'btn-secondary' }}" href="{{ url_for(endpoint) }}"
+       {% if groupe == collective %}aria-current="page"{% endif %}>{{ libelle }}</a>
+    {% endfor %}
+</nav>
+{% endif %}
 <form method="post" class="appro-card">
     {{ jeton(d) }}
+    {% if reprise %}
+    <h2>Dossier déjà accordé</h2>
+    <div class="appro-grid">
+        <div class="form-group">
+            <label for="salarie_id">{{ 'Responsable des pièces communes' if collective else 'Salarié concerné' }}</label>
+            <select id="salarie_id" name="salarie_id" required>
+                <option value="">Choisir un salarié</option>
+                {% for user in choix %}
+                <option value="{{ user.id }}" {% if valeurs.get('salarie_id') == user.id|string %}selected{% endif %}>{{ user.nom }} {{ user.prenom }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="etat">État actuel de la formation</label>
+            <select id="etat" name="etat" required>
+                <option value="">Choisir l’état</option>
+                {% for code, libelle in etats.items() %}<option value="{{ code }}" {% if valeurs.get('etat') == code %}selected{% endif %}>{{ libelle }}</option>{% endfor %}
+            </select>
+        </div>
+    </div>
+    <fieldset class="appro-edit">
+        <legend>Documents à demander (facultatif)</legend>
+        <div class="appro-checklist">
+            <label class="appro-check">
+                <input type="checkbox" name="demander_inscription" value="oui"{% if valeurs.get('demander_inscription') == 'oui' %} checked{% endif %}>
+                <span><strong>Documents initiaux</strong><small>Devis au nom du centre, programme détaillé et convention.</small></span>
+            </label>
+            <label class="appro-check">
+                <input type="checkbox" name="demander_fin" value="oui"{% if valeurs.get('demander_fin') == 'oui' %} checked{% endif %}>
+                <span><strong>Documents de fin</strong><small>Certificat de réalisation ou émargement, et facture à déposer ou à remettre à la comptabilité.</small></span>
+            </label>
+        </div>
+        <p class="appro-help">Cochez uniquement les documents à réclamer. Le dépôt volontaire reste possible dans tous les cas.</p>
+        <p class="appro-help">Les pièces de fin sont demandées dès le lendemain de la formation. Les dossiers remboursés ne donnent lieu à aucune relance.</p>
+    </fieldset>
+    {% endif %}
     {% if collective and not d %}
     <h2>Organisation</h2>
     <div class="form-group">
         <label for="secteur">À l’initiative de</label>
         <select id="secteur" name="secteur">
-            {% if centre %}<option value="">Direction</option>{% endif %}
-            {% for s in secteurs if centre or secteur == s.id %}
+            {% if centre or reprise %}<option value="">Direction</option>{% endif %}
+            {% for s in secteurs if centre or reprise or secteur == s.id %}
             <option value="{{ s.id }}" {% if valeurs.get('secteur') == s.id|string %}selected{% endif %}>{{ s.nom }}</option>
             {% endfor %}
         </select>
@@ -32,16 +76,16 @@
         <label class="appro-check"><input type="checkbox" name="participants" value="{{ user.id }}" {% if user.id|string in selection %}checked{% endif %}>{{ user.nom }} {{ user.prenom }}</label>
         {% endfor %}
         </div>
-        <p class="appro-help">Cochez chaque participant, y compris vous-même si vous suivez la formation. Vous gérez les pièces communes.</p>
+        <p class="appro-help">{% if reprise %}Cochez uniquement les participants. La personne désignée ci-dessus gère les pièces communes, même si elle ne participe pas.{% else %}Cochez chaque participant, y compris vous-même si vous suivez la formation. Vous gérez les pièces communes.{% endif %}</p>
     </fieldset>
-    {% elif not collective %}
+    {% elif not collective and not reprise %}
     <div class="form-group">
         <label for="email">E-mail du salarié (facultatif)</label>
         <input type="email" name="email" id="email" maxlength="254" value="{{ valeurs.email or '' }}">
         <p class="appro-help">Sans adresse, la direction remettra le courrier sur papier. Les rappels par e-mail respectent les préférences du compte.</p>
     </div>
     {% endif %}
-    <h2>Projet de formation</h2>
+    <h2>{{ 'Formation' if reprise else 'Projet de formation' }}</h2>
     <div class="appro-grid">{{ champ('intitule', 'Intitulé') }}{{ champ('organisme', 'Organisme de formation') }}</div>
     <div class="form-group"><label for="objectifs">Objectifs</label><textarea rows="3" id="objectifs" name="objectifs" maxlength="2000" required>{{ valeurs.objectifs }}</textarea></div>
     <div class="appro-grid">{{ champ('debut','Début','date') }}{{ champ('fin','Fin','date') }}{{ champ('duree','Durée en heures','number', min=0.01, step=0.01) }}{{ champ('cout','Coût global en euros','number',step=0.01) }}</div>
@@ -59,7 +103,7 @@
         {{ champ('nuits','Nombre de nuits si hébergement','number',min=1) }}
     </div>
     <div class="form-group"><label for="commentaire">Commentaire (facultatif)</label><textarea rows="3" id="commentaire" name="commentaire" maxlength="2000">{{ valeurs.commentaire }}</textarea></div>
-    <div class="appro-actions"><button type="submit" class="btn btn-primary">{{ 'Enregistrer la correction' if d else 'Transmettre à la direction' }}</button></div>
+    <div class="appro-actions"><button type="submit" class="btn btn-primary">{{ 'Enregistrer le dossier repris' if reprise else 'Enregistrer la correction' if d else 'Transmettre à la direction' }}</button></div>
 </form>
 <script>
 (() => {
