@@ -225,7 +225,8 @@ def briques(conn, user, carte, jour):
         pool.append({'id': 'veille', 'titre': 'Veille du centre', 'icone': '◎',
                      'raison': 'Sélection pour votre secteur', 'score': 95 if articles else 30, 'stable': False,
                      'lignes': [{'titre': a['titre'], 'detail': a['source'],
-                                 'lien': url_for('veille_bp.index', _anchor=f"article-{a['id']}")}
+                                 'lien': (url_for('veille_bp.financements', _anchor=f"appel-{a['id']}")
+                                          if a.get('radar') else url_for('veille_bp.index', _anchor=f"article-{a['id']}"))}
                                 for a in articles] or [{'titre': 'Aucune nouveauté pour le moment.', 'detail': ''}],
                      'lien': url_for('veille_bp.index'), 'action': 'Explorer la veille'})
     decouverte = [('bibliotheque','Bibliothèque du centre','▤','espaces_bp.bibliotheque','Retrouver les textes de référence et les ajouter à vos questions.'),

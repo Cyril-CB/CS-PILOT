@@ -21,7 +21,8 @@
         "Notifier par email un nouvel assigné au dossier ou à une étape lorsque l’envoi et le consentement le permettent.",
         "Créer, renommer, colorer et supprimer les types ; endpoint distinct de création du référentiel subventions_analytiques.",
         "La réception de conventions/notifications peut créer une subvention sous _A classer, après résolution de l’année et des ambiguïtés, avec zéro à deux assignés et échéances justifiées ; les champs existants ne sont pas édités.",
-        "Rattacher un dossier à une ligne ou à une part de compte de produits d’un exercice figé, ou à une recette imprévue. La décision et le montant accordé révisent le suivi."
+        "Rattacher un dossier à une ligne ou à une part de compte de produits d’un exercice figé, ou à une recette imprévue. La décision et le montant accordé révisent le suivi.",
+        "Le radar de veille suggère les dossiers N et N−1 et permet à la direction et à la comptabilité de lier ou préparer un dossier depuis un appel."
       ],
       "entry_points": [
         "subventions_bp.gestion_subventions",
@@ -39,18 +40,21 @@
       ],
       "implementation": {
         "route_files": [
-          "blueprints/subventions.py"
+          "blueprints/subventions.py",
+          "blueprints/veille.py"
         ],
         "service_files": [
           "email_service.py",
           "utils.py",
           "assistant_documents_metier.py",
           "assistant_reception.py",
-          "budget_suivi_sources.py"
+          "budget_suivi_sources.py",
+          "radar.py"
         ],
         "templates": [
           "templates/subventions.html",
-          "templates/budget_subvention.html"
+          "templates/budget_subvention.html",
+          "templates/radar.html"
         ],
         "tables": [
           "subventions",
@@ -60,16 +64,19 @@
           "users",
           "benevoles",
           "comptabilite_actions",
-          "budget_suivi_subventions"
+          "budget_suivi_subventions",
+          "radar_appels"
         ],
         "tests": [
           "tests/test_subventions.py",
           "tests/test_assistant_reception.py",
-          "tests/test_budget_suivi_sources.py"
+          "tests/test_budget_suivi_sources.py",
+          "tests/test_radar.py"
         ],
         "docs": [
           "README.md",
-          "docs/budget-suivi.md"
+          "docs/budget-suivi.md",
+          "docs/veille.md"
         ]
       },
       "access": {
@@ -106,7 +113,8 @@
         "finances.budget_previsionnel",
         "finances.plan_analytique",
         "interface.accueil_flux",
-        "finances.budget_suivi"
+        "finances.budget_suivi",
+        "interface.veille"
       ],
       "limitations": [
         "La création d’analytique via api_ajouter_analytique alimente subventions_analytiques ; ce référentiel est distinct des actions comptabilite_actions utilisées pour le lien Budget.",
@@ -1412,7 +1420,8 @@
         "SIREN association",
         "statuts association",
         "code de convention collective",
-        "commune du centre"
+        "commune du centre",
+        "quartiers d’intervention et métropole"
       ],
       "capabilities": [
         "Une fiche unique par installation : nom, commune, SIREN, SIRET, APE/NAF et code de convention collective informatif ; saisie progressive facultative.",
@@ -1421,7 +1430,8 @@
         "Contrôle de version de fiche pour refuser l'écrasement d'une modification concurrente ; session et profil revérifiés sous transaction.",
         "Accès par la barre intelligente et Tout explorer, interfaces classique/flux et mobile.",
         "Migration 0073 idempotente et schéma neuf commun ; tables/références couvertes par sauvegarde, restauration et protocole de mise à jour.",
-        "Commune facultative de 100 caractères pour la veille locale, ajoutée par la migration 0096."
+        "Commune facultative de 100 caractères pour la veille locale, ajoutée par la migration 0096.",
+        "Département, intercommunalité et quartiers facultatifs pour le radar des financements depuis la migration 0097."
       ],
       "entry_points": [
         "identite_centre_bp.fiche",
@@ -1444,7 +1454,9 @@
           "static/css/style.css",
           "migrations/0073_identite_centre.py",
           "schema_veille.py",
-          "migrations/0096_veille.py"
+          "migrations/0096_veille.py",
+          "schema_radar.py",
+          "migrations/0097_radar.py"
         ],
         "templates": [
           "templates/identite_centre.html",
@@ -1461,11 +1473,13 @@
           "tests/test_propositions.py",
           "tests/test_migrations_resilience.py",
           "tests/test_update_engine.py",
-          "tests/test_veille.py"
+          "tests/test_veille.py",
+          "tests/test_radar.py"
         ],
         "docs": [
           "docs/identite-centre.md",
-          "docs/mises-a-jour.md"
+          "docs/mises-a-jour.md",
+          "docs/veille.md"
         ]
       },
       "access": {

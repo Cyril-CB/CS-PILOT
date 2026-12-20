@@ -6,8 +6,10 @@ import ipaddress
 import re
 import socket
 import time
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import unquote, urljoin, urlsplit
 from xml.etree import ElementTree
+
+import radar_web
 
 MIO = 1024 ** 2
 
@@ -24,11 +26,26 @@ def _domaine_valide(hote):
                and all(c.isalnum() or c == '-' for c in partie) for partie in parties[:-1])
 
 
+class ConnexionRequise(ValueError):
+    """Page de connexion ou destination réservée à un compte."""
+
+
+def portail(url):
+    p = urlsplit(url)
+    return ((p.hostname or '').removeprefix('www.') in (
+                'subvention.villeurbanne.fr', 'subventions.grandlyon.com')
+            or bool(re.search(r'(?:^|/)(?:login|connexion|sign-in)(?:[/?]|$)', unquote(p.fragment).lower()))
+            or bool(set(unquote(p.path).lower().split('/')) &
+                    {'login', 'connexion', 'signin', 'sign-in', 'authentification', 'logout'}))
+
+
 def url_publique(url):
     if (not url or len(url) > 1024 or not url.isascii() or '\\' in url
             or any(ord(c) <= 32 or ord(c) == 127 for c in url)):
         raise ValueError
     p = urlsplit(url)
+    if portail(url):
+        raise ConnexionRequise
     if (p.scheme != 'https' or p.netloc.lower() != p.hostname
             or not _domaine_valide(p.hostname)
             or p.hostname.endswith(('.localhost', '.local', '.internal'))):
@@ -91,6 +108,7 @@ def pdf_verifie(url):
 class _Page(HTMLParser):
     def __init__(self):
         super().__init__()
+        self.connexion = False
         self.liens = []
         self.href = ''
         self.texte = []
@@ -104,6 +122,8 @@ class _Page(HTMLParser):
             self.ignore += 1
         if self.ignore:
             return
+        if tag == 'input' and (dict(attrs).get('type') or '').lower() == 'password':
+            self.connexion = True
         if tag == 'article':
             self.article = []
         if tag == 'p':
@@ -161,15 +181,34 @@ def _flux(texte):
                     yield href, f'{titre} — {libelle}', extrait
 
 
+class Publications:
+    """Liens et rubriques issus de la même réponse HTTP."""
+
+    def __init__(self, liens, blocs):
+        self.liens = liens
+        self.blocs = blocs
+
+    def __iter__(self):
+        return iter(self.liens)
+
+
 def publications(url):
     data, base = lire(url)
     texte = data.decode('utf-8-sig', 'replace').strip()
+    blocs = None
     if re.match(r'<(?:\?xml|rss|feed|rdf:RDF)\b', texte):
         liens = _flux(texte)
     else:
         page = _Page()
         page.feed(texte)
+        if page.connexion:
+            raise ConnexionRequise
         liens = page.publications()
+        blocs = radar_web.analyser(texte)
+    return Publications(_liens(liens, base, url), blocs)
+
+
+def _liens(liens, base, url):
     vus = {base, url}
     for href, titre, extrait in liens:
         if not href or href.startswith('#'):
@@ -181,6 +220,9 @@ def publications(url):
         titre = ' '.join(titre.split())[:220]
         if urlsplit(cible).path.lower().endswith('.pdf') and (len(titre) < 6 or titre.casefold() == 'télécharger'):
             titre = urlsplit(cible).path.rsplit('/', 1)[-1][:220].replace('-', ' ').replace('_', ' ')
+        if re.search(r'\b(?:se connecter|connexion|me connecter|mon compte|portail de depot)\b',
+                     radar_web.normaliser(titre)):
+            continue
         if len(titre) < 6 or cible in vus:
             continue
         vus.add(cible)

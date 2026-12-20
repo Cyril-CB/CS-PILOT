@@ -11,13 +11,13 @@
     {% if not gestionnaire %}<p class="identite-aide">Consultation et téléchargement. La direction et la comptabilité mettent cette fiche à jour.</p>{% endif %}
     {% if erreur %}<div class="alert alert-error" role="alert">{{ erreur }} <a class="btn btn-secondary btn-sm" href="{{ url_for('identite_centre_bp.fiche') }}">Recharger la fiche</a></div>{% endif %}
     <section class="proposition-carte">
-        <h2>Informations légales</h2>
+        <h2>Informations légales et territoire</h2>
         {% if gestionnaire %}
         <form method="post" action="{{ url_for('identite_centre_bp.fiche') }}">
             {{ securite() }}<input type="hidden" name="action" value="enregistrer">
             <div class="form-group"><label for="nom">Nom du centre / de l’association</label><input id="nom" name="nom" type="text" maxlength="160" value="{{ valeurs.nom }}"></div>
             <div class="identite-grille">
-                {% for cle, libelle, maximum in [('commune', 'Commune', 100), ('siren', 'SIREN', 20), ('siret', 'SIRET', 25), ('ape', 'Code APE / NAF', 10), ('convention_collective_code', 'Code de convention collective (IDCC)', 50)] %}
+                {% for cle, libelle, maximum in [('commune', 'Commune', 100), ('departement', 'Département (nom ou numéro)', 100), ('intercommunalite', 'Métropole ou intercommunalité', 160), ('quartiers', 'Quartiers d’intervention (QPV, QPM…), séparés par des virgules', 500), ('siren', 'SIREN', 20), ('siret', 'SIRET', 25), ('ape', 'Code APE / NAF', 10), ('convention_collective_code', 'Code de convention collective (IDCC)', 50)] %}
                 <div class="form-group"><label for="{{ cle }}">{{ libelle }}</label><input id="{{ cle }}" name="{{ cle }}" type="text" maxlength="{{ maximum }}" value="{{ valeurs[cle] }}"{% if cle in ('siren', 'siret') %} inputmode="numeric"{% endif %}></div>
                 {% endfor %}
             </div>
@@ -26,7 +26,7 @@
         </form>
         {% else %}
         <dl class="identite-grille">
-            {% for cle, libelle in [('nom', 'Nom du centre / de l’association'), ('commune', 'Commune'), ('siren', 'SIREN'), ('siret', 'SIRET'), ('ape', 'Code APE / NAF'), ('convention_collective_code', 'Code de convention collective (IDCC)')] %}
+            {% for cle, libelle in [('nom', 'Nom du centre / de l’association'), ('commune', 'Commune'), ('departement', 'Département (nom ou numéro)'), ('intercommunalite', 'Métropole ou intercommunalité'), ('quartiers', 'Quartiers d’intervention (QPV, QPM…), séparés par des virgules'), ('siren', 'SIREN'), ('siret', 'SIRET'), ('ape', 'Code APE / NAF'), ('convention_collective_code', 'Code de convention collective (IDCC)')] %}
             <div><dt>{{ libelle }}</dt><dd>{{ fiche[cle] or 'Non renseigné' }}</dd></div>
             {% endfor %}
         </dl>

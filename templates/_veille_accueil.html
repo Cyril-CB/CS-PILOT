@@ -4,7 +4,7 @@
     {% for a in veille_accueil %}
     <p style="margin-bottom:.75rem">
         {% if a.local %}<strong>Local · </strong>{% endif %}
-        <a style="color:inherit" href="{{ url_for('veille_bp.index', _anchor='article-' ~ a.id) }}">{{ a.titre }}</a>
+        <a style="color:inherit" href="{{ url_for('veille_bp.financements', _anchor='appel-' ~ a.id) if a.radar else url_for('veille_bp.index', _anchor='article-' ~ a.id) }}">{{ a.titre }}</a>
         <small>— {{ a.source }}</small>
     </p>
     {% else %}<p>Aucune nouveauté pour votre secteur.</p>{% endfor %}

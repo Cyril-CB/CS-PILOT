@@ -40,9 +40,10 @@ def _modifier(conn, ecrits, a_supprimer):
     action = request.form.get('action')
     if action == 'enregistrer':
         valeurs = service.valider_identite(request.form)
-        conn.execute('''UPDATE identite_centre SET nom=?, commune=?, siren=?, siret=?, ape=?,
+        conn.execute('''UPDATE identite_centre SET nom=?, commune=?, departement=?, intercommunalite=?, quartiers=?, siren=?, siret=?, ape=?,
             convention_collective_code=? WHERE id=1''',
-            tuple(valeurs[k] for k in ('nom', 'commune', 'siren', 'siret', 'ape', 'convention_collective_code')))
+            tuple(valeurs[k] for k in ('nom', 'commune', 'departement', 'intercommunalite', 'quartiers',
+                                       'siren', 'siret', 'ape', 'convention_collective_code')))
     elif action in ('ajouter_champ', 'modifier_champ', 'supprimer_champ'):
         identifiant = request.form.get('champ_id', type=int)
         if action != 'ajouter_champ' and (identifiant is None or not 1 <= identifiant <= 2**63-1):

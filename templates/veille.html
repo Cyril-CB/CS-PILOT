@@ -9,6 +9,7 @@
     <p>{% if not etat.active %}Veille suspendue{% elif etat.demande %}Collecte programmée{% elif etat.debut and not etat.fin %}Collecte en cours{% else %}Collecte quotidienne à 3 h{% endif %}
     {% if etat.fin %} · Dernière analyse le {{ etat.fin[8:10] }}/{{ etat.fin[5:7] }}/{{ etat.fin[:4] }} à {{ etat.fin[11:16] }} · {{ etat.bilan }}{% endif %}</p></div>
     <div class="esp-actions">
+        <a class="btn btn-primary" href="{{ url_for('veille_bp.financements') }}">Radar des financements</a>
         {% if gestion %}<a class="btn btn-secondary" href="#sources">Gérer les sources</a>{% endif %}
         <a class="btn btn-primary" href="{{ url_for('espaces_bp.bibliotheque') }}">Bibliothèque</a>
     </div>
@@ -56,12 +57,21 @@
 {% if gestion %}
 <section class="section" id="sources">
     <h2>Sources et collecte</h2>
+    <p class="esp-note">Les pages publiques de Villeurbanne, de la Métropole de Lyon et de la préfecture du Rhône sont ajoutées selon la fiche du centre à l’activation ou à la prochaine collecte, dans la limite de 15 sources. Les portails de connexion sont exclus.</p>
     <p class="esp-note">La veille consulte les sources du centre à 3 h ou au redémarrage. Enregistrez avec la veille active pour lancer une collecte dans la minute.</p>
     <form method="post" class="esp-form" action="{{ url_for('veille_bp.reglages') }}">
         {{ securite() }}
         <label><input type="checkbox" name="active" value="1" {% if etat.active %}checked{% endif %}> Activer la veille du centre</label>
-        <label><input type="checkbox" name="ia" value="1" {% if etat.ia %}checked{% endif %}> Résumer les nouveautés avec l’assistant</label>
-        <p class="esp-note">L’option IA transmet les titres et extraits publics au modèle configuré. Jusqu’à quatre appels facturables par collecte. Sans IA, les extraits restent disponibles.</p>
+        <fieldset>
+            <legend>Assistance IA facultative</legend>
+            <label><input type="checkbox" name="ia_radar" value="1" {% if analyse.active %}checked{% endif %}> Analyser les appels à projets avec l’assistant</label>
+            <p class="esp-note">Chaque nuit, la veille lit les annonces sans utiliser de crédit IA. Cette option envoie au maximum une requête facturable tous les sept jours pour tout le centre. Elle regroupe les titres, extraits et dates publics de dix annonces nouvelles ou modifiées au plus.</p>
+            {% if analyse.tentative %}
+            <p class="esp-note">Dernière tentative le {{ analyse.tentative[8:10] }}/{{ analyse.tentative[5:7] }}/{{ analyse.tentative[:4] }} · {{ analyse.bilan }}{% if analyse.active and etat.active and prochaine > maintenant %}<br>Prochaine analyse possible à partir du {{ prochaine.strftime('%d/%m/%Y à %H h %M') }}{% endif %}</p>
+            {% endif %}
+            <label><input type="checkbox" name="ia" value="1" {% if etat.ia %}checked{% endif %}> Résumer les autres actualités avec l’assistant</label>
+            <p class="esp-note">Cette option distincte transmet les titres et extraits publics des nouveautés hors financements. Jusqu’à quatre requêtes IA facturables par collecte.</p>
+        </fieldset>
         <button type="submit" class="btn btn-primary" name="action" value="options">Enregistrer les réglages</button>
     </form>
 </section>
