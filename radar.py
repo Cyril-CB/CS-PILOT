@@ -120,7 +120,7 @@ def chercher(source, blocs, liens, budget):
     # Les index municipaux et préfectoraux reprennent le titre des fiches en en-tête.
     index = (INDEX_VILLE, PREF)
     if blocs and base not in index:
-        for titre, ancre, texte in blocs.sections():
+        for titre, ancre, texte in blocs.sections(lambda t: APPEL.search(normaliser(t))):
             if not texte:
                 continue
             public = APPEL.search(normaliser(titre)) or (ancre and APPEL.search(normaliser(texte)))

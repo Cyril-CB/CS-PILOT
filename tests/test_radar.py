@@ -221,3 +221,25 @@ def test_pilotage(public, auth_client, db, sample_users):
     assert 'Appel à projets – Jeunesse' in page.text
     assert 'Jeunesse 2025' not in page.text and 'Correspondance possible' not in page.text
     assert auth_client.post(RADAR + '/1/dossier').status_code == 403
+
+
+def test_page_sans_accordeon_et_sous_titres(public, db):
+    pages, _ = public
+    pages[URL] = """<main><h1>Appel à projets Jeunesse</h1>
+    <h2>Calendrier</h2><p>Dépôts jusqu’au 24 décembre 2026.</p>
+    <h1>Appel à projets Familles</h1><h2>Modalités</h2>
+    <h3>Calendrier</h3><p>Clôture le 12 janvier 2027.</p></main>"""
+    nuit()
+    appels = db.execute('SELECT titre,cloture FROM radar_appels ORDER BY id').fetchall()
+    assert [tuple(a) for a in appels] == [('Appel à projets Jeunesse', '2026-12-24'),
+                                          ('Appel à projets Familles', '2027-01-12')]
+
+
+def test_index_sans_accordeon(public, db):
+    pages, _ = public
+    pages[URL] = """<main><h1>Appels à projets</h1>
+    <h2>Appel à projets Jeunesse</h2><h3>Dates</h3>Dépôts jusqu’au 24 décembre 2026.
+    <h2>Appel à projets Familles</h2><h3>Dates</h3>Clôture le 12 janvier 2027.</main>"""
+    nuit()
+    appels = db.execute('SELECT cloture FROM radar_appels ORDER BY id').fetchall()
+    assert [a[0] for a in appels] == ['2026-12-24', '2027-01-12']

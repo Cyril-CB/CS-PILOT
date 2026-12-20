@@ -106,7 +106,7 @@ class Blocs(HTMLParser):
         if self.titre is not None:
             self.titre.append(data)
         elif self.blocs:
-            self.blocs[-1][3].append(data)
+            self.blocs[-1][-1].append(data)
         self.principal.append(data)
 
     def handle_endtag(self, tag):
@@ -116,24 +116,28 @@ class Blocs(HTMLParser):
             self.fini = True
         if self.titre is not None and tag == self.niveau:
             titre = ' '.join(' '.join(self.titre).split())[:220]
-            self.blocs.append((titre, self.ancre, self.accordeon, []))
+            self.blocs.append((titre, self.ancre, self.accordeon, self.niveau, []))
             self.titre = None
 
     def texte(self):
         return ' '.join(' '.join(self.principal).split())[:24000]
 
-    def sections(self):
+    def sections(self, annonce=None):
         accord = any(b[2] for b in self.blocs)
-        for i, (titre, ancre, accordeon, corps) in enumerate(self.blocs):
+        for i, (titre, ancre, accordeon, niveau, corps) in enumerate(self.blocs):
             if not titre or accord != accordeon:
                 continue
             parties = list(corps)
-            if accord:
-                for sous_titre, _, autre, suite in self.blocs[i + 1:]:
-                    if autre:
-                        break
-                    parties.append(sous_titre)
-                    parties.extend(suite)
+            for sous_titre, _, autre, niveau_suivant, suite in self.blocs[i + 1:]:
+                # Les accordéons peuvent contenir des h2 de même niveau que leur titre.
+                # Sur une page ordinaire, h1 englobe h2 et h3, et h2 englobe h3.
+                if autre or (not accord and niveau_suivant <= niveau):
+                    break
+                if not accord and annonce and annonce(sous_titre):
+                    # Un index ne doit pas hériter de la date de sa première annonce.
+                    break
+                parties.append(sous_titre)
+                parties.extend(suite)
             yield titre, ancre, ' '.join(' '.join(parties).split())[:16000]
 
 
