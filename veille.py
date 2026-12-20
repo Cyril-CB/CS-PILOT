@@ -8,12 +8,13 @@ import json
 import re
 import threading
 import time
-import unicodedata
 from urllib.parse import urlsplit
 
 import assistant_fournisseurs
+import radar
+from radar_web import normaliser
 from database import get_db
-from utils import maintenant
+from utils import aujourd_hui, maintenant
 import veille_web
 
 THEMES = {
@@ -25,11 +26,6 @@ THEMES = {
     'Financements': r'appels? a (?:des? )?projets?|subventions?|financements?|mecenat|appels? a candidatures?|aap',
     'RH et réglementation': r'alisfa|uniformation|convention collective|droit du travail|reglementation|ressources humaines|rh',
 }
-
-
-def normaliser(texte):
-    simple = unicodedata.normalize('NFKD', texte.casefold())
-    return re.sub('[^a-z0-9]+', ' ', ''.join(c for c in simple if not unicodedata.combining(c))).strip()
 
 
 def classer(texte):
@@ -57,6 +53,8 @@ def selection(conn, user, filtre='secteur', local=False):
             cibles.update(('Centres sociaux', 'Financements'))
     articles = []
     for ligne in conn.execute('''SELECT * FROM veille_articles ORDER BY collecte DESC, id DESC LIMIT 500'''):
+        if veille_web.portail(ligne['url']):
+            continue
         a = dict(ligne)
         a['themes'] = a['themes'].split('|')
         if cibles and cibles.isdisjoint(a['themes']):
@@ -74,7 +72,14 @@ def selection(conn, user, filtre='secteur', local=False):
 def apercu(conn, user):
     if not conn.execute('SELECT active FROM veille_etat').fetchone()[0]:
         return None
-    return selection(conn, user)[:3]
+    appels = radar.selection(conn, user, aujourd_hui())
+    prochaines = sorted((a for a in appels if a['etat'] in ('urgent', 'proche', 'ouvert')),
+                        key=lambda a: (a['etat'] != 'urgent', not a['similaires'], a['cloture']))[:2]
+    for a in prochaines:
+        a['radar'] = True
+        a['source'] = a['statut']
+    exclus = {a['url'] for a in appels if a['etat'] == 'clos' or a.get('radar')}
+    return (prochaines + [a for a in selection(conn, user) if a['url'] not in exclus])[:3]
 
 
 def _resumer(lot):
@@ -97,7 +102,7 @@ def _resumer(lot):
 def _autorisee(conn, source, option='active'):
     etat = conn.execute('SELECT * FROM veille_etat').fetchone()
     ligne = conn.execute('SELECT * FROM veille_sources WHERE id=?', (source['id'],)).fetchone()
-    return (etat['active'] and (option != 'ia' or etat['ia']) and ligne
+    return (etat['active'] and (option != 'ia' or etat['ia']) and ligne and radar.convenable(conn, source)
             and (not source['commune'] or normaliser(source['commune']) == normaliser(commune_centre(conn)))
             and (option != 'pdf' or ligne['confiance']))
 
@@ -122,12 +127,18 @@ def _importer(conn, source, url, titre, date):
 
 
 def _traiter(conn, source, date, budget):
+    if veille_web.portail(source['url']):
+        return 'Portail de connexion ignoré. Choisissez une page publique.', None
     if not _autorisee(conn, source):
-        return 'Hors commune ou veille suspendue.', None
+        return 'Hors territoire ou veille suspendue.', None
     nouveaux, fichiers = [], []
-    liens = 0
-    for url, titre, extrait in veille_web.publications(source['url']):
-        liens += 1
+    publications = veille_web.publications(source['url'])
+    blocs = getattr(publications, 'blocs', None)
+    liens = list(publications)
+    appels = radar.chercher(source, blocs, liens, budget)
+    for url, titre, extrait in liens:
+        if url in budget['portails']:
+            continue
         themes = classer(titre + ' ' + extrait)
         if not themes:
             continue
@@ -154,15 +165,16 @@ def _traiter(conn, source, date, budget):
         conn.execute('BEGIN IMMEDIATE')
         if not _autorisee(conn, source):
             return 'Collecte interrompue.', None
+        radar.enregistrer(conn, source, appels, date)
         for i in reversed(range(len(nouveaux))):
             url, titre, extrait, themes = nouveaux[i]
             conn.execute('''INSERT OR IGNORE INTO veille_articles
                 (url,titre,extrait,themes,resume,source,commune,collecte,empreinte)
                 VALUES (?,?,?,?,?,?,?,?,(SELECT empreinte FROM veille_pdf WHERE url=?))''',
                 (url, titre, extrait, themes, resumes.get(i), source['nom'], source['commune'], date, url))
-    if not liens:
+    if not liens and not appels:
         return 'Aucun lien exploitable. Vérifiez la page ou le flux.', None
-    bilan = f'Liens analysés : {liens} · Nouveautés : {len(nouveaux)} · Résumés IA : {len(resumes)}'
+    bilan = f'Liens analysés : {len(liens)} · Appels : {len(appels)} · Nouveautés : {len(nouveaux)} · Résumés IA : {len(resumes)}'
     return bilan, fichiers
 
 
@@ -206,8 +218,10 @@ def collecter(horloge=maintenant):
                 return
             conn.execute('''UPDATE veille_etat SET demande=0, debut=?, fin=NULL, bilan=NULL, jour=?''',
                          (date, jour if instant.hour >= 3 else etat['jour']))
+            radar.installer_sources(conn)
             sources = conn.execute('SELECT * FROM veille_sources ORDER BY id').fetchall()
-        budget = {'ia': 4}
+        budget = {'ia': 4, 'details': 20, 'portails': set(),
+                  'dossiers': radar.dossiers(conn, instant.year)}
         bilans, fichiers = {}, []
         erreurs = 0
         for source in sources:
@@ -215,6 +229,10 @@ def collecter(horloge=maintenant):
                 bilan, candidats = _traiter(conn, source, date, budget)
                 if candidats is not None:
                     fichiers.extend(candidats)
+            except veille_web.ConnexionRequise:
+                erreurs += 1
+                candidats = None
+                bilan = 'Connexion requise. Choisissez une page publique.'
             except Exception:
                 # Ne jamais journaliser de réponse externe. Isoler les pannes par source.
                 erreurs += 1

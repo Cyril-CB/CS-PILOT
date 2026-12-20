@@ -238,7 +238,8 @@
         "Annonces de stagiaires acquittables individuellement avec « J’ai lu », y compris la carte groupée : choix personnel persistant, sans effacer les fiches ni masquer les annonces des collègues.",
         "Besoins de fournitures et d’entretien adressés au seul responsable de chaque site/module ; avis de réception entretien personnels sur les pages de l’application.",
         "Quand le nouvel espace est activé pour le compte, /accueil redirige vers /espace ; les constructeurs des priorités restent partagés.",
-        "Veille du centre activée et autorisée, jusqu’à trois publications suggérées par secteur et commune."
+        "Veille du centre activée et autorisée, jusqu’à trois publications suggérées par secteur et commune.",
+        "La brique de veille présente jusqu’à deux échéances de financement avec lien vers leur annonce dans le radar."
       ],
       "entry_points": [
         "accueil_bp.accueil",
@@ -257,7 +258,9 @@
           "interface_flux.py",
           "stagiaires.py",
           "sites_acces.py",
-          "entretien.py"
+          "entretien.py",
+          "radar.py",
+          "veille.py"
         ],
         "templates": [
           "templates/accueil_flux.html",
@@ -284,7 +287,8 @@
           "sites",
           "sites_responsables_modules",
           "entretien_demandes",
-          "entretien_notifications"
+          "entretien_notifications",
+          "radar_appels"
         ],
         "tests": [
           "tests/test_interface_flux.py",
@@ -293,11 +297,13 @@
           "tests/test_circuit_fiches.py",
           "tests/test_stagiaires.py",
           "tests/test_stagiaires_lectures.py",
-          "tests/test_stagiaires_lectures_frontend.py"
+          "tests/test_stagiaires_lectures_frontend.py",
+          "tests/test_radar.py"
         ],
         "docs": [
           "docs/interface-sans-menu.md",
-          "docs/fiches-mensuelles.md"
+          "docs/fiches-mensuelles.md",
+          "docs/veille.md"
         ]
       },
       "access": {
@@ -1127,7 +1133,8 @@
         "Favoris explicites et fréquence personnelle sur trente jours inclusifs, dédoublonnage des visites à dix minutes. Un favori appris retiré peut être masqué ; reprise récente et rapprochement budget/subventions/bilans.",
         "Cadre de même origine avec pages natives, scripts et CSRF inchangés ; les accès directs et les liens de groupe de la Vue d’ensemble conservent le cadre et l’historique du module. Ouvrir à part conserve l’habillage et affiche le module seul dans un nouvel onglet, avec un repli vers la vue classique si le cadre échoue. Plein écran demandé sur clic, sortie par Échap ou par le bouton de l’en-tête.",
         "Dépôt PDF avec commentaire et mini-dialogue via les API de l’assistant existant ; aucun appel IA pour la disposition ou la navigation.",
-        "Veille du centre activée et autorisée, jusqu’à trois publications suggérées par secteur et commune."
+        "Veille du centre activée et autorisée, jusqu’à trois publications suggérées par secteur et commune.",
+        "La brique de veille présente jusqu’à deux échéances de financement avec lien vers leur annonce dans le radar."
       ],
       "entry_points": [
         "espace_bp.accueil",
@@ -1152,7 +1159,9 @@
           "static/js/espace_vivant.js",
           "static/js/flux.js",
           "static/js/espace_module.js",
-          "static/css/espace_vivant.css"
+          "static/css/espace_vivant.css",
+          "radar.py",
+          "veille.py"
         ],
         "templates": [
           "templates/espace/accueil.html",
@@ -1162,16 +1171,19 @@
         ],
         "tables": [
           "espace_preferences",
-          "espace_visites"
+          "espace_visites",
+          "radar_appels"
         ],
         "tests": [
           "tests/test_espace_vivant.py",
           "tests/espace_vivant_frontend_checks.cjs",
           "tests/contraste_temps_browser_checks.cjs",
-          "tests/test_interface_flux.py"
+          "tests/test_interface_flux.py",
+          "tests/test_radar.py"
         ],
         "docs": [
-          "docs/espace-vivant.md"
+          "docs/espace-vivant.md",
+          "docs/veille.md"
         ]
       },
       "access": {
@@ -1295,28 +1307,36 @@
     },
     {
       "id": "interface.veille",
-      "title": "Veille du centre",
+      "title": "Veille du centre et radar des financements",
       "purpose": "Repérer des actualités, appels à projets et ressources publiques pour une installation.",
       "example_requests": [
         "veille du centre",
-        "veille documentaire"
+        "veille documentaire",
+        "radar des financements",
+        "appels à projets et subventions N et N−1"
       ],
       "capabilities": [
         "Collecte à partir de 3 h, rattrapage du jour et demande manuelle par enregistrement des réglages actifs.",
         "Pages HTML et flux RSS ou Atom configurables. Classement par mots-clés, filtre communal et suggestion sectorielle sur les accueils.",
         "Résumés optionnels avec le modèle de l’assistant. Titres et extraits publics seuls, quatre appels maximum par collecte.",
         "Import automatique de PDF autorisés du même hôte dans une section de la bibliothèque. Vérification de l’empreinte au téléchargement.",
-        "Dix essais PDF par collecte, toutes sources confondues. Priorité aux liens jamais essayés, puis aux échecs les plus anciens. Un seul essai par URL et par passage."
+        "Dix essais PDF par collecte, toutes sources confondues. Priorité aux liens jamais essayés, puis aux échecs les plus anciens. Un seul essai par URL et par passage.",
+        "Sélection de six pages publiques selon le territoire, hors portails de connexion. Suivi de plusieurs appels à URL fixe et de leurs dates indicatives.",
+        "Comparaison locale à chaque collecte avec les intitulés de subventions des deux dernières années d’action, année en cours incluse. Accès aux dossiers selon les affectations.",
+        "Direction et comptabilité peuvent relier un dossier suggéré ou en créer un avec quatre étapes depuis un appel non clôturé."
       ],
       "entry_points": [
         "veille_bp.index",
         "veille_bp.reglages",
-        "veille_bp.pdf"
+        "veille_bp.pdf",
+        "veille_bp.financements",
+        "veille_bp.dossier"
       ],
       "implementation": {
         "route_files": [
           "blueprints/veille.py",
-          "blueprints/espaces.py"
+          "blueprints/espaces.py",
+          "blueprints/subventions.py"
         ],
         "service_files": [
           "veille.py",
@@ -1328,7 +1348,11 @@
           "resilience.py",
           "navigation.py",
           "espace_vivant.py",
-          "assistant_fournisseurs.py"
+          "assistant_fournisseurs.py",
+          "radar.py",
+          "schema_radar.py",
+          "migrations/0097_radar.py",
+          "radar_web.py"
         ],
         "templates": [
           "templates/veille.html",
@@ -1339,7 +1363,9 @@
           "templates/dashboard_direction.html",
           "templates/dashboard_comptable.html",
           "templates/dashboard_responsable.html",
-          "templates/base.html"
+          "templates/base.html",
+          "templates/radar.html",
+          "templates/subventions.html"
         ],
         "tables": [
           "veille_etat",
@@ -1347,10 +1373,16 @@
           "veille_articles",
           "veille_pdf",
           "identite_centre",
-          "secteurs"
+          "secteurs",
+          "radar_appels",
+          "radar_sources",
+          "subventions",
+          "subventions_sous_elements",
+          "subventions_types"
         ],
         "tests": [
-          "tests/test_veille.py"
+          "tests/test_veille.py",
+          "tests/test_radar.py"
         ],
         "docs": [
           "docs/veille.md"
@@ -1360,7 +1392,8 @@
         "summary": "Direction et comptabilité gèrent les réglages. Lecture également ouverte aux responsables et salariés Pilotage.",
         "scope": "Installation unique. Le filtre de secteur est une suggestion parmi les publications publiques.",
         "conditions": [
-          "Session active et droits de la bibliothèque revérifiés côté serveur."
+          "Session active et droits de la bibliothèque revérifiés côté serveur.",
+          "Les salariés Pilotage voient uniquement les annonces publiques. Les responsables voient les correspondances des dossiers qui leur sont assignés directement ou par étape."
         ],
         "sources": [
           "blueprints/veille.py",
@@ -1370,7 +1403,8 @@
       },
       "invariants": [
         "Veille et option IA désactivées par défaut. Les sources ajoutées commencent sans import PDF.",
-        "HTTPS public, noms DNS contrôlés par libellé et limités à 253 caractères, résolution contrôlée, redirections limitées au même hôte, pièces jointes bornées, sans exécution."
+        "HTTPS public, noms DNS contrôlés par libellé et limités à 253 caractères, résolution contrôlée, redirections limitées au même hôte, pièces jointes bornées, sans exécution.",
+        "Aucun intitulé interne envoyé aux sources ou à l’IA. Aucun dépôt de candidature externe."
       ],
       "extension_points": [
         "Étendre les thèmes dans veille.py et vérifier les sélections proposées par secteur."
@@ -1379,10 +1413,11 @@
         "association.identite_centre",
         "interface.bibliotheque_documentaire",
         "interface.espace_vivant",
-        "interface.accueil_flux"
+        "interface.accueil_flux",
+        "association.subventions_suivi"
       ],
       "limitations": [
-        "Quinze sources et 500 publications consultables. Pages dynamiques et versions à URL identique non prises en charge.",
+        "Quinze sources et 500 publications consultables. Pas de JavaScript. Le radar relit au plus vingt pages de détail au total. Échéances à vérifier.",
         "Cent PDF ou 100 Mio, 5 Mio par fichier. Pas d’antivirus, de suppression individuelle ni de garantie d’actualité."
       ]
     }

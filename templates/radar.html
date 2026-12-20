@@ -1,0 +1,87 @@
+{% extends 'base.html' %}
+{% block title %}Radar des financements — CS-PILOT{% endblock %}
+{% macro date_fr(d) %}{{ d[8:10] }}/{{ d[5:7] }}/{{ d[:4] }}{% endmacro %}
+{% macro securite(a) %}
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<input type="hidden" name="version" value="{{ a.modification }}">
+{% endmacro %}
+{% block content %}
+{% include 'espaces/_style.html' %}
+<header class="esp-entete">
+    <div><p class="esp-surtitre">Veille du centre</p>
+        <h1>Radar des financements</h1>
+        {% if not etat.active %}<p>Veille suspendue · Les résultats ne sont plus actualisés.</p>
+        {% elif etat.fin %}<p>Dernière collecte le {{ date_fr(etat.fin) }} · {{ etat.bilan }}</p>
+        {% else %}<p>Première analyse en attente</p>{% endif %}
+    </div>
+    <a class="btn btn-secondary" href="{{ url_for('veille_bp.index') }}">Retour à la veille</a>
+</header>
+<section class="section">
+    <p>Les dates sont repérées automatiquement. Vérifiez la date, l’heure et les conditions sur le site du financeur.</p>
+    {% if session.profil != 'salarie' %}
+    <p class="esp-note">Chaque nuit, la veille recherche des appels à partir des intitulés des subventions {{ annee }} et {{ annee-1 }}. Une ressemblance reste à confirmer.</p>
+    {% endif %}
+    <nav class="esp-actions" aria-label="Filtrer les appels">
+        {% for cle, libelle in filtres.items() if cle != 'suivis' or session.profil != 'salarie' %}
+        <a href="{{ url_for('veille_bp.financements', filtre=cle) }}" class="btn btn-sm {{ 'btn-primary' if filtre == cle else 'btn-secondary' }}" {% if filtre == cle %}aria-current="page"{% endif %}>{{ libelle }}</a>
+        {% endfor %}
+    </nav>
+</section>
+<div class="esp-cartes" style="align-items:start">
+{% for a in appels %}
+<article class="section esp-carte" id="appel-{{ a.id }}">
+    <strong class="esp-tag" {% if a.etat == 'urgent' %}style="color:var(--danger)"{% endif %}>{{ a.statut }}{% if a.local %} · Territoire du centre{% endif %}</strong>
+    <h2>{{ a.titre }}</h2>
+    <small>{{ a.source }} · Vu le {{ date_fr(a.verifie) }}</small>
+    {% if a.ouverture or a.cloture %}
+    <p>{% if a.ouverture %}Ouverture le {{ date_fr(a.ouverture) }}<br>{% endif %}
+       {% if a.cloture %}<strong>Clôture le {{ date_fr(a.cloture) }}</strong>{% endif %}
+       {% if not a.ouverture and a.etat != 'clos' %}<br>Ouverture à confirmer{% endif %}</p>
+    {% endif %}
+    {% if a.extrait %}<p>{{ a.extrait|truncate(260) }}</p>{% endif %}
+    <a class="btn btn-secondary btn-sm" href="{{ a.url }}" target="_blank" rel="noopener noreferrer">Consulter l’annonce</a>
+    {% if a.dossier %}
+    <a class="btn btn-primary btn-sm" href="{{ url_for('subventions_bp.gestion_subventions', annee=a.dossier.annee_action or 'toutes', _anchor='dossier-' ~ a.dossier.id) }}">{{ 'Dossier en préparation' if a.dossier.groupe in ('nouveau_projet','en_cours') else 'Dossier lié' }} · {{ a.dossier.nom }}</a>
+    {% else %}
+    {% for sub in a.similaires[:5] %}
+    <div>
+        <small>Correspondance possible</small>
+        <a class="btn btn-secondary btn-sm" href="{{ url_for('subventions_bp.gestion_subventions', annee=sub.annee_action, _anchor='dossier-' ~ sub.id) }}">{{ sub.annee_action }} · {{ sub.nom }}</a>
+        {% if gestion and a.etat != 'clos' %}
+        <form method="post" action="{{ url_for('veille_bp.dossier', appel_id=a.id) }}">
+            {{ securite(a) }}<button class="btn btn-secondary btn-sm" type="submit" name="existant" value="{{ sub.id }}">Relier à ce dossier</button>
+        </form>
+        {% endif %}
+    </div>
+    {% endfor %}
+    {% if gestion and a.etat != 'clos' %}
+    <details>
+        <summary>Préparer une nouvelle subvention</summary>
+        <form method="post" action="{{ url_for('veille_bp.dossier', appel_id=a.id) }}" class="esp-form form-group">
+            {{ securite(a) }}
+            <label for="nom-{{ a.id }}">Nom de la subvention</label>
+            <input id="nom-{{ a.id }}" type="text" name="nom" maxlength="220" required value="{{ a.titre }}">
+            <label for="annee-{{ a.id }}">Année de l’action</label>
+            <select id="annee-{{ a.id }}" name="annee" required>
+                <option value="">Choisir</option>
+                {% for n in range(annee, annee+3) %}<option>{{ n }}</option>{% endfor %}
+            </select>
+            <label for="type-{{ a.id }}">Financeur</label>
+            <select id="type-{{ a.id }}" name="type_id"><option value="">Sans type</option>
+                {% for t in types %}<option value="{{ t.id }}">{{ t.nom }}</option>{% endfor %}
+            </select>
+            <p class="esp-note">Crée un dossier interne et ses quatre étapes. Aucun envoi au financeur.</p>
+            <button type="submit" class="btn btn-primary">Créer le dossier</button>
+        </form>
+    </details>
+    {% endif %}
+    {% endif %}
+</article>
+{% else %}
+<section class="section esp-carte"><h2>Aucun appel pour cette sélection</h2>
+<p>Les appels apparaissent après la collecte des pages publiques et des flux du centre.</p>
+{% if gestion %}<a class="btn btn-secondary" href="{{ url_for('veille_bp.index', _anchor='sources') }}">Gérer les sources</a>{% endif %}
+</section>
+{% endfor %}
+</div>
+{% endblock %}

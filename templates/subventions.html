@@ -10,6 +10,7 @@
             <p class="subtitle">Suivi des dossiers de subventions par type</p>
         </div>
         <div class="sv-header-actions">
+            <a class="btn btn-secondary btn-sm" href="{{ url_for('veille_bp.financements') }}">Radar des financements</a>
             <label class="sv-annee-filtre">
                 <span class="sv-annee-label">Année</span>
                 <select id="sv-annee-select" class="sv-annee-select" onchange="changerAnnee(this.value)">
@@ -63,7 +64,7 @@
                     </thead>
                     <tbody>
                     {% for sub in groupe.lignes %}
-                        <tr class="sv-row" data-id="{{ sub.id }}">
+                        <tr class="sv-row" id="dossier-{{ sub.id }}" data-id="{{ sub.id }}">
                             {# ── Nom (colonne figée au défilement) ── #}
                             <td class="sv-col-name sv-cell-name sv-sticky">
                                 <span class="sv-expand-btn" onclick="toggleSubElements({{ sub.id }}, this)" title="Sous-éléments">▸</span>

@@ -9,6 +9,7 @@
     <p>{% if not etat.active %}Veille suspendue{% elif etat.demande %}Collecte programmée{% elif etat.debut and not etat.fin %}Collecte en cours{% else %}Collecte quotidienne à 3 h{% endif %}
     {% if etat.fin %} · Dernière analyse le {{ etat.fin[8:10] }}/{{ etat.fin[5:7] }}/{{ etat.fin[:4] }} à {{ etat.fin[11:16] }} · {{ etat.bilan }}{% endif %}</p></div>
     <div class="esp-actions">
+        <a class="btn btn-primary" href="{{ url_for('veille_bp.financements') }}">Radar des financements</a>
         {% if gestion %}<a class="btn btn-secondary" href="#sources">Gérer les sources</a>{% endif %}
         <a class="btn btn-primary" href="{{ url_for('espaces_bp.bibliotheque') }}">Bibliothèque</a>
     </div>
@@ -56,6 +57,7 @@
 {% if gestion %}
 <section class="section" id="sources">
     <h2>Sources et collecte</h2>
+    <p class="esp-note">Les pages publiques de Villeurbanne, de la Métropole de Lyon et de la préfecture du Rhône sont ajoutées selon la fiche du centre à l’activation ou à la prochaine collecte, dans la limite de 15 sources. Les portails de connexion sont exclus.</p>
     <p class="esp-note">La veille consulte les sources du centre à 3 h ou au redémarrage. Enregistrez avec la veille active pour lancer une collecte dans la minute.</p>
     <form method="post" class="esp-form" action="{{ url_for('veille_bp.reglages') }}">
         {{ securite() }}

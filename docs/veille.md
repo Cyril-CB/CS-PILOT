@@ -42,14 +42,78 @@ La commune de la source, lorsqu’elle est renseignée, doit correspondre à cel
 du centre. La comparaison ignore la casse, les accents et la ponctuation. Le
 filtre local retient aussi les publications qui citent la commune dans leur
 titre ou leur extrait. À jour de collecte égal, elles sont prioritaires.
-Les homonymes restent possibles. Aucune déduction automatique du département,
-de la région ou de la Caf de rattachement.
+Les homonymes restent possibles. Le filtre des actualités ne déduit ni département,
+ni région, ni Caf de rattachement.
 
 La date « Repéré le » indique la première collecte du lien. Une publication
 ancienne peut ressortir à la première analyse. Toujours vérifier l’actualité,
 les critères d’éligibilité et les échéances sur le site d’origine.
 
-## Fonctionnement et limites de la V1
+## Radar des financements
+
+Ouvrir **Radar des financements** depuis **Veille du centre** ou **Subventions**.
+La migration 0097 ajoute les tables du radar et les champs territoriaux facultatifs
+de la [fiche du centre](identite-centre.md). Elle conserve les réglages de veille.
+
+### Couverture locale
+
+La prochaine collecte active ajoute les pages publiques correspondant au territoire,
+dans la limite des places disponibles parmi les 15 sources. La commune **Villeurbanne**
+suffit pour les six pages suivantes.
+
+- Villeurbanne · [Appels à projets et candidatures](https://www.villeurbanne.fr/mon-quotidien/mon-emploi-mon-entreprise/appel-a-projets-a-candidature),
+  [Cité éducative](https://www.villeurbanne.fr/je-participe/villeurbanne-cite-educative/appel-a-projet-cite-educative)
+  et [subventions aux associations](https://www.villeurbanne.fr/demarches/associations/demander-une-subvention-pour-une-association).
+- Métropole de Lyon · [Appels à projets](https://www.grandlyon.com/mes-services-au-quotidien/etre-aide-en-tant-quassociation-ou-acteur-public/les-appels-a-projets-et-avis-de-publicite)
+  et [subventions](https://www.grandlyon.com/mes-services-au-quotidien/etre-aide-en-tant-quassociation-ou-acteur-public/faire-une-demande-de-subvention).
+- Préfecture du Rhône · [Appels à projets](https://www.rhone.gouv.fr/Actualites/Appel-a-projets).
+
+Pour les autres communes, indiquer **Métropole de Lyon** dans l’intercommunalité
+pour les pages métropolitaines et préfectorale, ou **Rhône** ou **69** dans le
+département pour la préfecture seule. Les autres territoires peuvent renseigner
+leurs propres pages. Les quartiers séparés par des virgules permettent de repérer
+les annonces qui les citent. Le marquage territorial du radar est distinct du
+filtre communal des actualités.
+
+Les ajouts automatiques commencent sans import PDF. Une source retirée ne revient
+pas automatiquement. Son retrait efface les cartes associées du radar et leurs
+liens aux dossiers, en conservant les dossiers, les articles et les PDF.
+Les deux portails de dépôt locaux, les chemins de connexion reconnus et les pages
+avec champ de mot de passe sont écartés. Remplacer les anciennes adresses de
+connexion dans **Gérer les sources** par des pages d’information publiques.
+
+### Repérer les renouvellements
+
+La recherche fonctionne à chaque collecte, normalement chaque nuit. Elle compare
+les intitulés des dossiers de l’année d’action en cours et de l’année précédente
+aux titres et extraits des pages et flux configurés. Les montants, documents,
+notes et contacts ne servent pas à cette comparaison. Aucun intitulé interne
+n’est transmis au site du financeur ni au fournisseur d’IA. Les résultats
+dépendent du vocabulaire des annonces. Les acronymes et changements de nom
+peuvent empêcher un rapprochement.
+
+Le radar peut distinguer plusieurs rubriques à la même adresse et réévalue
+leurs dates. Il examine jusqu’à 100 en-têtes et 30 liens candidats par source,
+en privilégiant les correspondances. Au plus 20 pages de détail au total sont
+relues par passage sur le même hôte, hors adresses avec paramètres. Les dates
+contenues uniquement dans les documents joints ne sont pas analysées.
+
+Deux échéances au maximum apparaissent dans la brique de veille de l’accueil.
+Le radar rappelle les délais à 30 jours et signale en priorité les 7 derniers
+jours. Une ouverture future, un calendrier incomplet, une annonce sans contrôle
+depuis plus de sept jours ou un appel clos sont signalés. Confirmer les dates,
+l’heure limite et l’éligibilité sur la page du financeur.
+
+Le filtre **Liés à mes dossiers** inclut les ressemblances et, pour les
+gestionnaires, les liens confirmés. Un responsable voit uniquement les
+rapprochements concernant ses dossiers ou étapes. Les salariés du secteur
+Pilotage voient les annonces publiques seules. La direction et la comptabilité
+peuvent relier un dossier suggéré ou en créer un en choisissant l’année de
+l’action et éventuellement le financeur. Le dossier débute au statut
+**Nouveau projet** avec les quatre étapes habituelles. Il n’y a aucun dépôt
+automatique sur un site externe.
+
+## Fonctionnement et limites
 
 - Le serveur lancé par CS-PILOT contrôle chaque minute si une collecte est due,
   à partir de 3 h dans le fuseau applicatif (Europe/Paris par défaut). Un
@@ -60,9 +124,9 @@ les critères d’éligibilité et les échéances sur le site d’origine.
   publications par source et par passage. Le classement repose sur les mots
   du titre et de l’extrait. La page affiche les 500 dernières publications,
   par groupes de 20. Les 5 000 dernières entrées restent en base pour
-  dédoublonner les liens. Une mise à jour à URL identique n’est pas détectée.
-- La veille lit les liens présents dans la page ou le flux configuré. Elle ne
-  parcourt pas les sous-pages et n’exécute pas de JavaScript. Les pages
+  dédoublonner les liens. Seul le radar suit les changements à URL identique.
+- La veille lit les liens présents dans la page ou le flux configuré. Elle
+  n’exécute pas de JavaScript. Le radar seul consulte les pages de détail. Les pages
   nécessitant une connexion ou une redirection vers un autre hôte ne sont
   pas prises en charge. En cas d’échec, vérifier l’adresse finale ou choisir
   un flux. Chaque source est traitée indépendamment.

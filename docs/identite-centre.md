@@ -5,7 +5,8 @@ Dans la barre intelligente, chercher **SIRET asso**, **SIREN association**,
 aussi disponible dans Tout explorer et le menu classique, accès **Identité du centre**, et à
 `/centre/identite` en interface classique comme en flux.
 
-Une installation contient une seule fiche commune : nom du centre, commune, SIREN,
+Une installation contient une seule fiche commune : nom du centre, commune,
+département, intercommunalité, quartiers d’intervention, SIREN,
 SIRET, code APE/NAF et code de convention collective (IDCC). Les champs sont
 facultatifs pour permettre une saisie progressive. Les espaces des identifiants
 sont retirés ; les zéros initiaux sont conservés. SIREN et SIRET comportent
@@ -39,6 +40,14 @@ version puis supprimer l’ancienne. Il n’existe pas d’historique documentai
 de corbeille dans ce module ; les sauvegardes restent le moyen de restauration.
 
 ## Données et mise à jour
+
+La migration **0097** ajoute trois champs facultatifs pour le [radar des
+financements](veille.md#radar-des-financements). Renseigner le département
+(nom ou numéro, 100 caractères), la métropole ou l’intercommunalité
+(160 caractères) et les quartiers d’intervention séparés par des virgules
+(500 caractères). Le centre peut conserver ces champs vides. La commune
+Villeurbanne suffit pour suivre la ville, la Métropole de Lyon et la préfecture
+du Rhône dès la prochaine collecte active.
 
 La migration **0096** ajoute la commune facultative (100 caractères). Elle sert
 à la sélection locale de la [veille du centre](veille.md). Les fiches existantes

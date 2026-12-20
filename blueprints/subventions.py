@@ -466,6 +466,22 @@ def budget_subvention(sub_id):
         conn.close()
 
 
+def creer_dossier(conn, nom, groupe, annee_action, type_id):
+    """Créer le dossier et ses quatre étapes dans la transaction de l’appelant."""
+    cursor = conn.execute(
+        'INSERT INTO subventions (nom, groupe, annee_action, type_id) VALUES (?, ?, ?, ?)',
+        (nom, groupe, annee_action or None, type_id)
+    )
+    sub_id = cursor.lastrowid
+
+    for i, se_nom in enumerate(DEFAULT_SOUS_ELEMENTS):
+        conn.execute(
+            'INSERT INTO subventions_sous_elements (subvention_id, nom, ordre) VALUES (?, ?, ?)',
+            (sub_id, se_nom, i)
+        )
+    return sub_id
+
+
 @subventions_bp.route('/api/subventions/ajouter', methods=['POST'])
 @login_required
 def api_ajouter_subvention():
@@ -498,18 +514,7 @@ def api_ajouter_subvention():
             if not exists:
                 type_id = None
 
-        cursor = conn.execute(
-            'INSERT INTO subventions (nom, groupe, annee_action, type_id) VALUES (?, ?, ?, ?)',
-            (nom, groupe, annee_action or None, type_id)
-        )
-        sub_id = cursor.lastrowid
-
-        for i, se_nom in enumerate(DEFAULT_SOUS_ELEMENTS):
-            conn.execute(
-                'INSERT INTO subventions_sous_elements (subvention_id, nom, ordre) VALUES (?, ?, ?)',
-                (sub_id, se_nom, i)
-            )
-
+        sub_id = creer_dossier(conn, nom, groupe, annee_action, type_id)
         conn.commit()
         return jsonify({'ok': True, 'id': sub_id})
     finally:
