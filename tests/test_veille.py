@@ -446,3 +446,65 @@ def test_migration_retrait_preserve_ancien_article(db):
         ancienne.execute('UPDATE veille_articles SET retire=1')
         migration.upgrade(ancienne)
         assert ancienne.execute('SELECT retire FROM veille_articles').fetchone()[0] == 1
+
+
+def test_wiki_filtre_recrutements_et_conserve_ressources(web, admin_client, db, monkeypatch):
+    wiki = 'https://wikilleurbanne.fr/'
+    offres = {
+        'AteliersArtsPlastiquesToutPublic': 'Mission de service civique : Ateliers arts plastiques',
+        'ServiceCivique': 'Ouvre un poste en civique',
+        'RechercheBenevole2': 'Recherche bénévole',
+        'Animation': 'Le centre recrute un animateur ALSH',
+        'Accueil': 'Recherche un·e chargé·e d’accueil en CDI',
+        'Photographe': 'Recherche photographe bénévole pour une journée jeunesse',
+        'Coordination': 'Offre de stage – coordination de projet et communication',
+        'AtelierCuisine': 'Appel à bénévoles pour un atelier jeunesse',
+    }
+    ressources = {
+        'DonDeTables': 'Don de tables en bois massif',
+        'Chaises': 'Chaises à donner',
+        'GuideCivique': 'Guide du service civique pour les associations',
+        'FormationBenevoles': 'Formation pour les bénévoles des associations',
+        'Subventions': 'Appel à projets pour la jeunesse',
+    }
+    # Reproduire les liens « Voir plus » immédiatement après chaque titre.
+    html = '<main><article><p>Actualités pour les centres sociaux et les associations</p>'
+    for page, titre in (offres | ressources).items():
+        html += f'<a href="/?{page}">{titre}</a><a href="/?{page}">Voir plus</a>'
+    html += '</article></main>'
+    db.execute('UPDATE veille_sources SET url=?, nom=?', (wiki, 'WikiVilleurbanne'))
+    db.execute("""INSERT INTO veille_articles(url, source, titre, extrait, themes, commune, collecte)
+                VALUES ('https://www.wikilleurbanne.fr/?ServiceCivique', 'WikiVilleurbanne',
+                        'Ouvre un poste en civique', '', 'Jeunesse', '', '2026-11-30T03:00:00')""")
+    db.commit()
+    monkeypatch.setattr(veille_web, 'lire', lambda url: (html.encode(), url))
+    veille.collecter(lambda: datetime(2026, 12, 1, 3))
+    assert {r[0] for r in db.execute('SELECT titre FROM veille_articles WHERE url LIKE ?', (wiki + '%',))} == set(ressources.values())
+    page = admin_client.get('/veille').text
+    assert all(titre in page for titre in ressources.values())
+    assert all(titre not in page for titre in offres.values())
+    accueil = admin_client.get('/dashboard_direction').text
+    assert 'Ouvre un poste en civique' not in accueil
+    assert 'Don de tables en bois massif' in admin_client.get('/veille?theme=Centres+sociaux').text
+
+
+def test_wiki_dons_de_materiel_sans_extrait(web, admin_client, db, monkeypatch):
+    wiki = 'https://www.wikilleurbanne.fr/'
+    db.execute('UPDATE veille_sources SET url=?', (wiki,))
+    db.commit()
+    html = '<a href="/?DonDeTables">Don de tables en bois massif</a>'
+    monkeypatch.setattr(veille_web, 'lire', lambda url: (html.encode(), url))
+    veille.collecter(lambda: datetime(2026, 12, 1, 3))
+    assert 'Don de tables en bois massif' in admin_client.get('/veille').text
+
+
+def test_wiki_filtre_limite_au_domaine_et_aux_offres(monkeypatch):
+    url = 'https://wikilleurbanne.fr/'
+    html = """<a href="https://tiers.fr/mission">Mission de service civique</a>
+              <a href="/?Formation">Formation des bénévoles à la comptabilité</a>
+              <a href="/?Guide">Guide : accueillir une mission de service civique</a>
+              <a href="/?Aide">Accompagnement de personnes en recherche d’emploi</a>
+              <a href="/?Assurances">Bénévolat et assurances pour les associations</a>
+              <a href="/?Don">Don de mobilier pour une association</a>"""
+    monkeypatch.setattr(veille_web, 'lire', lambda url: (html.encode(), url))
+    assert len(list(veille_web.publications(url))) == 6

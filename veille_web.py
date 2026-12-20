@@ -10,6 +10,7 @@ from urllib.parse import unquote, urljoin, urlsplit
 from xml.etree import ElementTree
 
 import radar_web
+import veille_wiki
 
 MIO = 1024 ** 2
 
@@ -215,6 +216,7 @@ def lien_fiche_contact(titre):
 
 def _liens(liens, base, url):
     vus = {base, url}
+    ignores = set()
     for href, titre, extrait in liens:
         if not href or href.startswith('#'):
             continue
@@ -228,7 +230,11 @@ def _liens(liens, base, url):
         if re.search(r'\b(?:se connecter|connexion|me connecter|mon compte|portail de depot)\b',
                      radar_web.normaliser(titre)):
             continue
-        if len(titre) < 6 or cible in vus or lien_fiche_contact(titre):
+        if len(titre) < 6 or cible in vus or cible in ignores or lien_fiche_contact(titre):
+            continue
+        # Écarte aussi le lien « Voir plus » qui suit le titre de la même annonce.
+        if veille_wiki.recrutement(cible, titre):
+            ignores.add(cible)
             continue
         vus.add(cible)
         extrait = ' '.join(re.sub('<[^>]*>', ' ', extrait[:5000]).split())[:900]

@@ -17,6 +17,7 @@ from radar_web import normaliser
 from database import get_db
 from utils import aujourd_hui, maintenant
 import veille_web
+import veille_wiki
 
 THEMES = {
     'Centres sociaux': r'centres? soci(?:al|aux)|vie sociale|animation globale|senacs|caf|cnaf|associations?',
@@ -55,7 +56,8 @@ def selection(conn, user, filtre='secteur', local=False):
     articles = []
     for ligne in conn.execute('''SELECT * FROM veille_articles WHERE retire=0
                                 ORDER BY collecte DESC, id DESC LIMIT 500'''):
-        if veille_web.portail(ligne['url']) or veille_web.lien_fiche_contact(ligne['titre']):
+        if (veille_web.portail(ligne['url']) or veille_web.lien_fiche_contact(ligne['titre'])
+                or veille_wiki.recrutement(ligne['url'], ligne['titre'])):
             continue
         a = dict(ligne)
         a['themes'] = a['themes'].split('|')
@@ -144,6 +146,8 @@ def _traiter(conn, source, date, budget):
         if url in budget['portails']:
             continue
         themes = classer(titre + ' ' + extrait)
+        if 'Centres sociaux' not in themes and veille_wiki.don_materiel(url, titre):
+            themes.insert(0, 'Centres sociaux')
         if not themes:
             continue
         ancien = conn.execute('SELECT empreinte, tentative_pdf, retire FROM veille_articles WHERE url=?',
