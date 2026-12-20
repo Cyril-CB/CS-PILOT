@@ -49,6 +49,16 @@ La date « Repéré le » indique la première collecte du lien. Une publication
 ancienne peut ressortir à la première analyse. Toujours vérifier l’actualité,
 les critères d’éligibilité et les échéances sur le site d’origine.
 
+### Retirer une publication en double
+
+La direction et la comptabilité peuvent choisir **Retirer de la veille** sur
+la carte à enlever. Le retrait s’applique à la liste et à l’accueil pour tout
+le centre. L’adresse retirée reste mémorisée après les collectes suivantes.
+Un PDF déjà importé reste disponible dans la bibliothèque. Vérifier la carte
+à conserver avant de confirmer, car l’interface ne propose pas de rétablissement.
+Les liens génériques « Voir la fiche de contact » sont écartés automatiquement,
+y compris ceux collectés avant la mise à jour.
+
 ## Radar des financements
 
 Ouvrir **Radar des financements** depuis **Veille du centre** ou **Subventions**.
@@ -179,6 +189,6 @@ automatique sur un site externe.
   pièce jointe. Ils figurent dans **Bibliothèque → PDF de la veille**, en
   dehors des textes Markdown utilisables pour les questions IA.
 - Suspendre la veille ou retirer une source conserve les publications et les
-  PDF. Cette version ne propose pas de suppression individuelle ni d’historique
-  des versions PDF. Les informations publiques et les PDF sont enregistrés
+  PDF. Cette version ne propose pas de suppression individuelle des PDF
+  ni d’historique de leurs versions. Les informations publiques et les PDF sont enregistrés
   dans SQLite et couverts par la sauvegarde de la base.

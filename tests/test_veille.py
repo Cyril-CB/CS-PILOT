@@ -369,3 +369,80 @@ def test_pdf_en_echec_ne_bloquent_pas_les_sources_suivantes(web, db, monkeypatch
             assert valide not in essais
     assert db.execute('SELECT url FROM veille_pdf').fetchone()[0] == valide
     assert 'PDF importés : 0' in db.execute("SELECT bilan FROM veille_sources WHERE nom='Suite'").fetchone()[0]
+
+
+def test_retirer_doublon_conserve_le_pdf(web, admin_client, db):
+    veille.collecter(lambda: datetime(2026, 12, 1, 3))
+    guide = db.execute("SELECT id, empreinte FROM veille_articles WHERE url LIKE '%/guide.pdf'").fetchone()
+    db.execute("""INSERT INTO veille_articles(url, source, titre, extrait, themes, commune, collecte)
+                VALUES ('https://exemple.fr/autre-guide', 'Test', 'Guide ALSH à conserver', '',
+                        'Enfance et ALSH', '', '2026-12-01T03:00:00')""")
+    db.commit()
+    assert 'Retirer de la veille' in admin_client.get('/veille').text
+    chemin = f"/veille/publications/{guide['id']}/retirer?theme=Enfance+et+ALSH&local=1"
+    r = admin_client.post(chemin)
+    assert r.status_code == 302 and 'local=1' in r.location and 'theme=Enfance+et+ALSH' in r.location
+    assert admin_client.post(chemin).status_code == 302
+    veille.collecter(lambda: datetime(2026, 12, 2, 3))
+    page = admin_client.get('/veille').text
+    assert 'Guide ALSH à Saint-Étienne' not in page
+    assert 'Guide ALSH à conserver' in page
+    assert 'Guide ALSH à Saint-Étienne' not in admin_client.get('/dashboard_direction').text
+    assert 'Guide ALSH à Saint-Étienne' in admin_client.get('/bibliotheque').text
+    assert admin_client.get(f"/veille/pdf/{guide['empreinte']}").data == PDF
+
+
+def test_retrait_reserve_aux_gestionnaires(web, resp_client, client, db):
+    veille.collecter(lambda: datetime(2026, 12, 1, 3))
+    article = db.execute('SELECT id FROM veille_articles LIMIT 1').fetchone()[0]
+    chemin = f'/veille/publications/{article}/retirer'
+    assert 'Retirer de la veille' not in resp_client.get('/veille').text
+    assert resp_client.post(chemin).status_code == 403
+    client.get('/logout')
+    assert client.post(chemin).status_code == 302
+    assert not db.execute('SELECT 1 FROM veille_articles WHERE retire=1').fetchone()
+
+
+def test_retrait_identifiant_et_csrf(web, comptable_client, db, app, monkeypatch):
+    veille.collecter(lambda: datetime(2026, 12, 1, 3))
+    assert comptable_client.post('/veille/publications/99999/retirer').status_code == 404
+    assert comptable_client.post('/veille/publications/99999999999999999999/retirer').status_code == 404
+    article = db.execute('SELECT id FROM veille_articles LIMIT 1').fetchone()[0]
+    chemin = f'/veille/publications/{article}/retirer'
+    assert comptable_client.get(chemin).status_code == 405
+    monkeypatch.setitem(app.config, 'WTF_CSRF_ENABLED', True)
+    retour = comptable_client.post(chemin)
+    assert retour.status_code == 302 and '/login' in retour.location
+    assert not db.execute('SELECT 1 FROM veille_articles WHERE retire=1').fetchone()
+
+
+def test_fiches_de_contact_ecartees(web, admin_client, db, monkeypatch):
+    texte = 'Subventions et ressources pour les associations'
+    liens = f"""<article><p>{texte}</p>
+        <a href="/contact1">Voir la fiche de contact</a>
+        <a href="/contact2">Voir la fiche de contact</a>
+        <a href="/guide">Guide des subventions</a></article>""".encode()
+    monkeypatch.setattr(veille_web, 'lire', lambda url: (liens, url))
+    # Simule une carte déjà présente en production.
+    db.execute("""INSERT INTO veille_articles(url, source, titre, extrait, themes, commune, collecte)
+                  VALUES ('https://exemple.fr/contact1', 'Test', 'Voir la fiche de contact', ?,
+                          'Financements', '', '2026-11-30T03:00:00')""", (texte,))
+    db.commit()
+    veille.collecter(lambda: datetime(2026, 12, 1, 3))
+    assert not db.execute('SELECT 1 FROM veille_articles WHERE url LIKE "%/contact2"').fetchone()
+    page = admin_client.get('/veille').text
+    assert 'Voir la fiche de contact' not in page
+    assert page.count('Guide des subventions') == 1
+
+
+def test_migration_retrait_preserve_ancien_article(db):
+    assert db.execute("SELECT statut FROM schema_migrations WHERE version='0098'").fetchone()[0] == 'ok'
+    with sqlite3.connect(':memory:') as ancienne:
+        ancienne.execute('CREATE TABLE veille_articles (id INTEGER PRIMARY KEY, titre TEXT)')
+        ancienne.execute("INSERT INTO veille_articles VALUES (1, 'Une ressource')")
+        migration = import_module('migrations.0098_retrait_veille')
+        migration.upgrade(ancienne)
+        assert ancienne.execute('SELECT * FROM veille_articles').fetchall() == [(1, 'Une ressource', 0)]
+        ancienne.execute('UPDATE veille_articles SET retire=1')
+        migration.upgrade(ancienne)
+        assert ancienne.execute('SELECT retire FROM veille_articles').fetchone()[0] == 1

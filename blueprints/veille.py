@@ -109,6 +109,25 @@ def reglages():
     return redirect(url_for('veille_bp.index', _anchor='sources'))
 
 
+@veille_bp.route('/veille/publications/<int:article_id>/retirer', methods=['POST'])
+@login_required
+def retirer_article(article_id):
+    with transaction() as conn:
+        droit_bibliotheque(conn, utilisateur(conn), True)
+        if not 1 <= article_id <= 2**63 - 1:
+            abort(404)
+        resultat = conn.execute('UPDATE veille_articles SET retire=1 WHERE id=?', (article_id,))
+        if not resultat.rowcount:
+            abort(404)
+    flash('Publication retirée de la veille.', 'success')
+    filtre = request.args.get('theme', 'secteur')
+    if filtre not in ('secteur', 'tout') and filtre not in veille.THEMES:
+        filtre = 'secteur'
+    return redirect(url_for('veille_bp.index', theme=filtre,
+                            local=int(request.args.get('local') == '1'),
+                            page=request.args.get('page', 1, type=int)))
+
+
 @veille_bp.route('/veille/pdf/<empreinte>')
 @login_required
 def pdf(empreinte):

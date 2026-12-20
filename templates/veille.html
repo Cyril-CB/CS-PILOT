@@ -37,6 +37,13 @@
     <div class="esp-actions">
         <a class="btn btn-secondary btn-sm" rel="noopener noreferrer" target="_blank" href="{{ a.url }}">Consulter la source</a>
         {% if a.empreinte %}<a class="btn btn-primary btn-sm" href="{{ url_for('veille_bp.pdf', empreinte=a.empreinte) }}">Télécharger le PDF</a>{% endif %}
+        {% if gestion %}
+        <form method="post" action="{{ url_for('veille_bp.retirer_article', article_id=a.id, theme=filtre, local=local|int, page=page) }}"
+              onsubmit="return confirm('Retirer cette publication de la veille pour tout le centre ?')">
+            {{ securite() }}
+            <button type="submit" class="btn btn-secondary btn-sm">Retirer de la veille</button>
+        </form>
+        {% endif %}
     </div>
 </article>
 {% else %}
