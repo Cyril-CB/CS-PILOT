@@ -243,3 +243,152 @@ def test_index_sans_accordeon(public, db):
     nuit()
     appels = db.execute('SELECT cloture FROM radar_appels ORDER BY id').fetchall()
     assert [a[0] for a in appels] == ['2026-12-24', '2027-01-12']
+
+
+def test_lecture_locale_sans_credit(public, db, monkeypatch):
+    pages, lectures = public
+    pages[URL] = '<a href="/detail">Tremplin édition annuelle</a>'
+    pages['https://exemple.fr/detail'] = 'Dépôt jusqu’au 1er janvier 2027'
+    db.execute("INSERT INTO subventions(nom,annee_action) VALUES ('Tremplin',2026)")
+    db.commit()
+    requetes = []
+    monkeypatch.setattr(veille.assistant_fournisseurs, 'modele_effectif', lambda _: 'test')
+    monkeypatch.setattr(veille.assistant_fournisseurs, 'appel_json', lambda *args: requetes.append(args))
+    nuit()
+    nuit(21)
+    assert db.execute('SELECT cloture FROM radar_appels').fetchone()[0] == '2027-01-01'
+    assert not requetes
+
+
+@pytest.fixture
+def fournisseur(monkeypatch):
+    requetes = []
+
+    def appel(modele, messages):
+        import json
+        lot = json.loads(messages[1]['content'])
+        requetes.append(lot)
+        return {k: 'Analyse publique ' + k for k in lot}
+
+    monkeypatch.setattr(veille.assistant_fournisseurs, 'modele_effectif', lambda _: 'test')
+    monkeypatch.setattr(veille.assistant_fournisseurs, 'appel_json', appel)
+    return requetes
+
+
+def test_analyse_hebdomadaire(public, fournisseur, admin_client, db):
+    pages, lectures = public
+    db.execute("INSERT INTO subventions(nom,annee_action) VALUES ('Jeunesse confidentiel',2026)")
+    db.commit()
+    options = dict(action='options', active='1', ia_radar='1')
+    admin_client.post('/veille/reglages', data=options)
+    nuit(1)
+    assert len(fournisseur) == 1 and len(fournisseur[0]) == 2
+    assert 'confidentiel' not in str(fournisseur) and 'exemple.fr' not in str(fournisseur)
+    assert 'Dépôts' in str(fournisseur)
+    assert 'Analyse publique' in admin_client.get(RADAR).text
+    pages[URL] = PAGE.replace('24/12/2026', '25/12/2026')
+    nuit(2)
+    assert db.execute('SELECT cloture FROM radar_appels ORDER BY id').fetchone()[0] == '2026-12-25'
+    assert admin_client.get(RADAR).text.count('Analyse publique') == 1
+    admin_client.post('/veille/reglages', data=dict(action='options'))
+    admin_client.post('/veille/reglages', data=options)
+    veille.collecter(lambda: datetime(2026, 12, 8, 2, 59))
+    assert len(fournisseur) == 1
+    nuit(8)
+    assert len(fournisseur) == 2 and len(fournisseur[1]) == 1
+    assert '25/12/2026' in str(fournisseur[1])
+    nuit(15)
+    assert len(fournisseur) == 2
+    assert len(lectures) == 5
+
+
+def test_ia_actualites_distincte(public, fournisseur, admin_client):
+    pages, _ = public
+    pages[URL] = '<a href="/fin">Appel à projets Jeunesse</a><a href="/vie">Nouveautés de la crèche</a>'
+    admin_client.post('/veille/reglages', data=dict(action='options', active=1, ia=1))
+    nuit()
+    assert len(fournisseur) == 1 and 'crèche' in str(fournisseur)
+    assert 'Jeunesse' not in str(fournisseur)
+
+
+def test_options_radar_interdites(public, fournisseur, resp_client):
+    r = resp_client.post('/veille/reglages', data=dict(action='options', active=1, ia_radar=1))
+    assert r.status_code == 403
+    nuit()
+    assert not fournisseur
+
+
+def test_plafond_et_doublons(public, fournisseur, comptable_client, db):
+    pages, _ = public
+    pages[URL] = ''.join(f'<h2>Appel à projets {i}</h2>Clôture le 31/12/2026.' for i in range(12))
+    db.execute("INSERT INTO veille_sources(nom,url) VALUES ('Copie',?)", (URL + '/bis',))
+    db.commit()
+    pages[URL + '/bis'] = pages[URL]
+    comptable_client.post('/veille/reglages', data=dict(action='options', active=1, ia_radar=1))
+    nuit(1)
+    nuit(2)
+    nuit(8)
+    nuit(15)
+    assert [len(lot) for lot in fournisseur] == [10, 2]
+    assert db.execute('SELECT count(*) FROM radar_analyses').fetchone()[0] == 12
+
+
+def test_panne_sans_relance(public, admin_client, db, monkeypatch):
+    tentatives = []
+
+    def panne(*args):
+        tentatives.append(True)
+        raise veille.assistant_fournisseurs.AssistantErreur('Fournisseur indisponible')
+
+    monkeypatch.setattr(veille.assistant_fournisseurs, 'modele_effectif', lambda _: 'test')
+    monkeypatch.setattr(veille.assistant_fournisseurs, 'appel_json', panne)
+    admin_client.post('/veille/reglages', data=dict(action='options', active=1, ia_radar=1))
+    nuit(1)
+    nuit(2)
+    assert len(tentatives) == 1
+    assert 'Analyse indisponible' in admin_client.get('/veille').text
+    assert 'Quartiers d’été' in admin_client.get(RADAR).text
+    assert db.execute('SELECT fin FROM veille_etat').fetchone()[0]
+    nuit(8)
+    assert len(tentatives) == 2
+
+
+def test_analyse_invalide_ou_non_autorisee(public, admin_client, db, monkeypatch):
+    monkeypatch.setattr(veille.assistant_fournisseurs, 'modele_effectif', lambda _: 'test')
+    monkeypatch.setattr(veille.assistant_fournisseurs, 'appel_json', lambda *args: {'0': ['non'], '1': 'x' * 501})
+    admin_client.post('/veille/reglages', data=dict(action='options', active=1, ia_radar=1))
+    nuit(1)
+    assert not db.execute('SELECT * FROM radar_analyses').fetchall()
+
+    def interrompre(*args):
+        db.execute('UPDATE radar_ia SET active=0')
+        db.commit()
+        return {'0': 'Réponse tardive'}
+
+    monkeypatch.setattr(veille.assistant_fournisseurs, 'appel_json', interrompre)
+    nuit(8)
+    assert not db.execute('SELECT * FROM radar_analyses').fetchall()
+
+
+def test_sans_nouveaute_et_changement_annee(public, fournisseur, admin_client, db):
+    pages, _ = public
+    pages[URL] = '<h1>Appel à projets clôturé</h1>Clôture le 12/12/2026.'
+    admin_client.post('/veille/reglages', data=dict(action='options', active=1, ia_radar=1))
+    nuit(27)
+    assert not fournisseur and not db.execute('SELECT tentative FROM radar_ia').fetchone()[0]
+    pages[URL] = '<h1>Appel à projets Familles</h1>Clôture le 15/01/2027.'
+    nuit(28)
+    pages[URL] = pages[URL].replace('15/01', '18/01')
+    veille.collecter(lambda: datetime(2027, 1, 1, 3))
+    assert len(fournisseur) == 1
+    veille.collecter(lambda: datetime(2027, 1, 4, 3))
+    assert len(fournisseur) == 2
+
+
+def test_ia_sigle_hors_lot_quotidien(public, fournisseur, admin_client):
+    pages, _ = public
+    pages[URL] = '<a href="/fin.pdf">FDVA Jeunesse</a><a href="/alsh">Activités ALSH</a>'
+    admin_client.post('/veille/reglages', data=dict(action='options', active=1, ia=1))
+    nuit()
+    assert len(fournisseur) == 1 and 'ALSH' in str(fournisseur)
+    assert 'FDVA' not in str(fournisseur)

@@ -19,7 +19,7 @@
 <section class="section">
     <p>Les dates sont repérées automatiquement. Vérifiez la date, l’heure et les conditions sur le site du financeur.</p>
     {% if session.profil != 'salarie' %}
-    <p class="esp-note">Chaque nuit, la veille recherche des appels à partir des intitulés des subventions {{ annee }} et {{ annee-1 }}. Une ressemblance reste à confirmer.</p>
+    <p class="esp-note">Chaque nuit, le radar compare localement les annonces aux subventions {{ annee }} et {{ annee-1 }} sans utiliser de crédit IA. Une ressemblance reste à confirmer.</p>
     {% endif %}
     <nav class="esp-actions" aria-label="Filtrer les appels">
         {% for cle, libelle in filtres.items() if cle != 'suivis' or session.profil != 'salarie' %}
@@ -38,7 +38,9 @@
        {% if a.cloture %}<strong>Clôture le {{ date_fr(a.cloture) }}</strong>{% endif %}
        {% if not a.ouverture and a.etat != 'clos' %}<br>Ouverture à confirmer{% endif %}</p>
     {% endif %}
-    {% if a.extrait %}<p>{{ a.extrait|truncate(260) }}</p>{% endif %}
+    {% if a.analyse %}
+    <p><strong>Analyse IA du {{ date_fr(a.analyse_le) }} à vérifier</strong><br>{{ a.analyse }}</p>
+    {% elif a.extrait %}<p>{{ a.extrait|truncate(260) }}</p>{% endif %}
     <a class="btn btn-secondary btn-sm" href="{{ a.url }}" target="_blank" rel="noopener noreferrer">Consulter l’annonce</a>
     {% if a.dossier %}
     <a class="btn btn-primary btn-sm" href="{{ url_for('subventions_bp.gestion_subventions', annee=a.dossier.annee_action or 'toutes', _anchor='dossier-' ~ a.dossier.id) }}">{{ 'Dossier en préparation' if a.dossier.groupe in ('nouveau_projet','en_cours') else 'Dossier lié' }} · {{ a.dossier.nom }}</a>

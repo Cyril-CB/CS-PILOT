@@ -12,6 +12,7 @@ from urllib.parse import urlsplit
 
 import assistant_fournisseurs
 import radar
+import radar_ia
 from radar_web import normaliser
 from database import get_db
 from utils import aujourd_hui, maintenant
@@ -153,11 +154,17 @@ def _traiter(conn, source, date, budget):
         if len(nouveaux) >= 20:
             break
 
+    # Un appel du radar ne doit jamais passer aussi dans le résumé quotidien.
+    annonces = {a[0] for a in appels.values()} | set(appels)
+    actu = [i for i, (url, titre, extrait, themes) in enumerate(nouveaux)
+            if url not in annonces and 'Financements' not in themes
+            and not radar.APPEL.search(normaliser(titre + ' ' + extrait))][:10]
     resumes = {}
-    if nouveaux and budget['ia'] and _autorisee(conn, source, 'ia'):
+    if actu and budget['ia'] and _autorisee(conn, source, 'ia'):
         budget['ia'] -= 1
         try:
-            resumes = _resumer(nouveaux[:10])
+            resultats = _resumer([nouveaux[i] for i in actu])
+            resumes = {actu[i]: texte for i, texte in resultats.items()}
         except assistant_fournisseurs.AssistantErreur:
             budget['ia'] = 0
             budget['panne_ia'] = True
@@ -239,6 +246,9 @@ def collecter(horloge=maintenant):
                 candidats = None
                 bilan = 'Lecture impossible. Vérifiez l’adresse HTTPS et le format.'
             bilans[source['id']] = (bilan, candidats is not None)
+        if conn.execute('SELECT active FROM radar_ia').fetchone()[0]:
+            eligibles = {s['id'] for s in sources if bilans[s['id']][1] and _autorisee(conn, s)}
+            radar_ia.analyser(conn, instant, eligibles)
         imports, refus = _importer_pdf(conn, fichiers, date)
         with conn:
             for identifiant, (bilan, analyse) in bilans.items():

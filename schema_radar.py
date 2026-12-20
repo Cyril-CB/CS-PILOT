@@ -14,3 +14,11 @@ def creer_schema(conn):
         ouverture TEXT, cloture TEXT, ferme INTEGER NOT NULL, cible INTEGER NOT NULL,
         verifie TEXT NOT NULL, modification TEXT NOT NULL, subvention_id INTEGER,
         UNIQUE(source_id, cle))''')
+    if 'empreinte' not in {r[1] for r in conn.execute('PRAGMA table_info(radar_appels)')}:
+        conn.execute("ALTER TABLE radar_appels ADD COLUMN empreinte TEXT NOT NULL DEFAULT ''")
+    conn.execute('''CREATE TABLE IF NOT EXISTS radar_ia (
+        id INTEGER PRIMARY KEY CHECK(id=1), active INTEGER NOT NULL DEFAULT 0,
+        tentative TEXT, bilan TEXT)''')
+    conn.execute('INSERT OR IGNORE INTO radar_ia(id) VALUES (1)')
+    conn.execute('''CREATE TABLE IF NOT EXISTS radar_analyses (
+        empreinte TEXT PRIMARY KEY, analyse TEXT NOT NULL, jour TEXT NOT NULL)''')

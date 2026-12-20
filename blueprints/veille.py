@@ -8,8 +8,9 @@ from flask import Blueprint, abort, flash, redirect, render_template, request, s
 from assistant_stockage import transaction
 from espaces_travail import EspaceErreur, droit_bibliotheque, utilisateur
 from identite_centre import texte
-from utils import aujourd_hui, login_required
+from utils import aujourd_hui, login_required, maintenant
 import radar
+import radar_ia
 import veille
 from veille_web import url_publique
 
@@ -46,9 +47,11 @@ def index():
         articles = articles[(page - 1) * 20:page * 20]
         etat = conn.execute('SELECT * FROM veille_etat').fetchone()
         sources = conn.execute('SELECT * FROM veille_sources ORDER BY nom').fetchall() if gestion else []
+        analyse = conn.execute('SELECT * FROM radar_ia').fetchone() if gestion else None
     return render_template('veille.html', articles=articles, total=total, page=page, pages=pages,
                            filtre=filtre, themes=veille.THEMES,
-                           local=local, commune=commune, gestion=gestion, etat=etat, sources=sources)
+                           local=local, commune=commune, gestion=gestion, etat=etat, sources=sources,
+                           analyse=analyse, maintenant=maintenant(), prochaine=radar_ia.prochaine(analyse) if gestion else None)
 
 
 def _regler(conn):
@@ -56,6 +59,7 @@ def _regler(conn):
     if action == 'options':
         active = request.form.get('active') == '1'
         ia = request.form.get('ia') == '1'
+        conn.execute('UPDATE radar_ia SET active=?', (request.form.get('ia_radar') == '1',))
         if active:
             radar.installer_sources(conn)
         conn.execute('UPDATE veille_etat SET active=?, ia=?, demande=?', (active, ia, active))

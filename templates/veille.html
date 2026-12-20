@@ -62,8 +62,16 @@
     <form method="post" class="esp-form" action="{{ url_for('veille_bp.reglages') }}">
         {{ securite() }}
         <label><input type="checkbox" name="active" value="1" {% if etat.active %}checked{% endif %}> Activer la veille du centre</label>
-        <label><input type="checkbox" name="ia" value="1" {% if etat.ia %}checked{% endif %}> Résumer les nouveautés avec l’assistant</label>
-        <p class="esp-note">L’option IA transmet les titres et extraits publics au modèle configuré. Jusqu’à quatre appels facturables par collecte. Sans IA, les extraits restent disponibles.</p>
+        <fieldset>
+            <legend>Assistance IA facultative</legend>
+            <label><input type="checkbox" name="ia_radar" value="1" {% if analyse.active %}checked{% endif %}> Analyser les appels à projets avec l’assistant</label>
+            <p class="esp-note">Chaque nuit, la veille lit les annonces sans utiliser de crédit IA. Cette option envoie au maximum une requête facturable tous les sept jours pour tout le centre. Elle regroupe les titres, extraits et dates publics de dix annonces nouvelles ou modifiées au plus.</p>
+            {% if analyse.tentative %}
+            <p class="esp-note">Dernière tentative le {{ analyse.tentative[8:10] }}/{{ analyse.tentative[5:7] }}/{{ analyse.tentative[:4] }} · {{ analyse.bilan }}{% if analyse.active and etat.active and prochaine > maintenant %}<br>Prochaine analyse possible à partir du {{ prochaine.strftime('%d/%m/%Y à %H h %M') }}{% endif %}</p>
+            {% endif %}
+            <label><input type="checkbox" name="ia" value="1" {% if etat.ia %}checked{% endif %}> Résumer les autres actualités avec l’assistant</label>
+            <p class="esp-note">Cette option distincte transmet les titres et extraits publics des nouveautés hors financements. Jusqu’à quatre requêtes IA facturables par collecte.</p>
+        </fieldset>
         <button type="submit" class="btn btn-primary" name="action" value="options">Enregistrer les réglages</button>
     </form>
 </section>

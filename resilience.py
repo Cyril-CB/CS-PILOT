@@ -128,7 +128,7 @@ TABLES_REQUISES = {
     '0094': ('budget_alternatifs',),
     '0095': ('formations', 'formation_contacts', 'formation_pieces', 'formation_plafonds'),
     '0096': ('veille_etat', 'veille_sources', 'veille_articles', 'veille_pdf'),
-    '0097': ('radar_sources', 'radar_appels'),
+    '0097': ('radar_sources', 'radar_appels', 'radar_ia', 'radar_analyses'),
 }
 
 TABLES_RETIREES = {

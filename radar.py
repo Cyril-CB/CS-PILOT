@@ -1,6 +1,8 @@
 """Recherche locale dans les publications publiques. Aucun dossier n’est envoyé au Web ou à l’IA."""
 from datetime import date, timedelta
+import hashlib
 from http.client import HTTPException
+import json
 import re
 from urllib.parse import urlsplit
 
@@ -115,7 +117,9 @@ def chercher(source, blocs, liens, budget):
 
     def ajouter(cle, url, titre, texte, cible):
         ouverture, cloture, ferme = calendrier(texte)
-        resultats[cle] = (url, titre, texte[:1200], ouverture, cloture, ferme, cible)
+        contenu = (titre, texte[:2400], ouverture, cloture, ferme)
+        empreinte = hashlib.sha256(json.dumps(contenu, ensure_ascii=False).encode()).hexdigest()
+        resultats[cle] = (url, *contenu, cible, empreinte)
 
     # Les index municipaux et préfectoraux reprennent le titre des fiches en en-tête.
     index = (INDEX_VILLE, PREF)
@@ -167,15 +171,15 @@ def enregistrer(conn, source, resultats, instant):
     # Une campagne échue remplacée par une nouvelle année ne reprend pas l’ancien dossier.
     for cle, valeurs in resultats.items():
         conn.execute('''INSERT INTO radar_appels
-            (source_id,cle,url,titre,extrait,ouverture,cloture,ferme,cible,verifie,modification)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?)
+            (source_id,cle,url,titre,extrait,ouverture,cloture,ferme,cible,empreinte,verifie,modification)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
             ON CONFLICT(source_id,cle) DO UPDATE SET
             modification=CASE WHEN extrait<>excluded.extrait OR titre<>excluded.titre
                 OR cloture IS NOT excluded.cloture OR ouverture IS NOT excluded.ouverture
                 OR ferme<>excluded.ferme THEN excluded.modification ELSE modification END,
             subvention_id=CASE WHEN substr(cloture,1,4) <> substr(excluded.cloture,1,4)
                 AND cloture < substr(excluded.verifie,1,10) THEN NULL ELSE subvention_id END,
-            url=excluded.url, titre=excluded.titre, extrait=excluded.extrait, ouverture=excluded.ouverture,
+            empreinte=excluded.empreinte, url=excluded.url, titre=excluded.titre, extrait=excluded.extrait, ouverture=excluded.ouverture,
             cloture=excluded.cloture, ferme=excluded.ferme, cible=excluded.cible, verifie=excluded.verifie''',
             (source['id'], cle, *valeurs, instant, instant))
     conn.execute('DELETE FROM radar_appels WHERE source_id=? AND verifie<>? AND subvention_id IS NULL',
@@ -209,7 +213,9 @@ def selection(conn, user, jour):
     sources = {s['id']: s for s in conn.execute('SELECT * FROM veille_sources')
                if convenable(conn, s) and (not s['commune'] or normaliser(s['commune']) == normaliser(fiche['commune']))}
     appels = []
-    for ligne in conn.execute('SELECT * FROM radar_appels ORDER BY modification DESC, id DESC'):
+    for ligne in conn.execute('''SELECT a.*, r.analyse, r.jour AS analyse_le
+            FROM radar_appels a LEFT JOIN radar_analyses r ON a.empreinte=r.empreinte
+            ORDER BY a.modification DESC, a.id DESC'''):
         s = sources.get(ligne['source_id'])
         if not s:
             continue

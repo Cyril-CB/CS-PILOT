@@ -1318,7 +1318,8 @@
       "capabilities": [
         "Collecte à partir de 3 h, rattrapage du jour et demande manuelle par enregistrement des réglages actifs.",
         "Pages HTML et flux RSS ou Atom configurables. Classement par mots-clés, filtre communal et suggestion sectorielle sur les accueils.",
-        "Résumés optionnels avec le modèle de l’assistant. Titres et extraits publics seuls, quatre appels maximum par collecte.",
+        "Résumés facultatifs des actualités hors financements. Titres et extraits publics seuls, quatre requêtes maximum par collecte.",
+        "Analyse IA distincte du radar sur option. Une requête au plus tous les sept jours pour le centre, même après échec ou relance. Jusqu’à dix annonces publiques nouvelles ou modifiées, extraits de 2 400 caractères et dates. Déduplication par empreinte.",
         "Import automatique de PDF autorisés du même hôte dans une section de la bibliothèque. Vérification de l’empreinte au téléchargement.",
         "Dix essais PDF par collecte, toutes sources confondues. Priorité aux liens jamais essayés, puis aux échecs les plus anciens. Un seul essai par URL et par passage.",
         "Sélection de six pages publiques selon le territoire, hors portails de connexion. Suivi de plusieurs appels à URL fixe et de leurs dates indicatives.",
@@ -1352,7 +1353,8 @@
           "radar.py",
           "schema_radar.py",
           "migrations/0097_radar.py",
-          "radar_web.py"
+          "radar_web.py",
+          "radar_ia.py"
         ],
         "templates": [
           "templates/veille.html",
@@ -1376,6 +1378,8 @@
           "secteurs",
           "radar_appels",
           "radar_sources",
+          "radar_ia",
+          "radar_analyses",
           "subventions",
           "subventions_sous_elements",
           "subventions_types"
@@ -1402,7 +1406,7 @@
         ]
       },
       "invariants": [
-        "Veille et option IA désactivées par défaut. Les sources ajoutées commencent sans import PDF.",
+        "Veille et deux options IA désactivées par défaut. Les sources ajoutées commencent sans import PDF.",
         "HTTPS public, noms DNS contrôlés par libellé et limités à 253 caractères, résolution contrôlée, redirections limitées au même hôte, pièces jointes bornées, sans exécution.",
         "Aucun intitulé interne envoyé aux sources ou à l’IA. Aucun dépôt de candidature externe."
       ],

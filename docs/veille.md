@@ -2,7 +2,7 @@
 
 Chaque installation collecte ses propres informations. La migration 0096 ajoute
 la commune et les tables de veille. Les réglages initiaux laissent la veille et
-les résumés IA désactivés. Aucune nouvelle dépendance n’est nécessaire.
+les deux options IA désactivées. Aucune nouvelle dépendance n’est nécessaire.
 
 ## Première collecte
 
@@ -54,6 +54,35 @@ les critères d’éligibilité et les échéances sur le site d’origine.
 Ouvrir **Radar des financements** depuis **Veille du centre** ou **Subventions**.
 La migration 0097 ajoute les tables du radar et les champs territoriaux facultatifs
 de la [fiche du centre](identite-centre.md). Elle conserve les réglages de veille.
+
+### Activer l’analyse hebdomadaire des appels
+
+La lecture des pages, la comparaison avec les subventions N et N−1 et le calcul
+des échéances fonctionnent chaque nuit sans crédit IA. Pour demander aussi
+une synthèse, la direction ou la comptabilité peut ouvrir **Veille du centre →
+Gérer les sources**, cocher **Analyser les appels à projets avec l’assistant**
+et enregistrer les réglages avec la veille active. Cette option est désactivée
+par défaut, y compris si les résumés des autres actualités sont déjà activés.
+
+- La première collecte avec des annonces à analyser peut déclencher une requête.
+  Pour tout le centre, une seule requête facturable est possible sur sept jours
+  glissants. Relancer la collecte, redémarrer le serveur ou décocher puis
+  recocher l’option ne réinitialise pas le délai. Une tentative infructueuse
+  compte aussi. Les réglages indiquent la dernière tentative et le délai restant.
+- Une requête regroupe au plus dix appels non clôturés, relus pendant la collecte
+  et disposant d’un extrait. Les échéances les plus proches passent en premier.
+  Le reste est réexaminé aux passages suivants. Une annonce déjà analysée est
+  écartée tant que son titre, son extrait et ses dates restent identiques.
+  Les doublons sont regroupés. Sans annonce à traiter, aucune requête ne part.
+- Le modèle configuré dans **Clés API** reçoit les titres publics, les extraits
+  (2 400 caractères maximum par annonce) et les dates repérées. Les dossiers
+  internes, pièces jointes et paramètres du centre restent dans CS-PILOT.
+  Le coût dépend du fournisseur et de la taille des textes.
+- La carte du radar présente une analyse datée des objectifs, des bénéficiaires
+  et des conditions. Elle doit être vérifiée auprès du financeur. Une modification
+  remplace immédiatement l’ancienne synthèse par l’extrait public en attendant
+  une nouvelle analyse. Une panne laisse les annonces accessibles. Désactiver
+  l’option arrête les futures demandes et conserve les synthèses déjà reçues.
 
 ### Couverture locale
 
@@ -130,7 +159,8 @@ automatique sur un site externe.
   nécessitant une connexion ou une redirection vers un autre hôte ne sont
   pas prises en charge. En cas d’échec, vérifier l’adresse finale ou choisir
   un flux. Chaque source est traitée indépendamment.
-- Avec **Résumer les nouveautés**, les titres et extraits publics sont envoyés
+- Avec **Résumer les autres actualités avec l’assistant**, les titres et extraits
+  publics hors financements et hors annonces du radar sont envoyés
   au modèle de l’assistant configuré dans **Clés API**. Au plus quatre appels
   facturables par collecte, jusqu’à dix nouveautés par appel pour une source.
   Les données internes du centre et les fichiers PDF ne sont pas joints.
