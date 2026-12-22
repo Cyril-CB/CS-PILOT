@@ -625,6 +625,7 @@
       "invariants": [
         "Les valeurs persistantes restent séparées des montants/horaires ponctuels du mois.",
         "Pour une nouvelle ligne, la déduction des HS du compteur est cochée par défaut ; les lignes historiques NULL/0 ne sont pas déduites rétroactivement.",
+        "Les soldes sont recalculés à chaque chargement sans ouvrir une nouvelle connexion pour chaque jour ; les déclarations conformes ont un écart nul.",
         "L’incidence sur la récupération est calculée à partir des variables marquées hs_deduites_compteur ; ne pas diminuer une seconde fois le compteur.",
         "Les lignes, valeurs persistantes, invalidations de paie et trace d’action sont commitées ensemble ; FicheVerrouillee entraîne rollback.",
         "L’invalidation de paie porte sur les variables présentées et ne doit pas être déclenchée par une simple sauvegarde identique."
@@ -798,7 +799,7 @@
         "La référence signée inclut salarié, mois, année, empreinte et révision du statut ; toutes les lignes sont contrôlées avant toute écriture, même décochées.",
         "Les changements affectant contrats/absences/variables et identité/secteur présentés invalident la preuve ; email et documents RH hors grille ne l’invalident pas.",
         "Les reports persistants seuls (mutuelle, enfants, saisie sur salaire, prêt) n’incluent pas un salarié sans contrat du mois.",
-        "La page et l’export lisent une même transaction SQLite cohérente ; actualiser_statuts ne recalcule que les dossiers en file paie_a_recalculer."
+        "La page et l’export lisent les dossiers par lots dans une même transaction SQLite cohérente ; actualiser_statuts ne recalcule que les dossiers en file paie_a_recalculer."
       ],
       "extension_points": [
         "Réutiliser donnees_salarie et son empreinte pour enrichir la grille sans dissocier ce qui est vu de ce qui est vérifié.",

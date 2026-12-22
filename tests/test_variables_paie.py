@@ -532,3 +532,48 @@ class TestClotureCongesSansContrat:
         assert resp.status_code == 200
         html = resp.get_data(as_text=True)
         assert 'remis a zero' in html or 'fin de contrat' in html
+
+
+def test_solde_grille_reutilise_connexion_et_ignore_ecarts_nuls(
+        comptable_client, db, sample_users, sample_contrat, sample_planning, monkeypatch):
+    import utils
+
+    uid = sample_users['salarie_id']
+    db.execute('UPDATE users SET solde_initial=5 WHERE id=?', (uid,))
+    db.execute("""INSERT INTO periodes_vacances(nom,date_debut,date_fin)
+                  VALUES('Vacances fictives','2026-06-03','2026-06-03')""")
+    db.execute("""INSERT INTO planning_theorique
+                  (user_id,type_periode,mercredi_matin_debut,mercredi_matin_fin)
+                  VALUES(?,'vacances','08:00','12:00')""", (uid,))
+    for jour, debut, fin, aprem_d, aprem_f, conforme in (
+        ('2026-06-01', '08:00', '12:00', '13:00', '17:00', 0),
+        ('2026-06-02', None, None, None, None, 1),
+        ('2026-06-03', '08:00', '13:00', None, None, 0),
+        ('2026-06-06', '08:00', '10:00', None, None, 0),
+        ('2026-06-07', '08:00', '10:00', None, None, 0),
+    ):
+        db.execute("""INSERT INTO heures_reelles(user_id,date,heure_debut_matin,
+                      heure_fin_matin,heure_debut_aprem,heure_fin_aprem,declaration_conforme)
+                      VALUES(?,?,?,?,?,?,?)""", (uid, jour, debut, fin, aprem_d, aprem_f, conforme))
+    db.execute("""INSERT INTO variables_paie(user_id,mois,annee,heures_supps,hs_deduites_compteur)
+                  VALUES(?,6,2026,1.5,1)""", (uid,))
+    db.execute("""INSERT INTO heures_regularisations
+                  (operation_id,user_id,annee,mois,centiemes,commentaire,auteur_id,cree_le)
+                  VALUES('operation-test',?,2026,6,75,'Ajustement fictif',?,CURRENT_TIMESTAMP)""",
+               (uid, sample_users['directeur_id']))
+    db.commit()
+
+    original = utils.get_planning_valide_a_date
+    lectures = []
+
+    def planning(cible, periode, jour, *, conn=None):
+        assert conn is not None
+        lectures.append((cible, periode, jour))
+        return original(cible, periode, jour, conn=conn)
+
+    monkeypatch.setattr(utils, 'get_planning_valide_a_date', planning)
+    reponse = comptable_client.get('/variables_paie?mois=6&annee=2026')
+    assert reponse.status_code == 200
+    # 5 initiales + 1 scolaire + 1 vacances + 2 samedi - 1,5 payées + 0,75.
+    assert b'8.25 h' in reponse.data
+    assert lectures == [(uid, 'periode_scolaire', '2026-06-01'), (uid, 'vacances', '2026-06-03')]

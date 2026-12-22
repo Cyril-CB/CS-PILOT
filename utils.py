@@ -772,10 +772,17 @@ def total_hs_payees(conn, user_id, annee=None, mois=None, avant=False):
     return row['total'] or 0
 
 
-def calculer_solde_recup(user_id):
-    """Calcule le solde de récupération total d'un salarié.
-    Utilisé par dashboard et demande_recup pour éviter la duplication."""
-    conn = get_db()
+def calculer_solde_recup(user_id, *, conn=None, periodes_cache=None):
+    """Calcule le solde exact, avec une seule connexion pour tout l'historique.
+
+    Une grille peut partager sa connexion et un cache des périodes par date,
+    limité à la requête ; les soldes eux-mêmes ne sont jamais mis en cache.
+    """
+    fermer_connexion = conn is None
+    if fermer_connexion:
+        conn = get_db()
+    if periodes_cache is None:
+        periodes_cache = {}
 
     try:
         try:
@@ -799,23 +806,23 @@ def calculer_solde_recup(user_id):
             if date_obj.weekday() == 6:  # Dimanche
                 continue
 
-            type_periode = get_type_periode(h['date'])
-            jour_semaine = date_obj.weekday()
+            # Une déclaration conforme reprend le théorique : son écart
+            # est nul, quel que soit le planning applicable.
+            if h['declaration_conforme']:
+                continue
 
+            jour_semaine = date_obj.weekday()
             total_theorique = 0
-            if jour_semaine == 5:  # Samedi
-                total_theorique = 0
-            else:
-                planning = get_planning_valide_a_date(user_id, type_periode, h['date'])
+            if jour_semaine < 5:
+                jour = h['date']
+                if jour not in periodes_cache:
+                    periodes_cache[jour] = get_type_periode(jour, conn=conn)
+                planning = get_planning_valide_a_date(
+                    user_id, periodes_cache[jour], jour, conn=conn)
                 if planning:
                     total_theorique = get_heures_theoriques_jour(planning, jour_semaine)
 
-            if h['declaration_conforme']:
-                total_reel = total_theorique
-            else:
-                total_reel = calculer_heures_reelles_jour(h)
-
-            solde += (total_reel - total_theorique)
+            solde += calculer_heures_reelles_jour(h) - total_theorique
 
         # Heures supp payées (variables de paie, marquées « déduites du
         # compteur ») : payées, donc plus à récupérer.
@@ -828,4 +835,5 @@ def calculer_solde_recup(user_id):
 
         return solde
     finally:
-        conn.close()
+        if fermer_connexion:
+            conn.close()
