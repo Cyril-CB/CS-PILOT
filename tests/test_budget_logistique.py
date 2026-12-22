@@ -228,3 +228,71 @@ def test_renommer_logistique_conserve_comptes_enregistres(db, secteurs, admin_cl
     assert admin_client.post('/api/budget-previsionnel/ajouter-compte', json={
         'secteur_id': log, 'annee': 2027, 'type_budget': 'initial', 'compte_num': '862000',
     }).status_code == 400
+
+
+def texte_pdf(response):
+    import io
+    import pdfplumber
+
+    assert response.status_code == 200
+    with pdfplumber.open(io.BytesIO(response.data)) as pdf:
+        return '\n'.join(page.extract_text() for page in pdf.pages)
+
+
+@pytest.mark.parametrize('typ', ['initial', 'actualise', 'alternatif'])
+def test_deux_resultats_ecran_pdf_et_global_inchange(db, secteurs, admin_client, typ):
+    sid, log, autre = secteurs
+    source = 'initial' if typ == 'alternatif' else typ
+    for s, compte, valeur in [(sid, '606100', 100000), (sid, '706100', 140000),
+                              (log, '606100', 25000), (log, '861000', 25000),
+                              (log, '871000', 25000), (autre, '606100', 0)]:
+        saisie(db, s, compte, valeur, typ=source)
+    db.commit()
+    if typ == 'alternatif':
+        assert admin_client.post('/budget-previsionnel/creer-alternatif',
+                                 data={'annee': 2027, 'secteur_id': sid}).status_code == 302
+    avant = list(db.iterdump())
+    data = lire(admin_client, sid, typ)
+    assert data['logistique']['resultat'] == 6666.67
+    assert data['logistique_hors_classe_8'] == {
+        'etat': 'calcule', 'taux_pct': 20, 'charge': 20000, 'resultat': 20000,
+    }
+    assert data['totaux']['resultat_def'] == 40000
+    global_data = lire(admin_client, sid, typ, global_mode=True)
+    assert 'logistique' not in global_data and 'logistique_hors_classe_8' not in global_data
+    url = '/api/budget-previsionnel/export-pdf'
+    scope = {'annee': 2027, 'type_budget': typ, 'secteur_id': sid}
+    texte = texte_pdf(admin_client.get(url, query_string=scope))
+    assert 'Résultat avec logistique (avec classe 8) : 6666.67 €' in texte
+    assert 'Résultat avec logistique (hors classe 8) : 20000.00 €' in texte
+    assert '33.33 %' in texte and '20.00 %' in texte
+    assert 'Résultat avec logistique' not in texte_pdf(admin_client.get(
+        url, query_string={**scope, 'global': 1}))
+    assert list(db.iterdump()) == avant
+
+
+@pytest.mark.parametrize('ordinaire,classe8,etat_avec,etat_hors', [
+    (25000, None, 'logistique_incomplete', 'calcule'),
+    (0, 25000, 'calcule', 'sans_charges'),
+    (None, 25000, 'logistique_incomplete', 'logistique_incomplete'),
+    (25000, 0, 'calcule', 'calcule'),
+])
+def test_variantes_independantes(db, secteurs, admin_client, ordinaire, classe8, etat_avec, etat_hors):
+    sid, log, _ = secteurs
+    saisie(db, sid, '606100', 100000)
+    saisie(db, log, '606100', ordinaire)
+    saisie(db, log, '861000', classe8)
+    db.commit()
+    data = lire(admin_client, sid)
+    assert data['logistique']['etat'] == etat_avec
+    assert data['logistique_hors_classe_8']['etat'] == etat_hors
+    if etat_hors == 'calcule':
+        assert data['logistique_hors_classe_8']['taux_pct'] == 20
+    texte = texte_pdf(admin_client.get('/api/budget-previsionnel/export-pdf',
+                      query_string={'annee': 2027, 'secteur_id': sid}))
+    assert 'Résultat avec logistique (avec classe 8)' in texte
+    assert 'Résultat avec logistique (hors classe 8)' in texte
+    if etat_hors == 'sans_charges':
+        assert 'n’a pas de charges définitives' in texte
+    elif etat_avec == 'logistique_incomplete':
+        assert 'à compléter' in texte

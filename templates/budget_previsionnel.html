@@ -502,7 +502,7 @@ function chargerBudget(){
         salaryMeta = data;
         currentRows = (data.rows || []).map(r => Object.assign({}, r));
         renderBudgetTable('budgetTables', currentRows, data, false);
-        renderResult('budgetResultat', data.totaux, data.logistique);
+        renderResult('budgetResultat', data.totaux, data.logistique, data.logistique_hors_classe_8);
         const type = document.getElementById('typeBudget').value;
         const info = type === 'actualise' ? (data.parametres.mois_arrete === null ? 'Arrêté du réalisé à choisir.' : 'Réalisé retenu : ' + (data.last_month ? 'fin ' + data.last_month_label : 'aucun mois') + '.') : '';
         document.getElementById('budgetInfos').innerHTML = escapeHtml(info) +
@@ -735,16 +735,16 @@ function updateEcartCell(compte){
     renderResultFromRows();
 }
 
-function renderResult(targetId, totaux, logistique){
+function renderResult(targetId, totaux, logistique, horsClasse8){
     document.getElementById(targetId).innerHTML =
       '<strong>Compte de résultat</strong><br>' +
       'Temporaire : Produits ' + fmtTotalBudget(totaux.produits_temp, true) + ' - Charges ' + fmtTotalBudget(totaux.charges_temp, true) +
       ' = <strong>' + fmtTotalBudget(totaux.resultat_temp, true) + '</strong><br>' +
       'Définitif : Produits ' + fmtTotalBudget(totaux.produits_def, true) + ' - Charges ' + fmtTotalBudget(totaux.charges_def, true) +
-      ' = <strong>' + fmtTotalBudget(totaux.resultat_def, true) + '</strong>' + renduLogistique(logistique);
+      ' = <strong>' + fmtTotalBudget(totaux.resultat_def, true) + '</strong>' + renduLogistique(logistique, 'avec classe 8') + renduLogistique(horsClasse8, 'hors classe 8');
 }
 
-function renduLogistique(info){
+function renduLogistique(info, variante){
     if (!info) return '';
     const messages = {
         secteur_absent: 'Aucun secteur « Logistique » trouvé.',
@@ -758,7 +758,7 @@ function renduLogistique(info){
         resultat_incomplet: 'Le résultat définitif du secteur est à compléter.',
         saisies_en_cours: 'Enregistrez les montants pour actualiser l’indicateur.'
     };
-    const libelle = '<strong>Résultat avec logistique</strong> <small>(indicatif, sur le définitif)</small>';
+    const libelle = '<strong>Résultat avec logistique (' + variante + ')</strong> <small>(indicatif, sur le définitif)</small>';
     const detail = info.etat === 'calcule'
         ? 'Charge logistique estimée (' + fmt(info.taux_pct) + ' %) : ' + fmtTotalBudget(info.charge, true) +
           '<br>' + libelle + ' : <strong>' + fmtTotalBudget(info.resultat, true) + '</strong>'
@@ -1041,9 +1041,10 @@ function renderResultFromRows(){
     tot.resultat_temp = tot.produits_temp == null || tot.charges_temp == null ? null : tot.produits_temp - tot.charges_temp;
     tot.resultat_def = tot.produits_def == null || tot.charges_def == null ? null : tot.produits_def - tot.charges_def;
     // Les autres secteurs et le taux proviennent du dernier budget enregistré.
-    const logistique = salaryMeta.logistique;
-    renderResult('budgetResultat', tot, logistique && logistique.etat !== 'secteur_logistique'
-        ? {etat:'saisies_en_cours'} : logistique);
+    const aActualiser = info => info && info.etat !== 'secteur_logistique'
+        ? {etat:'saisies_en_cours'} : info;
+    renderResult('budgetResultat', tot, aActualiser(salaryMeta.logistique),
+        aActualiser(salaryMeta.logistique_hors_classe_8));
 }
 
 // ---- Étape 2 : paramétrage des comptes PS ----

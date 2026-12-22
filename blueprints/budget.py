@@ -699,51 +699,72 @@ def api_budget_previsionnel_config_delete(config_id):
         conn.close()
 
 
-def _resultat_avec_logistique(conn, type_budget, annee, secteur_id, totaux, lignes_fec):
-    """Indicateur en lecture seule, basé uniquement sur les montants définitifs."""
+def _resultats_avec_logistique(conn, type_budget, annee, secteur_id, data, lignes_fec):
+    """Deux indicateurs indépendants, sur les mêmes comptes définitifs."""
     secteurs = conn.execute('SELECT id, nom FROM secteurs').fetchall()
     logistiques = _ids_secteur_logistique(secteurs)
+    cles = ('logistique', 'logistique_hors_classe_8')
     if not logistiques:
-        return {'etat': 'secteur_absent'}
+        return {cle: {'etat': 'secteur_absent'} for cle in cles}
     if len(logistiques) != 1:
-        return {'etat': 'secteur_ambigu'}
+        return {cle: {'etat': 'secteur_ambigu'} for cle in cles}
     logistique_id = logistiques[0]
     if secteur_id == logistique_id:
-        return {'etat': 'secteur_logistique'}
+        return {cle: {'etat': 'secteur_logistique'} for cle in cles}
 
-    def charges_def(sid):
-        if sid == secteur_id:
-            return totaux['charges_def']
-        # Le périmètre des comptes est le même qu'à l'écran. Il est inutile de
-        # recalculer la paie ou les propositions des autres secteurs.
-        comptes = _compute_budget_previsionnel(
+    # Une lecture des comptes par secteur suffit pour les deux variantes.
+    totaux = {cle: {} for cle in cles}
+    if secteur_id not in {s['id'] for s in secteurs}:
+        return {cle: {'etat': 'resultat_incomplet'} for cle in cles}
+    for secteur in secteurs:
+        sid = secteur['id']
+        comptes = data['rows'] if sid == secteur_id else _compute_budget_previsionnel(
             conn, type_budget, annee, sid, comptes_seuls=True, lignes_fec=lignes_fec,
         )
-        return _totaux_budget(comptes)['charges_def']
+        totaux['logistique'][sid] = data['totaux'] if sid == secteur_id else _totaux_budget(comptes)
+        totaux['logistique_hors_classe_8'][sid] = _totaux_budget(
+            [r for r in comptes if not r['compte_num'].startswith('8')],
+        )
 
-    charges_logistique = charges_def(logistique_id)
-    if charges_logistique is None:
-        return {'etat': 'logistique_incomplete'}
-    if charges_logistique == 0:
-        return {'etat': 'sans_charges'}
-    if charges_logistique < 0:
-        return {'etat': 'logistique_negative'}
+    def calculer(par_secteur):
+        courant = par_secteur[secteur_id]
+        charges_logistique = par_secteur[logistique_id]['charges_def']
+        if charges_logistique is None:
+            return {'etat': 'logistique_incomplete'}
+        if charges_logistique == 0:
+            return {'etat': 'sans_charges'}
+        if charges_logistique < 0:
+            return {'etat': 'logistique_negative'}
+        charges = [t['charges_def'] for t in par_secteur.values()]
+        if any(c is None for c in charges):
+            return {'etat': 'charges_incompletes'}
+        charges_totales = sum(Decimal(str(c)) for c in charges)
+        if charges_totales <= 0:
+            return {'etat': 'total_non_positif'}
+        if courant['resultat_def'] is None:
+            return {'etat': 'resultat_incomplet'}
 
-    charges = [charges_def(s['id']) for s in secteurs if s['id'] != logistique_id]
-    if any(c is None for c in charges):
-        return {'etat': 'charges_incompletes'}
-    charges_totales = Decimal(str(charges_logistique)) + sum(Decimal(str(c)) for c in charges)
-    if charges_totales <= 0:
-        return {'etat': 'total_non_positif'}
-    if totaux['resultat_def'] is None:
-        return {'etat': 'resultat_incomplet'}
+        taux = Decimal(str(charges_logistique)) / charges_totales
+        quote_part = (Decimal(str(courant['charges_def'])) * taux).quantize(
+            Decimal('0.01'), rounding=ROUND_HALF_UP,
+        )
+        return {'etat': 'calcule', 'taux_pct': float(taux * 100), 'charge': float(quote_part),
+                'resultat': float(Decimal(str(courant['resultat_def'])) - quote_part)}
 
-    taux = Decimal(str(charges_logistique)) / charges_totales
-    quote_part = (Decimal(str(totaux['charges_def'])) * taux).quantize(
-        Decimal('0.01'), rounding=ROUND_HALF_UP,
-    )
-    return {'etat': 'calcule', 'taux_pct': float(taux * 100), 'charge': float(quote_part),
-            'resultat': float(Decimal(str(totaux['resultat_def'])) - quote_part)}
+    return {cle: calculer(totaux[cle]) for cle in cles}
+
+
+_MESSAGES_LOGISTIQUE = {
+    'secteur_absent': 'Aucun secteur « Logistique » trouvé.',
+    'secteur_ambigu': 'Plusieurs secteurs portent le nom « Logistique ».',
+    'secteur_logistique': 'Non applicable au secteur Logistique lui-même.',
+    'sans_charges': 'Le secteur Logistique n’a pas de charges définitives.',
+    'logistique_incomplete': 'Les charges définitives du secteur Logistique sont à compléter.',
+    'logistique_negative': 'Les charges définitives du secteur Logistique sont négatives.',
+    'charges_incompletes': 'Les charges définitives ne sont pas renseignées pour tous les comptes.',
+    'total_non_positif': 'Le total des charges définitives n’est pas positif.',
+    'resultat_incomplet': 'Le résultat définitif du secteur est à compléter.',
+}
 
 
 @budget_bp.route('/api/budget-previsionnel/donnees')
@@ -795,9 +816,9 @@ def api_budget_previsionnel_donnees():
             lignes_fec=lignes_fec,
         )
         if not global_mode:
-            data['logistique'] = _resultat_avec_logistique(
-                conn, type_budget, annee, secteur_id, data['totaux'], lignes_fec,
-            )
+            data.update(_resultats_avec_logistique(
+                conn, type_budget, annee, secteur_id, data, lignes_fec,
+            ))
             data['reference_budget'] = reference_budget(conn, type_budget, annee, secteur_id)
             data['annees_reference'] = [r[0] for r in conn.execute(
                 'SELECT DISTINCT annee FROM bilan_fec_donnees WHERE annee < ? ORDER BY annee DESC', (annee,))]
@@ -1098,9 +1119,13 @@ def api_budget_previsionnel_export_pdf():
                 return jsonify({'error': 'Aucun secteur associé'}), 400
             secteur_id = user['secteur_id']
 
+        lignes_fec = None if global_mode else _lignes_fec_budget(conn, annee)
         data = _compute_budget_previsionnel(
             conn=conn, type_budget=type_budget, annee=annee, secteur_id=secteur_id,
-            inflation=inflation or 0, global_mode=global_mode
+            inflation=inflation or 0, global_mode=global_mode, lignes_fec=lignes_fec,
+        )
+        indicateurs = {} if global_mode else _resultats_avec_logistique(
+            conn, type_budget, annee, secteur_id, data, lignes_fec,
         )
 
         from reportlab.lib.pagesizes import A4
@@ -1108,7 +1133,7 @@ def api_budget_previsionnel_export_pdf():
         from reportlab.lib.units import cm
         from reportlab.platypus import (
             SimpleDocTemplate, Table as RLTable, TableStyle, Paragraph, Spacer,
-            CondPageBreak,
+            CondPageBreak, KeepTogether,
         )
         from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
         from xml.sax.saxutils import escape
@@ -1326,6 +1351,22 @@ def api_budget_previsionnel_export_pdf():
                 f"Résultat {libelle_type.lower()} {annee} : " + (resultat_pdf(resultat_n) if resultat_n is not None else ''),
                 styles['Heading3']
             ))
+        if indicateurs:
+            bloc_logistique = []
+            for cle, libelle in (
+                ('logistique', 'Résultat avec logistique (avec classe 8)'),
+                ('logistique_hors_classe_8', 'Résultat avec logistique (hors classe 8)'),
+            ):
+                info = indicateurs[cle]
+                if info['etat'] == 'calcule':
+                    detail = (f"{resultat_pdf(info['resultat'])} "
+                              f"(taux {info['taux_pct']:.2f} %, charge estimée {resultat_pdf(info['charge'])})")
+                else:
+                    detail = _MESSAGES_LOGISTIQUE[info['etat']]
+                bloc_logistique.append(Paragraph(f"<b>{libelle}</b> : {detail}", styles['Normal']))
+            bloc_logistique.append(Paragraph("Indicateurs sur les montants définitifs, sans modification du budget.",
+                                             styles['Normal']))
+            elements.append(KeepTogether(bloc_logistique))
         doc.build(elements)
         pdf = buffer.getvalue()
         buffer.close()
