@@ -81,7 +81,10 @@ assert(!element('budgetResultat').innerHTML.includes('110,00'), 'Aucun faux exc�
 
 const secteursTotaux = {charges_temp:100000, produits_temp:145000, resultat_temp:45000,
   charges_def:100000, produits_def:145000, resultat_def:45000};
-context.renderResult('budgetResultat', secteursTotaux, {etat:'calcule', taux_pct:20, charge:20000, resultat:25000});
+context.renderResult('budgetResultat', secteursTotaux, {etat:'calcule', taux_pct:20, charge:20000, resultat:25000}, {etat:'calcule', taux_pct:10, charge:10000, resultat:35000});
+assert(element('budgetResultat').innerHTML.includes('Résultat avec logistique (avec classe 8)'));
+assert(element('budgetResultat').innerHTML.includes('Résultat avec logistique (hors classe 8)'));
+assert(element('budgetResultat').innerHTML.includes(context.fmt(35000)));
 assert(element('budgetResultat').innerHTML.includes('Résultat avec logistique'));
 assert(element('budgetResultat').innerHTML.includes('20,00 %'));
 assert(element('budgetResultat').innerHTML.includes(context.fmt(25000)));
@@ -90,9 +93,10 @@ assert(!element('globalResultat').innerHTML.includes('logistique'));
 context.renderResult('budgetResultat', secteursTotaux, {etat:'sans_charges'});
 assert(element('budgetResultat').innerHTML.includes('n’a pas de charges définitives'));
 assert(!element('budgetResultat').innerHTML.includes(context.fmt(25000)));
-context.salaryMeta = {...data, logistique:{etat:'calcule', taux_pct:20, charge:20000, resultat:25000}};
+context.salaryMeta = {...data, logistique:{etat:'calcule', taux_pct:20, charge:20000, resultat:25000}, logistique_hors_classe_8:{etat:'calcule', taux_pct:10, charge:10000, resultat:35000}};
 context.renderResultFromRows();
-assert(element('budgetResultat').innerHTML.includes('Enregistrez les montants'));
+assert.equal(element('budgetResultat').innerHTML.match(/Enregistrez les montants/g).length, 2);
+assert(!element('budgetResultat').innerHTML.includes(context.fmt(35000)));
 assert(!element('budgetResultat').innerHTML.includes(context.fmt(25000)));
 context.salaryMeta = data;
 context.renderResult('globalResultat', partialTotals);

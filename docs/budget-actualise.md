@@ -281,8 +281,16 @@ intégrale des charges de la Logistique entre les autres secteurs.
 Un message remplace le calcul si le secteur Logistique est absent, s’il n’a
 pas de charges ou si des montants nécessaires ne sont pas renseignés. Les
 modifications en cours doivent être enregistrées pour actualiser l’indicateur.
-Cette ligne n’est ni enregistrée ni reportée dans le budget général, le suivi
-budgétaire ou les PDF.
+Deux lignes sont affichées : avec classe 8 et hors classe 8. La seconde
+exclut les comptes 8 des charges de Logistique, des charges totales, et des
+charges et produits du secteur affiché. Les deux calculs sont indépendants :
+si seuls des comptes 8 sont à compléter, le résultat hors classe 8 peut
+rester calculable ; si la Logistique n’a que des charges de classe 8, seul
+le résultat avec classe 8 peut être calculé. Les deux lignes figurent au
+pied des PDF secteur (initial, actualisé et alternatif), avec le taux et
+la charge estimée ou un message si le calcul est indisponible.
+Ces indicateurs ne sont ni enregistrés ni reportés dans le budget général,
+son PDF ou le suivi budgétaire.
 
 Pour **Logistique** uniquement, la direction et la comptabilité peuvent ajouter
 des comptes **86** (emplois en charges) et **87** (contributions en produits)
