@@ -333,3 +333,136 @@ def test_document_altere_et_rollback(auth_client, db, app, sample_users, tmp_pat
     deposer(auth_client, url, uid)
     assert list(chemin.parent.iterdir()) == [chemin]
     assert db.execute('SELECT count(*) FROM formation_pieces').fetchone()[0] == 1
+
+
+def reprendre(client, uid, **champs):
+    return client.post(BASE+'/reprise', data={**DEMANDE, 'salarie_id': uid, 'etat': 'realisee', **champs})
+
+
+def test_migration_reprise_preserve_dossiers(db):
+    assert db.execute("SELECT statut FROM schema_migrations WHERE version='0099'").fetchone()[0] == 'ok'
+    with sqlite3.connect(':memory:') as ancienne:
+        import_module('migrations.0095_formations').upgrade(ancienne)
+        ancienne.execute("""INSERT INTO formations(demandeur_id,collective,intitule,organisme,objectifs,
+            lieu,debut,fin,centiemes,centimes,repas,nuits,commentaire,decision,etat)
+            VALUES(1,0,'Exemple','Test','Projet','Centre','2025-01-01','2025-01-02',700,
+                   20000,0,0,'','accord','realisee')""")
+        migration = import_module('migrations.0099_reprise_formations')
+        migration.upgrade(ancienne)
+        migration.upgrade(ancienne)
+        assert ancienne.execute("""SELECT reprise_par,demander_inscription,demander_fin,decision,etat
+                                   FROM formations""").fetchall() == [(None, 1, 1, 'accord', 'realisee')]
+
+
+@pytest.mark.parametrize('initial,fin', [(False, False), (True, False), (False, True), (True, True)])
+def test_reprise_documents_independants(admin_client, app, sample_users, db, monkeypatch, initial, fin):
+    sal = connecter(app, 'salarie_test', 'sal123')
+    uid = sample_users['salarie_id']
+    db.execute("UPDATE users SET email='salarie@example.org',email_notifications_enabled=1 WHERE id=?", (uid,))
+    db.commit()
+    envoyes = []
+    monkeypatch.setattr(email_service, 'is_email_configured', lambda: True)
+    monkeypatch.setattr(email_service, 'envoyer_email', lambda *args: (not envoyes.append(args), ''))
+    options = {}
+    if initial:
+        options['demander_inscription'] = 'oui'
+    if fin:
+        options['demander_fin'] = 'oui'
+    r = reprendre(admin_client, uid, email='autre@example.org', **options)
+    assert r.status_code == 302
+    url = r.location
+    ligne = db.execute('SELECT * FROM formations').fetchone()
+    assert ligne['demandeur_id'] == uid and ligne['reprise_par'] == sample_users['directeur_id']
+    assert ligne['decision'] == 'accord' and ligne['etat'] == 'realisee'
+    assert ligne['decision_le'] is None and ligne['decision_par'] is None
+    assert admin_client.get(f'{url}/courrier/{uid}').status_code == 404
+    assert 'Médiation numérique' in sal.get(BASE).text
+    assert 'Vous pouvez vous inscrire' not in sal.get(url).text
+    assert ('Relancer Jean' in admin_client.get(url).text) == (initial or fin)
+    assert not envoyes
+    with app.app_context():
+        rappels_automatiques(datetime(2026, 3, 5))
+    assert len(envoyes) == int(fin)
+    if fin:
+        assert envoyes[0][0] == 'salarie@example.org'
+        assert 'Facture' in envoyes[0][2] and 'Programme détaillé' not in envoyes[0][2]
+    admin_client.post(f'{url}/relancer/{uid}')
+    assert len(envoyes) == int(fin) + int(initial or fin)
+    for contenu in [sal.get(BASE).text] + [e[2] for e in envoyes[int(fin):]]:
+        assert ('Programme détaillé' in contenu) == initial
+        assert ('Certificat de réalisation' in contenu) == fin
+        assert ('Facture à déposer' in contenu) == fin
+    for nature in ('programme', 'certificat', 'facture'):
+        deposer(sal, url, uid, nature)
+    assert db.execute('SELECT COUNT(*) FROM formation_pieces').fetchone()[0] == 3
+    assert 'Facture à déposer' not in sal.get(BASE).text
+    assert ('Convention' in sal.get(BASE).text) == initial
+
+
+def test_reprise_droits_et_formulaires(auth_client, app, db, sample_users):
+    admin = connecter(app, 'admin', 'Admin1234')
+    resp = connecter(app, 'resp_test', 'resp123')
+    compta = connecter(app, 'compta_test', 'compta123')
+    uid = sample_users['salarie_id']
+    for client in (auth_client, resp):
+        assert '/formations/reprise' not in client.get(BASE).text
+        assert client.get(BASE+'/reprise').status_code == 403
+        assert reprendre(client, uid).status_code == 403
+        assert client.post(BASE+'/reprise/collective', data=DEMANDE).status_code == 403
+    assert reprendre(compta, uid, etat='invalide').status_code == 422
+    assert reprendre(admin, 999999).status_code == 422
+    assert not db.execute('SELECT 1 FROM formations').fetchall()
+    url = creer(auth_client, etat='realisee', reprise_par=uid, salarie_id=sample_users['directeur_id'],
+                decision='accord', demander_fin='non', demander_inscription='non')
+    ligne = db.execute('SELECT * FROM formations').fetchone()
+    assert ligne['decision'] == 'demandee' and ligne['demandeur_id'] == uid
+    assert ligne['reprise_par'] is None and ligne['demander_fin'] and ligne['demander_inscription']
+    admin.post('/delegations', data=dict(mission_key='suivi_formations',
+                                        delegated_user_id=sample_users['responsable_id']))
+    assert resp.get(url).status_code == 404
+    for client in (compta, resp, admin):
+        assert 'href="/formations/reprise"' in client.get(BASE).text
+        page = client.get(BASE+'/reprise').text
+        assert 'name="demander_inscription" value="oui" checked' not in page
+        assert 'name="demander_fin" value="oui" checked' not in page
+        assert 'name="demander_fin"' in page and 'name="demander_inscription"' in page
+        dossier = reprendre(client, uid, etat='remboursee', demander_fin='oui').location
+        assert 'Remboursée' in client.get(dossier).text
+        assert 'Relancer Jean' not in client.get(dossier).text
+    admin.post('/delegations', data=dict(mission_key='suivi_formations'))
+    assert reprendre(resp, uid).status_code == 403
+
+
+def test_reprise_compte_et_adresse_facultative(admin_client, db, sample_users):
+    uid = sample_users['salarie_id']
+    db.execute("UPDATE users SET actif=0 WHERE id=?", (uid,))
+    db.commit()
+    assert reprendre(admin_client, uid).status_code == 422
+    db.execute("UPDATE users SET actif=1, profil='prestataire' WHERE id=?", (uid,))
+    db.commit()
+    assert reprendre(admin_client, uid).status_code == 422
+    db.execute("UPDATE users SET profil='salarie', email='adresse-incomplete' WHERE id=?", (uid,))
+    db.commit()
+    dossier = reprendre(admin_client, uid, demander_inscription='oui')
+    assert dossier.status_code == 302
+    assert 'adresse e-mail du compte' in admin_client.get(dossier.location).text
+    assert not db.execute('SELECT email FROM formations').fetchone()[0]
+
+
+def test_reprise_collective_choix_et_echeance(admin_client, app, db, sample_users):
+    sal = connecter(app, 'salarie_test', 'sal123')
+    resp = connecter(app, 'resp_test', 'resp123')
+    uid = sample_users['salarie_id']
+    rid = sample_users['responsable_id']
+    valeurs = dict(DEMANDE, salarie_id=rid, participants=[uid], secteur=sample_users['secteur_id'],
+                   etat='en_cours', demander_fin='oui', fin='2026-03-10')
+    url = admin_client.post(BASE+'/reprise/collective', data=valeurs).location
+    assert 'Ouvrir le dossier' not in sal.get(BASE).text
+    assert 'Relancer' not in admin_client.get(url).text
+    assert resp.get(url).status_code == 200
+    assert admin_client.post(url+'/corriger', data=dict(DEMANDE, revision=0)).status_code == 302
+    assert 'Certificat de réalisation' in sal.get(BASE).text
+    assert 'Facture à déposer' not in sal.get(BASE).text
+    assert 'Facture à déposer' in resp.get(BASE).text
+    assert 'Programme détaillé' not in resp.get(BASE).text
+    assert db.execute('SELECT COUNT(*) FROM formation_contacts').fetchone()[0] == 2

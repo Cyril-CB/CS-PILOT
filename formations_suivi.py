@@ -38,9 +38,13 @@ def notifications(conn, uid, direction, jour):
                WHERE p.formation_id=f.id AND p.user_id=c.user_id) AS natures
               FROM formations f JOIN formation_contacts c
               ON c.formation_id=f.id WHERE c.user_id=? AND f.decision='accord'
-              AND f.etat!='remboursee' AND (c.relance_le IS NOT NULL OR f.fin<?)""", (uid, jour)):
+              AND f.etat!='remboursee' AND (
+                (f.demander_inscription=1 AND c.user_id=f.demandeur_id
+                 AND f.prise_en_charge_le IS NULL AND (f.reprise_par IS NOT NULL OR c.relance_le IS NOT NULL))
+                OR (f.demander_fin=1 AND f.fin<?))""", (uid, jour)):
         personne = dict(dossier, pieces=dict.fromkeys((dossier['natures'] or '').split(',')))
-        manque = attendues(dossier, personne, jour, apres_seulement=not personne['relance_le'])
+        montrer_inscription = dossier['reprise_par'] is not None or personne['relance_le']
+        manque = attendues(dossier, personne, jour, apres_seulement=not montrer_inscription)
         if manque:
             avis.append({'id': dossier['id'], 'intitule': dossier['intitule'], 'texte': ' · '.join(manque)})
     return avis
@@ -71,7 +75,7 @@ def rappels_automatiques(quand):
         candidats = conn.execute("""SELECT f.id,c.user_id FROM formations f
             JOIN formation_contacts c ON c.formation_id=f.id
             JOIN users u ON u.id=c.user_id
-            WHERE f.decision='accord' AND f.etat!='remboursee' AND f.fin<?
+            WHERE f.decision='accord' AND f.etat!='remboursee' AND f.demander_fin=1 AND f.fin<?
               AND c.rappel_fin IS NOT f.fin AND (c.tentative_le IS NULL OR c.tentative_le<=?)
               AND u.actif=1 AND u.profil!='prestataire'""", (jour, seuil)).fetchall()
         for fid, uid in candidats:

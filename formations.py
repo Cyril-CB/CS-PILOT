@@ -34,7 +34,7 @@ def centimes(valeur, libelle, minimum=0):
     raise ValueError(f'{libelle} invalide. Saisissez un nombre à deux décimales au maximum.')
 
 
-def _email_valide(adresse):
+def email_valide(adresse):
     """Contrôler séparément chaque partie de l’adresse, en temps linéaire."""
     if len(adresse) > 254 or not adresse.isascii():
         return False
@@ -59,7 +59,7 @@ def valider(form):
                   ('lieu', 180, 'Le lieu', True), ('objectifs', 2000, 'Le champ Objectifs', True),
                   ('commentaire', 2000, 'Le commentaire', False), ('email', 254, 'L’e-mail', False))}
     mail = champs['email']
-    if mail and not _email_valide(mail):
+    if mail and not email_valide(mail):
         raise ValueError('Vérifiez l’adresse e-mail ou laissez-la vide.')
     for cle in ('debut', 'fin'):
         try:
@@ -99,9 +99,10 @@ def attendues(dossier, contact, jour, apres_seulement=False):
     recues = contact['pieces']
     communes = contact['user_id'] == dossier['demandeur_id']
     manquent = []
-    if communes and not apres_seulement and not dossier['prise_en_charge_le']:
+    if (communes and dossier['demander_inscription'] and not apres_seulement
+            and not dossier['prise_en_charge_le']):
         manquent.extend(libelle for cle, libelle in INSCRIPTION.items() if cle not in recues)
-    if dossier['fin'] < jour:
+    if dossier['demander_fin'] and dossier['fin'] < jour:
         if contact['participant'] and not PRESENCE.keys() & recues.keys():
             manquent.append('Certificat de réalisation et/ou feuilles d’émargement')
         if communes and not dossier['facture_compta'] and 'facture' not in recues:

@@ -1,4 +1,4 @@
-"""Schéma partagé entre installation neuve et migration 0095."""
+"""Schéma partagé entre installation neuve et migrations 0095 et 0099."""
 
 
 def creer_schema(conn):
@@ -42,3 +42,16 @@ def creer_schema(conn):
     conn.execute("""CREATE TABLE IF NOT EXISTS formation_plafonds (
         annee INTEGER PRIMARY KEY, centimes INTEGER NOT NULL CHECK(centimes>0)
     )""")
+
+
+def ajouter_reprise(conn):
+    """Les demandes du circuit ordinaire conservent leurs deux lots obligatoires."""
+    colonnes = {ligne[1] for ligne in conn.execute('PRAGMA table_info(formations)')}
+    if 'reprise_par' not in colonnes:
+        conn.execute('ALTER TABLE formations ADD COLUMN reprise_par INTEGER REFERENCES users(id)')
+    if 'demander_inscription' not in colonnes:
+        conn.execute("""ALTER TABLE formations ADD COLUMN demander_inscription
+                        INTEGER NOT NULL DEFAULT 1 CHECK(demander_inscription IN (0,1))""")
+    if 'demander_fin' not in colonnes:
+        conn.execute("""ALTER TABLE formations ADD COLUMN demander_fin
+                        INTEGER NOT NULL DEFAULT 1 CHECK(demander_fin IN (0,1))""")

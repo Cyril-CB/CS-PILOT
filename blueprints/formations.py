@@ -185,33 +185,62 @@ def verifier_revision(d):
         raise ValueError('Le dossier a changé. Vérifiez les informations avant de recommencer.')
 
 
+@formations_bp.route('/reprise', endpoint='reprise', defaults={'reprise': True}, methods=['GET', 'POST'])
+@formations_bp.route('/reprise/collective', endpoint='reprise_collective',
+                     defaults={'reprise': True, 'collective': True}, methods=['GET', 'POST'])
 @formations_bp.route('/nouvelle', methods=['GET', 'POST'])
 @formations_bp.route('/collective', endpoint='collective', defaults={'collective': True}, methods=['GET', 'POST'])
 @formations_bp.route('/<int:fid>/corriger', methods=['GET', 'POST'])
 @login_required
 @acces
-def formulaire(conn, droits, collective=False, d=None, personnes=None):
-    if d:
+def formulaire(conn, droits, collective=False, reprise=False, d=None, personnes=None):
+    if reprise:
+        if not (droits['centre'] or droits['delegue']):
+            abort(403)
+    elif d:
         if not droits['gestion']:
             abort(403)
         collective = bool(d['collective'])
     elif collective and not droits['collectif']:
         abort(403)
-    secteur = None if droits['centre'] else session.get('secteur_id')
-    choix = liste_salaries(conn, secteur) if collective and not d else []
-    secteurs = conn.execute('SELECT id,nom FROM secteurs ORDER BY nom').fetchall() if choix else []
-    if request.method == 'GET':
-        valeurs = dict(d) if d else dict(email=conn.execute('SELECT email FROM users WHERE id=?',
-                                         (droits['uid'],)).fetchone()[0] or '', repas=0)
-        if d:
-            valeurs.update(duree=d['centiemes']/100, cout=d['centimes']/100,
-                           hebergement='oui' if d['nuits'] else 'non')
+    secteur = None if droits['centre'] or reprise else session.get('secteur_id')
+    choix = liste_salaries(conn, secteur) if reprise or (collective and not d) else []
+    secteurs = conn.execute('SELECT id,nom FROM secteurs ORDER BY nom').fetchall() if choix and collective else []
+
+    def afficher_formulaire(valeurs, selection):
         return afficher('formulaire', droits, valeurs=valeurs, collective=collective, choix=choix,
-                        secteurs=secteurs, secteur=secteur, d=d, selection=[])
+                        secteurs=secteurs, secteur=secteur, d=d, selection=selection, reprise=reprise)
+
+    if request.method == 'GET':
+        valeurs = dict(repas=0)
+        if d:
+            valeurs = dict(d, duree=d['centiemes']/100, cout=d['centimes']/100,
+                           hebergement='oui' if d['nuits'] else 'non')
+        elif not reprise and not collective:
+            valeurs['email'] = conn.execute('SELECT email FROM users WHERE id=?',
+                                            (droits['uid'],)).fetchone()[0] or ''
+        return afficher_formulaire(valeurs, [])
     try:
-        valeurs = metier.valider(request.form)
+        uid = droits['uid']
+        champs = request.form
+        if reprise:
+            uid = next((s['id'] for s in choix if str(s['id']) == champs.get('salarie_id')), None)
+            if uid is None:
+                raise ValueError('Sélectionnez un salarié actif pour ce dossier.')
+            if champs.get('etat') not in metier.ETATS:
+                raise ValueError('Choisissez l’état actuel de la formation.')
+            # Ne jamais reprendre les coordonnées du gestionnaire qui saisit le dossier.
+            champs = request.form.copy()
+            champs['email'] = ''
+        valeurs = metier.valider(champs)
         if collective:
             valeurs['email'] = None
+        elif reprise:
+            adresse = (conn.execute('SELECT email FROM users WHERE id=?', (uid,)).fetchone()[0] or '').strip()
+            if adresse and not metier.email_valide(adresse):
+                flash('L’adresse e-mail du compte est invalide. Le dossier sera repris sans e-mail.', 'warning')
+            else:
+                valeurs['email'] = adresse
         if d:
             verifier_revision(d)
             conn.execute("""UPDATE formations SET intitule=:intitule, organisme=:organisme,
@@ -220,7 +249,6 @@ def formulaire(conn, droits, collective=False, d=None, personnes=None):
                 email=:email, revision=revision+1 WHERE id=:fid""", dict(valeurs, fid=d['id']))
             flash('Correction enregistrée.', 'success')
             return retour(d['id'])
-        uid = droits['uid']
         participants = {uid}
         origine = None
         if collective:
@@ -236,17 +264,23 @@ def formulaire(conn, droits, collective=False, d=None, personnes=None):
                     raise ValueError('Choisissez un secteur valide.')
                 origine = int(source)
         fid = conn.execute("""INSERT INTO formations (demandeur_id, collective, secteur_id, intitule,
-             organisme, objectifs, lieu, debut, fin, centiemes, centimes, repas, nuits, commentaire, email)
+             organisme, objectifs, lieu, debut, fin, centiemes, centimes, repas, nuits, commentaire, email,
+             reprise_par, decision, etat, demander_inscription, demander_fin)
              VALUES (:uid,:collective,:secteur,:intitule,:organisme,:objectifs,:lieu,:debut,:fin,
-                     :centiemes,:centimes,:repas,:nuits,:commentaire,:email)""",
-             dict(valeurs, uid=uid, collective=collective, secteur=origine)).lastrowid
+                     :centiemes,:centimes,:repas,:nuits,:commentaire,:email,
+                     :reprise_par,:decision,:etat,:demander_inscription,:demander_fin)""",
+             dict(valeurs, uid=uid, collective=collective, secteur=origine,
+                  reprise_par=droits['uid'] if reprise else None,
+                  decision='accord' if reprise else 'demandee',
+                  etat=champs['etat'] if reprise else None,
+                  demander_inscription=not reprise or champs.get('demander_inscription') == 'oui',
+                  demander_fin=not reprise or champs.get('demander_fin') == 'oui')).lastrowid
         conn.executemany('INSERT INTO formation_contacts(formation_id,user_id,participant) VALUES(?,?,?)',
                          [(fid, cible, cible in participants) for cible in participants | {uid}])
     except ValueError as exc:
         flash(str(exc), 'error')
-        return afficher('formulaire', droits, valeurs=request.form, collective=collective, choix=choix,
-                        secteurs=secteurs, secteur=secteur, d=d, selection=request.form.getlist('participants')), 422
-    flash('Demande transmise à la direction.', 'success')
+        return afficher_formulaire(request.form, request.form.getlist('participants')), 422
+    flash('Dossier repris avec son accord initial.' if reprise else 'Demande transmise à la direction.', 'success')
     return retour(fid)
 
 
@@ -313,7 +347,7 @@ def pdf(fichier, nom):
 @login_required
 @acces
 def courrier(conn, droits, d, personnes, uid):
-    if not droits['centre'] or d['decision'] == 'demandee' or not personnes.get(uid, {}).get('participant'):
+    if not droits['centre'] or not d['decision_le'] or not personnes.get(uid, {}).get('participant'):
         abort(404)
     personne = conn.execute('SELECT nom,prenom,adresse FROM users WHERE id=?', (uid,)).fetchone()
     return pdf(metier.courrier(d, personne, nom_centre(conn)), f"formation-{d['id']}-{uid}.pdf")
