@@ -1097,6 +1097,13 @@ def api_budget_previsionnel_export_pdf():
     secteur_id = request.args.get('secteur_id', type=int)
     inflation = request.args.get('inflation', type=float, default=0)
     global_mode = request.args.get('global') == '1'
+    mode_logistique = request.args.get('logistique', 'sans')
+    modes_logistique = {
+        'avec_classe_8': ('logistique', 'avec classe 8'),
+        'hors_classe_8': ('logistique_hors_classe_8', 'sans classe 8'),
+    }
+    if mode_logistique != 'sans' and mode_logistique not in modes_logistique:
+        return jsonify({'error': 'Option logistique invalide'}), 400
     if type_budget not in TYPES_BUDGET:
         return jsonify({'error': 'Type de budget invalide'}), 400
     if type_budget == 'alternatif' and profil == 'responsable':
@@ -1105,6 +1112,8 @@ def api_budget_previsionnel_export_pdf():
         return jsonify({'error': 'Année requise'}), 400
     if global_mode and profil not in ['directeur', 'comptable']:
         return jsonify({'error': 'Accès non autorisé'}), 403
+    if global_mode and mode_logistique != 'sans':
+        return jsonify({'error': 'Logistique applicable uniquement aux PDF secteur'}), 400
     if not global_mode and not secteur_id and profil in ['directeur', 'comptable']:
         return jsonify({'error': 'Secteur requis'}), 400
 
@@ -1124,16 +1133,19 @@ def api_budget_previsionnel_export_pdf():
             conn=conn, type_budget=type_budget, annee=annee, secteur_id=secteur_id,
             inflation=inflation or 0, global_mode=global_mode, lignes_fec=lignes_fec,
         )
-        indicateurs = {} if global_mode else _resultats_avec_logistique(
-            conn, type_budget, annee, secteur_id, data, lignes_fec,
-        )
+        info_logistique = None
+        if mode_logistique != 'sans':
+            cle, libelle_logistique = modes_logistique[mode_logistique]
+            info_logistique = _resultats_avec_logistique(
+                conn, type_budget, annee, secteur_id, data, lignes_fec,
+            )[cle]
 
         from reportlab.lib.pagesizes import A4
         from reportlab.lib import colors
         from reportlab.lib.units import cm
         from reportlab.platypus import (
             SimpleDocTemplate, Table as RLTable, TableStyle, Paragraph, Spacer,
-            CondPageBreak, KeepTogether,
+            CondPageBreak,
         )
         from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
         from xml.sax.saxutils import escape
@@ -1149,11 +1161,39 @@ def api_budget_previsionnel_export_pdf():
             if secteur:
                 titre = f"Budget {secteur['nom']} - {libelle_type} - {annee}"
 
+        # La quote-part est une ligne de présentation, jamais une saisie.
+        # Les comparatifs historiques restent les budgets/réalisés enregistrés.
+        if info_logistique and info_logistique['etat'] == 'calcule':
+            montant = info_logistique['charge']
+            ligne = {
+                'compte_num': '62', 'categorie': '62', 'nature': 'charges',
+                'libelle': 'Charges indirectes de fonctionnement', 'logistique_pdf': True,
+                'N-2': 0, 'N-1': 0, 'initial': 0, 'def': montant,
+                'pdf_n2': 0, 'pdf_initial_n1': 0, 'pdf_actualise_n1': 0,
+                'pdf_initial_n': montant, 'pdf_ecart': montant,
+            }
+            data['rows'] = sorted([*data['rows'], ligne], key=lambda r: r['compte_num'])
+        else:
+            montant = 0
+
         buffer = io.BytesIO()
         doc = SimpleDocTemplate(buffer, pagesize=A4, leftMargin=1 * cm, rightMargin=1 * cm,
                                 topMargin=1 * cm, bottomMargin=1 * cm)
         styles = getSampleStyleSheet()
         elements = [Paragraph(titre, styles['Title']), Spacer(1, 0.3 * cm)]
+        if info_logistique:
+            if info_logistique['etat'] == 'calcule':
+                elements.append(Paragraph(
+                    f"Budget avec logistique ({libelle_logistique}) — taux {info_logistique['taux_pct']:.2f} %. "
+                    "Quote-part ajoutée au seul budget exporté, comparatifs inchangés.",
+                    styles['Normal']))
+            else:
+                elements.append(Paragraph(
+                    f"Logistique demandée ({libelle_logistique}), non intégrée : "
+                    f"{_MESSAGES_LOGISTIQUE[info_logistique['etat']]}",
+                    styles['Normal']))
+        elif not global_mode:
+            elements.append(Paragraph('Budget sans répartition logistique.', styles['Normal']))
 
         # En budget actualisé, le document sert à comparer l'atterrissage au
         # budget voté : la colonne « Temporaire » (aide à la saisie) laisse la
@@ -1225,7 +1265,8 @@ def api_budget_previsionnel_export_pdf():
                 # il porte sur la valeur définitive ; une absence de saisie
                 # reste inconnue, comme à l'écran.
                 return [
-                    r['compte_num'], r['libelle'],
+                    r['compte_num'], (Paragraph(escape(r['libelle']), style_libelle)
+                                      if r.get('logistique_pdf') else r['libelle']),
                     f"{r['N-2']:.2f}", f"{r['N-1']:.2f}",
                     f"{float(r.get('initial') or 0):.2f}",
                     montant_pdf(r['def'], defaut='Non saisi'),
@@ -1335,10 +1376,12 @@ def api_budget_previsionnel_export_pdf():
 
         if actualise:
             resultat_initial = initial_produits - initial_charges
-            ecart = tot['resultat_def'] - resultat_initial if tot['resultat_def'] is not None else None
+            resultat_actualise = (None if tot['resultat_def'] is None
+                                   else round(tot['resultat_def'] - montant, 2))
+            ecart = resultat_actualise - resultat_initial if resultat_actualise is not None else None
             elements.append(Paragraph(
                 f"Résultat initial : {resultat_initial:.2f} € | "
-                f"Résultat actualisé : {resultat_pdf(tot['resultat_def'])} | "
+                f"Résultat actualisé : {resultat_pdf(resultat_actualise)} | "
                 f"Écart : {resultat_pdf(ecart, signe=True)}",
                 styles['Heading3']
             ))
@@ -1351,22 +1394,6 @@ def api_budget_previsionnel_export_pdf():
                 f"Résultat {libelle_type.lower()} {annee} : " + (resultat_pdf(resultat_n) if resultat_n is not None else ''),
                 styles['Heading3']
             ))
-        if indicateurs:
-            bloc_logistique = []
-            for cle, libelle in (
-                ('logistique', 'Résultat avec logistique (avec classe 8)'),
-                ('logistique_hors_classe_8', 'Résultat avec logistique (hors classe 8)'),
-            ):
-                info = indicateurs[cle]
-                if info['etat'] == 'calcule':
-                    detail = (f"{resultat_pdf(info['resultat'])} "
-                              f"(taux {info['taux_pct']:.2f} %, charge estimée {resultat_pdf(info['charge'])})")
-                else:
-                    detail = _MESSAGES_LOGISTIQUE[info['etat']]
-                bloc_logistique.append(Paragraph(f"<b>{libelle}</b> : {detail}", styles['Normal']))
-            bloc_logistique.append(Paragraph("Indicateurs sur les montants définitifs, sans modification du budget.",
-                                             styles['Normal']))
-            elements.append(KeepTogether(bloc_logistique))
         doc.build(elements)
         pdf = buffer.getvalue()
         buffer.close()

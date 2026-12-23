@@ -286,11 +286,20 @@ exclut les comptes 8 des charges de Logistique, des charges totales, et des
 charges et produits du secteur affiché. Les deux calculs sont indépendants :
 si seuls des comptes 8 sont à compléter, le résultat hors classe 8 peut
 rester calculable ; si la Logistique n’a que des charges de classe 8, seul
-le résultat avec classe 8 peut être calculé. Les deux lignes figurent au
-pied des PDF secteur (initial, actualisé et alternatif), avec le taux et
-la charge estimée ou un message si le calcul est indisponible.
-Ces indicateurs ne sont ni enregistrés ni reportés dans le budget général,
-son PDF ou le suivi budgétaire.
+le résultat avec classe 8 peut être calculé. Ces deux indicateurs restent
+visibles à l’écran.
+
+Le bouton **Export PDF secteur** ouvre un choix : sans logistique, avec
+logistique dont classe 8 ou avec logistique sans classe 8. Seule la quote-part
+choisie est ajoutée au PDF (initial, actualisé ou alternatif) sous le compte
+**62 — Charges indirectes de fonctionnement**, dans le sous-total 62, le total
+des charges et le résultat. Les colonnes de comparaison restent celles des
+budgets/réalisés enregistrés ; la quote-part ne concerne que le budget exporté.
+Le PDF précise l'option et le taux ou signale que la quote-part n'est pas
+intégrée si le calcul est indisponible, notamment pour le secteur Logistique.
+Les deux anciennes lignes en pied du PDF sont supprimées. Les montants des
+comptes existants ne sont pas modifiés, et aucune écriture n'est créée.
+Le budget général, son PDF et le suivi budgétaire restent inchangés.
 
 Pour **Logistique** uniquement, la direction et la comptabilité peuvent ajouter
 des comptes **86** (emplois en charges) et **87** (contributions en produits)
