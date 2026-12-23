@@ -12,17 +12,29 @@ const nodes = new Map();
 function element(id) {
   if (!nodes.has(id)) nodes.set(id, {value:'', textContent:'', innerHTML:'', disabled:false,
     style:{display:'none'}, classList:{remove(){}}, querySelectorAll(){return []}, querySelector(){return null},
-    addEventListener(){}, insertAdjacentHTML(_, html){this.innerHTML += html}});
+    showModal(){this.open=true}, close(){this.open=false}, addEventListener(){}, insertAdjacentHTML(_, html){this.innerHTML += html}});
   return nodes.get(id);
 }
 const fields = [element('tableInput')];
-const context = vm.createContext({console, alert(){}, fetch(){return new Promise(()=>{})},
+const pdfUrls = [];
+const context = vm.createContext({console, alert(){}, window:{open(url){pdfUrls.push(url)}}, fetch(){return new Promise(()=>{})},
   document:{getElementById(id){return id === 'budgetFormAlternatif' ? null : element(id);},
     querySelectorAll(){return fields}, addEventListener(){}, body:{appendChild(){}}}});
 vm.runInContext(source, context);
 element('typeBudget').value = 'actualise';
 element('anneeBudget').value = '2026';
 element('secteurBudget').value = '1';
+context.exporterPdf(false);
+assert(element('pdfLogistiqueModal').open && pdfUrls.length === 0);
+for (const mode of ['sans','avec_classe_8','hors_classe_8']) {
+  context.exporterPdf(false);
+  context.exporterPdf(false, mode);
+  assert(!element('pdfLogistiqueModal').open);
+  assert(pdfUrls.at(-1).includes('&secteur_id=1&logistique=' + mode));
+}
+context.exporterPdf(true);
+assert(pdfUrls.at(-1).includes('&global=1') && !pdfUrls.at(-1).includes('logistique='));
+
 const data = {parametres:{mois_arrete:6, annee_reference:2025, reference_valide:true},
   annees_reference:[2025], salary_brut_account:'641100', reference_budget:'fictif',
   brut_global:130000, last_month:6, last_month_label:'juin', alertes:[], totaux:{}, rows:[]};

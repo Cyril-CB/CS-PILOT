@@ -240,13 +240,23 @@ def texte_pdf(response):
 
 
 @pytest.mark.parametrize('typ', ['initial', 'actualise', 'alternatif'])
-def test_deux_resultats_ecran_pdf_et_global_inchange(db, secteurs, admin_client, typ):
+def test_trois_pdf_secteur_ecran_et_global_inchanges(db, secteurs, admin_client, typ):
+    from tests.test_budget_pdf_initial import montants
+
     sid, log, autre = secteurs
     source = 'initial' if typ == 'alternatif' else typ
-    for s, compte, valeur in [(sid, '606100', 100000), (sid, '706100', 140000),
-                              (log, '606100', 25000), (log, '861000', 25000),
-                              (log, '871000', 25000), (autre, '606100', 0)]:
+    for s, compte, valeur in [(sid, '606100', 90000), (sid, '622100', 10000),
+                              (sid, '706100', 140000), (log, '606100', 25000),
+                              (log, '861000', 25000), (log, '871000', 25000),
+                              (autre, '606100', 0)]:
         saisie(db, s, compte, valeur, typ=source)
+    # Une colonne de référence non nulle reste inchangée.
+    if typ == 'actualise':
+        saisie(db, sid, '606100', 45000, typ='initial')
+        saisie(db, sid, '706100', 55000, typ='initial')
+    else:
+        saisie(db, sid, '606100', 45000, annee=2026)
+        saisie(db, sid, '706100', 55000, annee=2026)
     db.commit()
     if typ == 'alternatif':
         assert admin_client.post('/budget-previsionnel/creer-alternatif',
@@ -262,12 +272,33 @@ def test_deux_resultats_ecran_pdf_et_global_inchange(db, secteurs, admin_client,
     assert 'logistique' not in global_data and 'logistique_hors_classe_8' not in global_data
     url = '/api/budget-previsionnel/export-pdf'
     scope = {'annee': 2027, 'type_budget': typ, 'secteur_id': sid}
-    texte = texte_pdf(admin_client.get(url, query_string=scope))
-    assert 'Résultat avec logistique (avec classe 8) : 6666.67 €' in texte
-    assert 'Résultat avec logistique (hors classe 8) : 20000.00 €' in texte
-    assert '33.33 %' in texte and '20.00 %' in texte
-    assert 'Résultat avec logistique' not in texte_pdf(admin_client.get(
-        url, query_string={**scope, 'global': 1}))
+    pdf_sans = admin_client.get(url, query_string=scope)
+    texte_sans = texte_pdf(pdf_sans)
+    assert 'Charges indirectes de fonctionnement' not in texte_sans
+    assert 'Résultat avec logistique' not in texte_sans
+    assert '40000.00 €' in texte_sans
+    assert montants(pdf_sans.data, 'TOTAL CHARGES')[-2] == '100000.00'
+    assert montants(pdf_sans.data, 'Sous-total 62xxxx')[-2] == '10000.00'
+    for mode, charge, resultat, taux in [
+        ('avec_classe_8', 33333.33, 6666.67, '33.33 %'),
+        ('hors_classe_8', 20000, 20000, '20.00 %'),
+    ]:
+        pdf = admin_client.get(url, query_string={**scope, 'logistique': mode})
+        texte = texte_pdf(pdf)
+        assert 'Charges indirectes' in texte and 'de fonctionnement' in texte
+        assert 'Résultat avec logistique' not in texte
+        assert f'{resultat:.2f} €' in texte and taux in texte
+        assert montants(pdf.data, '62')[-2:] == [f'{charge:.2f}', f'+{charge:.2f}']
+        assert montants(pdf.data, 'TOTAL CHARGES')[-2] == f'{100000 + charge:.2f}'
+        assert montants(pdf.data, 'Sous-total 62xxxx')[-2] == f'{10000 + charge:.2f}'
+        assert montants(pdf.data, 'TOTAL CHARGES')[:-2] == montants(pdf_sans.data, 'TOTAL CHARGES')[:-2]
+        assert montants(pdf.data, 'TOTAL PRODUITS') == montants(pdf_sans.data, 'TOTAL PRODUITS')
+    texte_global = texte_pdf(admin_client.get(url, query_string={**scope, 'global': 1}))
+    assert 'Charges indirectes de fonctionnement' not in texte_global
+    assert 'Résultat avec logistique' not in texte_global
+    assert admin_client.get(url, query_string={**scope, 'global': 1, 'logistique': 'hors_classe_8'}).status_code == 400
+    assert admin_client.get(url, query_string={**scope, 'logistique': 'invalide'}).status_code == 400
+    assert lire(admin_client, sid, typ) == data
     assert list(db.iterdump()) == avant
 
 
@@ -288,11 +319,38 @@ def test_variantes_independantes(db, secteurs, admin_client, ordinaire, classe8,
     assert data['logistique_hors_classe_8']['etat'] == etat_hors
     if etat_hors == 'calcule':
         assert data['logistique_hors_classe_8']['taux_pct'] == 20
-    texte = texte_pdf(admin_client.get('/api/budget-previsionnel/export-pdf',
-                      query_string={'annee': 2027, 'secteur_id': sid}))
-    assert 'Résultat avec logistique (avec classe 8)' in texte
-    assert 'Résultat avec logistique (hors classe 8)' in texte
-    if etat_hors == 'sans_charges':
-        assert 'n’a pas de charges définitives' in texte
-    elif etat_avec == 'logistique_incomplete':
-        assert 'à compléter' in texte
+    for mode, etat in [('avec_classe_8', etat_avec), ('hors_classe_8', etat_hors)]:
+        texte = texte_pdf(admin_client.get('/api/budget-previsionnel/export-pdf',
+                          query_string={'annee': 2027, 'secteur_id': sid, 'logistique': mode}))
+        assert 'Résultat avec logistique' not in texte
+        if etat == 'calcule':
+            assert 'Charges indirectes' in texte and 'non intégrée' not in texte
+        else:
+            assert 'non intégrée' in texte and 'Charges indirectes' not in texte
+            if etat == 'sans_charges':
+                assert 'n’a pas de charges définitives' in texte
+            elif etat == 'logistique_incomplete':
+                assert 'à compléter' in texte
+
+
+def test_pdf_logistique_responsable_perimetre_et_non_refacturation(app, db, secteurs, resp_client):
+    from tests.test_budget_pdf_initial import montants
+
+    sid, log, _ = secteurs
+    saisie(db, sid, '606100', 100)
+    saisie(db, log, '606100', 25)
+    db.commit()
+    url = '/api/budget-previsionnel/export-pdf'
+    scope = {'secteur_id': log, 'annee': 2027, 'logistique': 'hors_classe_8'}
+    set_option_bool('budget_previsionnel_responsable_autorise', False)
+    assert resp_client.get(url, query_string=scope).status_code == 403
+    set_option_bool('budget_previsionnel_responsable_autorise', True)
+    pdf = resp_client.get(url, query_string=scope)
+    assert montants(pdf.data, '62')[-2] == '20.00'
+    assert resp_client.get(url, query_string={**scope, 'global': 1}).status_code == 403
+    assert b'id="pdfLogistiqueModal"' in resp_client.get('/budget-previsionnel').data
+    admin_client = app.test_client()
+    admin_client.post('/login', data={'login': 'admin', 'password': 'Admin1234'})
+    texte = texte_pdf(admin_client.get(url, query_string=scope))
+    assert 'Non applicable au secteur Logistique lui-même' in texte
+    assert 'Charges indirectes' not in texte

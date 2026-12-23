@@ -243,6 +243,16 @@
 [data-theme="dark"] .ps-modal, [data-theme="dark"] .ps-modal-header,
 [data-theme="dark"] .ps-modal-footer { background: var(--white); }
 [data-theme="dark"] .ps-input { background: var(--gray-50); border-color: var(--gray-300); }
+#pdfLogistiqueModal {
+    border: 0;
+    color: var(--gray-900);
+}
+#pdfLogistiqueModal::backdrop { background: rgba(0,0,0,.55); }
+#pdfLogistiqueModal .pdf-logistique-actions {
+    display: grid;
+    gap: 10px;
+    padding: 0 1.5rem 1.5rem;
+}
 </style>
 <div class="page-header" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
     <h2>💶 Budget prévisionnel</h2>
@@ -334,6 +344,20 @@
     <div id="globalResultat" style="margin-top:16px;padding:12px;background:var(--bg-secondary,#f8f9fa);border-radius:8px;"></div>
 </div>
 {% endif %}
+
+<dialog id="pdfLogistiqueModal" class="modal-content" aria-labelledby="pdfLogistiqueTitre">
+    <div class="modal-header">
+        <h3 id="pdfLogistiqueTitre">Export PDF secteur</h3>
+        <button type="button" class="modal-close" onclick="document.getElementById('pdfLogistiqueModal').close()" aria-label="Fermer">&times;</button>
+    </div>
+    <div class="pdf-logistique-actions">
+        <p>Choisissez la présentation du budget. Les montants enregistrés ne seront pas modifiés.</p>
+        <button type="button" class="btn btn-secondary" onclick="exporterPdf(false, 'sans')">Sans logistique</button>
+        <button type="button" class="btn btn-secondary" onclick="exporterPdf(false, 'avec_classe_8')">Avec logistique dont classe 8</button>
+        <button type="button" class="btn btn-secondary" onclick="exporterPdf(false, 'hors_classe_8')">Avec logistique sans classe 8</button>
+        <button type="button" class="btn btn-secondary" onclick="document.getElementById('pdfLogistiqueModal').close()">Annuler</button>
+    </div>
+</dialog>
 
 {% if profil in ['directeur', 'comptable'] %}
 <!-- Étape 2 : modale de paramétrage des comptes PS -->
@@ -975,13 +999,21 @@ function saveBudgetParametres(){
     });
 }
 
-function exporterPdf(globalMode){
+function exporterPdf(globalMode, logistique){
     if (!budgetSansSaisie()) return;
+    if (!globalMode && logistique === undefined){
+        document.getElementById('pdfLogistiqueModal').showModal();
+        return;
+    }
+    if (!globalMode){
+        if (!['sans', 'avec_classe_8', 'hors_classe_8'].includes(logistique)) return;
+        document.getElementById('pdfLogistiqueModal').close();
+    }
     let url = '/api/budget-previsionnel/export-pdf?type_budget=' + document.getElementById('typeBudget').value +
       '&annee=' + document.getElementById('anneeBudget').value +
       '&inflation=' + (document.getElementById('inflation').value || '0');
     if (globalMode) url += '&global=1';
-    else url += '&secteur_id=' + document.getElementById('secteurBudget').value;
+    else url += '&secteur_id=' + document.getElementById('secteurBudget').value + '&logistique=' + encodeURIComponent(logistique);
     window.open(url, '_blank');
 }
 
