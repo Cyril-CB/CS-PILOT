@@ -5140,3 +5140,25 @@ body.flx .main-content {
     .stagiaires-presences li { grid-template-columns: 1fr; }
 }
 .stagiaires-gestion-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+
+
+/* Photo des communications direction : image entière, sans recadrage. */
+.direction-message-image {
+    display: block;
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    max-height: 65vh;
+    object-fit: contain;
+    margin: 0.75rem auto;
+    border-radius: var(--radius-md);
+}
+
+.direction-messages-page input[type="file"] {
+    max-width: 100%;
+    min-width: 0;
+}
+
+.direction-messages-page .data-table .direction-message-image {
+    max-width: min(100%, 320px);
+}

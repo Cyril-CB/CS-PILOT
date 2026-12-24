@@ -13,6 +13,9 @@
                 <h4 style="margin:0 0 .75rem;color:var(--gray-900);font-size:1.05rem;overflow-wrap:anywhere;">{{ direction_message_actif.titre }}</h4>
                 {% endif %}
                 <p style="white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;color:var(--gray-700);margin:0 0 1rem;">{{ direction_message_actif.contenu }}</p>
+                {% if direction_message_actif.a_image %}
+                <img class="direction-message-image" src="{{ url_for('messages_direction_bp.image_message', message_id=direction_message_actif.id) }}" loading="lazy" alt="Image du message de la direction">
+                {% endif %}
                 <p style="font-size:.8rem;color:var(--gray-500);margin:0;">
                     {% if direction_message_actif.auteur_prenom %}Publié par {{ direction_message_actif.auteur_prenom }} {{ direction_message_actif.auteur_nom }} · {% endif %}
                     Valable jusqu'au {{ direction_message_actif.date_validite[8:10] }}/{{ direction_message_actif.date_validite[5:7] }}/{{ direction_message_actif.date_validite[0:4] }}

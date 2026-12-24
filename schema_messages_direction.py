@@ -34,3 +34,14 @@ def creer_schema(conn):
         CREATE INDEX IF NOT EXISTS idx_messages_direction_lectures_user
         ON messages_direction_lectures(user_id)
     ''')
+
+
+def creer_schema_images(conn):
+    """Image séparée pour ne pas charger le BLOB sur chaque accueil."""
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS messages_direction_images (
+            message_id INTEGER PRIMARY KEY,
+            image BLOB NOT NULL,
+            FOREIGN KEY (message_id) REFERENCES messages_direction(id) ON DELETE CASCADE
+        )
+    """)

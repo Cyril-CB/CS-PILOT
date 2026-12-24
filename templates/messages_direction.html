@@ -23,6 +23,9 @@
             <h3 style="margin:0 0 0.5rem;overflow-wrap:anywhere;">{{ message_actif.titre }}</h3>
             {% endif %}
             <p style="white-space:pre-wrap;word-break:break-word;line-height:1.6;margin:0 0 0.75rem;color:var(--gray-700);">{{ message_actif.contenu }}</p>
+            {% if message_actif.a_image %}
+            <img class="direction-message-image" src="{{ url_for('messages_direction_bp.image_message', message_id=message_actif.id) }}" alt="Image du message de la direction">
+            {% endif %}
             <p style="font-size:0.8rem;color:var(--gray-500);margin:0 0 0.75rem;">
                 Valable jusqu'au {{ message_actif.date_validite[8:10] }}/{{ message_actif.date_validite[5:7] }}/{{ message_actif.date_validite[0:4] }}
                 {% if message_actif.auteur_prenom %} · publié par {{ message_actif.auteur_prenom }} {{ message_actif.auteur_nom }}{% endif %}
@@ -41,7 +44,7 @@
     {# ── Nouveau message ── #}
     <div class="section">
         <h2>{% if message_actif %}Remplacer le message{% else %}Publier un message{% endif %}</h2>
-        <form method="POST" action="{{ url_for('messages_direction_bp.creer_message') }}">
+        <form method="POST" enctype="multipart/form-data" action="{{ url_for('messages_direction_bp.creer_message') }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div class="form-group">
                 <label for="titre">Titre <span style="color:var(--gray-500);font-weight:400;">(facultatif)</span></label>
@@ -52,6 +55,11 @@
                 <textarea id="contenu" name="contenu" rows="5" maxlength="20000" required aria-describedby="contenu-aide"
                           placeholder="Votre message à l'attention des salariés…"></textarea>
                 <small id="contenu-aide" style="color:var(--gray-500);">20 000 caractères maximum.</small>
+            </div>
+            <div class="form-group">
+                <label for="image">Photo / image <span style="color:var(--gray-500);font-weight:400;">(facultative)</span></label>
+                <input type="file" id="image" name="image" accept=".jpg,.jpeg,.png,.webp" aria-describedby="image-aide">
+                <small id="image-aide" style="color:var(--gray-500);">JPEG, PNG ou WebP, 8 Mo et 25 mégapixels maximum. Visible dans l'application, adaptée automatiquement aux écrans.</small>
             </div>
             <div class="form-group">
                 <label for="date_validite">Date de validité <span style="color:var(--danger);">*</span></label>
@@ -98,6 +106,9 @@
                             <span style="color:var(--gray-500);">{{ a.contenu|truncate(120) }}</span>
                             <details><summary>Lire le message archivé</summary>
                                 <p style="white-space:pre-wrap;overflow-wrap:anywhere;">{{ a.contenu }}</p>
+                                {% if a.a_image %}
+                                <img class="direction-message-image" loading="lazy" src="{{ url_for('messages_direction_bp.image_message', message_id=a.id) }}" alt="Image du message archivé">
+                                {% endif %}
                             </details>
                         </td>
                         <td data-label="Validité">jusqu'au {{ a.date_validite[8:10] }}/{{ a.date_validite[5:7] }}/{{ a.date_validite[0:4] }}</td>

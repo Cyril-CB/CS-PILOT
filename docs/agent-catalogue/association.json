@@ -1129,7 +1129,7 @@
         "communication interne"
       ],
       "capabilities": [
-        "Publier titre facultatif, contenu obligatoire et date de validité.",
+        "Publier titre facultatif, contenu obligatoire, image facultative adaptée aux écrans et date de validité.",
         "Afficher le message actif via le contexte global de l’application aux utilisateurs internes ; consulter les archives dans l’espace direction/comptabilité.",
         "Masquer durablement la bannière pour l’utilisateur connecté uniquement s’il confirme « J’ai lu et ne souhaite plus voir le message » dans la modale ; sans cette confirmation le message continue de s’afficher, et la visibilité des autres utilisateurs est inchangée.",
         "Archiver manuellement un message ou automatiquement les messages expirés à l’ouverture des pages de gestion.",
@@ -1141,7 +1141,8 @@
         "messages_direction_bp.messages",
         "messages_direction_bp.creer_message",
         "messages_direction_bp.archiver_message",
-        "messages_direction_bp.lire_message"
+        "messages_direction_bp.lire_message",
+        "messages_direction_bp.image_message"
       ],
       "implementation": {
         "route_files": [
@@ -1164,6 +1165,7 @@
         "tables": [
           "messages_direction",
           "messages_direction_lectures",
+          "messages_direction_images",
           "users"
         ],
         "tests": [
@@ -1182,7 +1184,8 @@
         "conditions": [
           "Date valide au format YYYY-MM-DD, aujourd’hui ou future ; dernier jour inclus.",
           "Contenu obligatoire de 20 000 caractères maximum, titre facultatif de 150 caractères maximum.",
-          "Email optionnel, configuration et consentement individuel requis."
+          "Email optionnel, configuration et consentement individuel requis.",
+          "Image JPEG, PNG ou WebP fixe, 8 Mo et 25 mégapixels maximum ; photo réencodée et disponible dans l’application seulement."
         ],
         "sources": [
           "blueprints/messages_direction.py",
@@ -1201,6 +1204,7 @@
         "Un enregistrement refusé par le serveur conserve la bannière, réactive le bouton et affiche l’erreur dans la modale : aucune lecture n’est supposée acquise côté navigateur.",
         "La publication et l’archivage du précédent sont atomiques ; un index unique empêche plusieurs messages direction actifs.",
         "Dans la gestion, le titre du message actif revient à la ligne sans élargir la page, y compris sans espaces ou avec un long paramètre d’URL, sur ordinateur et mobile.",
+        "Les images restent associées à leur message et les accès suivent les droits de lecture et d’archivage ; aucun fichier public.",
         "Aucune modification des messages, archives ou lectures du CSE. Le client ne choisit ni l’auteur ni le lecteur."
       ],
       "extension_points": [

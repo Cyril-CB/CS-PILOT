@@ -1,10 +1,14 @@
 """Notes de service et informations de la direction aux salariés."""
 import logging
+from io import BytesIO
+from pathlib import PurePath
+
+from PIL import Image, ImageOps
 from datetime import date
 from functools import wraps
 
 from flask import (
-    Blueprint, abort, flash, jsonify, redirect, render_template, request,
+    Blueprint, Response, abort, flash, jsonify, redirect, render_template, request,
     session, url_for,
 )
 
@@ -18,6 +22,39 @@ messages_direction_bp = Blueprint('messages_direction_bp', __name__)
 logger = logging.getLogger(__name__)
 PROFILS_GESTION = ('directeur', 'comptable')
 PROFILS_LECTURE = ('salarie', 'responsable', 'directeur', 'comptable')
+MAX_IMAGE = 8 * 1024**2
+MAX_PIXELS = 25_000_000
+FORMATS_IMAGE = {'.jpg': 'JPEG', '.jpeg': 'JPEG', '.png': 'PNG', '.webp': 'WEBP'}
+
+
+def preparer_image(fichier):
+    """Décode puis réencode sans métadonnées ni contenu actif. Aucun fichier public."""
+    if not fichier or not fichier.filename:
+        return None
+    format_attendu = FORMATS_IMAGE.get(PurePath(fichier.filename).suffix.lower())
+    if not format_attendu:
+        raise ValueError('Choisissez une image JPEG, PNG ou WebP.')
+    donnees = fichier.stream.read(MAX_IMAGE + 1)
+    if len(donnees) > MAX_IMAGE:
+        raise ValueError('La photo ne doit pas dépasser 8 Mo.')
+    try:
+        with Image.open(BytesIO(donnees), formats=['JPEG', 'PNG', 'WEBP']) as source:
+            if source.format != format_attendu or source.width * source.height > MAX_PIXELS:
+                raise ValueError
+            if getattr(source, 'n_frames', 1) != 1:
+                raise ValueError
+            source.load()
+            image = ImageOps.exif_transpose(source)
+            image.thumbnail((1800, 1800), Image.Resampling.LANCZOS)
+            rgba = image.convert('RGBA')
+            fond = Image.new('RGB', rgba.size, 'white')
+            fond.paste(rgba, mask=rgba.getchannel('A'))
+            resultat = BytesIO()
+            fond.save(resultat, format='JPEG', quality=90, optimize=True)
+            return resultat.getvalue()
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as exc:
+        raise ValueError('Image invalide : JPEG, PNG ou WebP fixe, 25 mégapixels maximum.') from exc
+
 
 
 def gestion_required(f):
@@ -42,7 +79,8 @@ def _archiver_messages_expires(conn):
 def get_message_actif(conn, user_id=None):
     """Exclut aussi les messages expirés avant leur archivage matériel."""
     return conn.execute('''
-        SELECT m.*, u.prenom AS auteur_prenom, u.nom AS auteur_nom
+        SELECT m.*, u.prenom AS auteur_prenom, u.nom AS auteur_nom,
+            EXISTS (SELECT 1 FROM messages_direction_images i WHERE i.message_id = m.id) AS a_image
         FROM messages_direction m LEFT JOIN users u ON u.id = m.cree_par
         WHERE m.statut = 'actif' AND m.date_validite >= ?
           AND (? IS NULL OR NOT EXISTS (
@@ -92,7 +130,8 @@ def messages():
         conn.commit()
         message_actif = get_message_actif(conn)
         archives = conn.execute('''
-            SELECT m.*, u.prenom AS auteur_prenom, u.nom AS auteur_nom
+            SELECT m.*, u.prenom AS auteur_prenom, u.nom AS auteur_nom,
+            EXISTS (SELECT 1 FROM messages_direction_images i WHERE i.message_id = m.id) AS a_image
             FROM messages_direction m LEFT JOIN users u ON u.id = m.cree_par
             WHERE m.statut = 'archive' ORDER BY m.created_at DESC, m.id DESC
         ''').fetchall()
@@ -127,16 +166,25 @@ def creer_message():
         flash(erreur, 'error')
         return redirect(url_for('messages_direction_bp.messages'))
 
+    try:
+        image = preparer_image(request.files.get('image'))
+    except ValueError as exc:
+        flash(str(exc), 'error')
+        return redirect(url_for('messages_direction_bp.messages'))
+
     conn = get_db()
     try:
         conn.execute('''
             UPDATE messages_direction SET statut = 'archive',
                 archive_le = COALESCE(archive_le, ?) WHERE statut = 'actif'
         ''', (maintenant().strftime('%Y-%m-%d %H:%M:%S'),))
-        conn.execute('''
+        message_id = conn.execute('''
             INSERT INTO messages_direction (titre, contenu, date_validite, cree_par)
             VALUES (?, ?, ?, ?)
-        ''', (titre or None, contenu, valeur_date, session['user_id']))
+        ''', (titre or None, contenu, valeur_date, session['user_id'])).lastrowid
+        if image is not None:
+            conn.execute('INSERT INTO messages_direction_images (message_id, image) VALUES (?, ?)',
+                         (message_id, image))
         conn.commit()
         nb_notifies = 0
         if request.form.get('notifier_email'):
@@ -197,5 +245,33 @@ def lire_message(message_id):
         ''', (message_id, user_id))
         conn.commit()
         return jsonify({'ok': True})
+    finally:
+        conn.close()
+
+
+@messages_direction_bp.route('/direction/messages/<int:message_id>/image')
+@login_required
+def image_message(message_id):
+    """Même audience que le message actif ; archives uniquement en gestion."""
+    conn = get_db()
+    try:
+        utilisateur = conn.execute(
+            'SELECT profil FROM users WHERE id = ? AND actif = 1',
+            (session['user_id'],)).fetchone()
+        if not utilisateur or utilisateur['profil'] not in PROFILS_LECTURE:
+            abort(403)
+        image = conn.execute("""
+            SELECT i.image FROM messages_direction_images i
+            JOIN messages_direction m ON m.id = i.message_id
+            WHERE i.message_id = ?
+            AND (? OR (m.statut = 'actif' AND m.date_validite >= ?))
+        """, (message_id, utilisateur['profil'] in PROFILS_GESTION,
+              aujourd_hui().isoformat())).fetchone()
+        if not image:
+            abort(404)
+        return Response(image['image'], mimetype='image/jpeg', headers={
+            'Cache-Control': 'private, no-store',
+            'X-Content-Type-Options': 'nosniff',
+        })
     finally:
         conn.close()

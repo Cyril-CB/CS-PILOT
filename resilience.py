@@ -129,6 +129,7 @@ TABLES_REQUISES = {
     '0095': ('formations', 'formation_contacts', 'formation_pieces', 'formation_plafonds'),
     '0096': ('veille_etat', 'veille_sources', 'veille_articles', 'veille_pdf'),
     '0097': ('radar_sources', 'radar_appels', 'radar_ia', 'radar_analyses'),
+    '0100': ('messages_direction_images',),
 }
 
 TABLES_RETIREES = {

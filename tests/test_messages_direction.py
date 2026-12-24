@@ -305,3 +305,100 @@ def test_menu_classique_et_carte_flux_contiennent_le_module(request, fixture):
     assert f'href="{URL}"' in page
     suggestions = client.post('/api/search/suggestions', json={'query': 'informer les salariés'}).json['suggestions']
     assert suggestions[0]['url'] == URL
+
+
+def photo_test(format='JPEG', taille=(2400, 1200)):
+    from io import BytesIO
+    from PIL import Image
+    flux = BytesIO()
+    Image.new('RGB', taille, 'teal').save(flux, format=format)
+    flux.seek(0)
+    return flux
+
+
+def test_photo_direction_publication_lecture_archive(app, db, admin_client):
+    from io import BytesIO
+    from PIL import Image
+    r = admin_client.post(URL + '/creer', data=dict(DONNEES, image=(photo_test(), 'voeux.jpg')))
+    assert r.status_code == 302
+    message_id = db.execute('SELECT id FROM messages_direction').fetchone()[0]
+    lien = f'{URL}/{message_id}/image'
+    assert lien in admin_client.get(URL).get_data(as_text=True)
+    for login, password in [('salarie_test', 'sal123'), ('resp_test', 'resp123')]:
+        lecteur = app.test_client()
+        connexion(lecteur, login, password)
+        r = lecteur.get(lien)
+        assert r.status_code == 200 and r.mimetype == 'image/jpeg'
+        assert 'no-store' in r.headers['Cache-Control']
+        with Image.open(BytesIO(r.data)) as image:
+            assert image.size == (1800, 900)
+            assert not image.getexif()
+    assert app.test_client().get(lien).status_code == 302
+    assert lecteur.get(URL + '/99999/image').status_code == 404
+    admin_client.post(URL + '/creer', data=DONNEES)
+    assert lecteur.get(lien).status_code == 404
+    assert admin_client.get(lien).status_code == 200
+    assert lien in admin_client.get(URL).get_data(as_text=True)
+    assert db.execute('SELECT COUNT(*) FROM messages_direction_images').fetchone()[0] == 1
+
+
+@pytest.mark.parametrize('format,nom', [('PNG','photo.png'), ('WEBP','photo.webp')])
+def test_formats_photo(admin_client, db, format, nom):
+    admin_client.post(URL + '/creer', data=dict(DONNEES, image=(photo_test(format, (100, 200)), nom)))
+    assert db.execute('SELECT COUNT(*) FROM messages_direction_images').fetchone()[0] == 1
+
+
+@pytest.mark.parametrize('nom,donnees', [('photo.svg', b'<svg/>'), ('photo.jpg', b'<html>'), ('photo.png', b'pas une photo')])
+def test_photo_invalide_preserve_message(admin_client, db, nom, donnees):
+    from io import BytesIO
+    message_id = inserer(db)
+    r = admin_client.post(URL + '/creer', data=dict(DONNEES, image=(BytesIO(donnees), nom)), follow_redirects=True)
+    assert 'alert-error' in r.get_data(as_text=True)
+    assert [tuple(row) for row in db.execute('SELECT id, statut FROM messages_direction')] == [(message_id, 'actif')]
+    assert db.execute('SELECT COUNT(*) FROM messages_direction_images').fetchone()[0] == 0
+
+
+def test_limites_et_format_photo(admin_client, db, monkeypatch):
+    message_id = inserer(db)
+    for nom, format in [('photo.jpg','PNG'), ('photo.jpg','JPEG')]:
+        if format == 'JPEG':
+            monkeypatch.setattr(module, 'MAX_PIXELS', 100)
+        admin_client.post(URL + '/creer', data=dict(DONNEES, image=(photo_test(format, (20, 20)), nom)))
+        assert [tuple(row) for row in db.execute('SELECT id, statut FROM messages_direction')] == [(message_id, 'actif')]
+    monkeypatch.setattr(module, 'MAX_IMAGE', 10)
+    admin_client.post(URL + '/creer', data=dict(DONNEES, image=(photo_test(taille=(10, 10)), 'photo.jpg')))
+    assert [tuple(row) for row in db.execute('SELECT id, statut FROM messages_direction')] == [(message_id, 'actif')]
+
+
+def test_photo_prestataire_et_expiration(app, db, prestataire_client, admin_client):
+    admin_client.post(URL + '/creer', data=dict(DONNEES, image=(photo_test(taille=(10,10)), 'photo.jpg')))
+    message_id = db.execute('SELECT id FROM messages_direction').fetchone()[0]
+    lien = f'{URL}/{message_id}/image'
+    prestataire = app.test_client()
+    connexion(prestataire, 'presta_test', 'presta123')
+    assert prestataire.get(lien).status_code == 403
+    lecteur = app.test_client()
+    connexion(lecteur)
+    db.execute("UPDATE messages_direction SET date_validite='2030-05-17'")
+    db.commit()
+    assert lecteur.get(lien).status_code == 404
+    assert admin_client.get(lien).status_code == 200
+
+
+def test_migration_images_preserve_messages(db):
+    from database import ALL_MIGRATION_VERSIONS
+    from resilience import TABLES_REQUISES
+    assert '0100' in dict(ALL_MIGRATION_VERSIONS)
+    assert TABLES_REQUISES['0100'] == ('messages_direction_images',)
+    migration = importlib.import_module('migrations.0100_images_messages_direction')
+    conn = sqlite3.connect(':memory:')
+    try:
+        conn.execute('CREATE TABLE users (id INTEGER PRIMARY KEY)')
+        importlib.import_module('migrations.0080_messages_direction').upgrade(conn)
+        conn.execute("INSERT INTO messages_direction (contenu,date_validite) VALUES ('ancien','2030-05-18')")
+        migration.upgrade(conn)
+        migration.upgrade(conn)
+        assert conn.execute('SELECT contenu FROM messages_direction').fetchone()[0] == 'ancien'
+        assert conn.execute('SELECT COUNT(*) FROM messages_direction_images').fetchone()[0] == 0
+    finally:
+        conn.close()
