@@ -276,6 +276,9 @@ def limiter_requete_proposition():
     if request.endpoint == 'propositions_bp.nouvelle':
         from propositions import MAX_REQUETE
         request.max_content_length = min(app.config['MAX_CONTENT_LENGTH'], MAX_REQUETE)
+    elif request.endpoint == 'messages_direction_bp.creer_message':
+        from blueprints.messages_direction import MAX_IMAGE
+        request.max_content_length = min(app.config['MAX_CONTENT_LENGTH'], MAX_IMAGE + 128 * 1024)
     elif request.endpoint == 'formations_bp.deposer':
         request.max_content_length = min(app.config['MAX_CONTENT_LENGTH'], 6 * 1024**2)
     elif request.endpoint == 'identite_centre_bp.fiche':

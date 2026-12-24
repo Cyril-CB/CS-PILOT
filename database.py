@@ -140,6 +140,7 @@ ALL_MIGRATION_VERSIONS = [
     ('0097', 'Radar des financements'),
     ('0098', 'Retrait de publications de veille'),
     ('0099', 'Reprise de dossiers de formation'),
+    ('0100', 'Images des messages de la direction'),
 ]
 
 # Types de subvention par defaut (migration 0052)
@@ -2112,6 +2113,8 @@ def _initialiser_schema(conn, neuve):
     creer_schema_sites_approvisionnement(conn)
     from schema_messages_direction import creer_schema as creer_schema_messages_direction
     creer_schema_messages_direction(conn)
+    from schema_messages_direction import creer_schema_images
+    creer_schema_images(conn)
     from schema_solidarite import creer_schema as creer_schema_solidarite
     creer_schema_solidarite(conn)
     from schema_assistant import creer_schema as creer_schema_assistant

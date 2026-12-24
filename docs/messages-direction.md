@@ -21,7 +21,7 @@ Comme pour le CSE, **un seul message de la direction est affiché à la fois** :
 
 1. Saisir un titre facultatif (150 caractères maximum), le contenu obligatoire
    (20 000 caractères maximum) et une date limite, aujourd'hui ou ultérieure.
-2. Choisir si le personnel doit également être prévenu par e-mail.
+2. Ajouter éventuellement une image JPEG, PNG ou WebP fixe (8 Mo et 25 mégapixels maximum). Elle est redimensionnée sans recadrage, orientée et réencodée sans métadonnées. Choisir si le personnel doit également être prévenu par e-mail.
 3. Publier : l'auteur est l'utilisateur connecté, jamais une valeur du formulaire.
    Le précédent message de la direction est archivé dans la même transaction.
 
@@ -32,14 +32,14 @@ matériellement archivés à l'ouverture de la gestion, sans ajouter de planific
 
 Les archives conservent titre, contenu intégral, auteur, date de publication,
 date de validité et date d'archivage. Déplier **Lire le message archivé** pour
-retrouver le texte complet. Le texte est échappé, sans HTML interprété.
+retrouver le texte complet et la photo éventuelle. Le texte est échappé, sans HTML interprété.
 Dans la gestion, le titre du message actif revient à la ligne même sans espaces
 ou avec un long paramètre d'URL, sans élargir la page sur ordinateur ou téléphone.
 
 ## Affichage et lecture personnelle
 
 Le bandeau **Message de la direction à lire** apparaît sur les tableaux de bord
-des salariés internes et l'accueil en flux. Il peut coexister avec celui du CSE.
+des salariés internes et l'accueil en flux. Il peut coexister avec celui du CSE. La photo est affichée dans la modale, sans déformation ni débordement sur ordinateur et mobile.
 
 - Ouvrir, fermer, cliquer à l'extérieur ou utiliser Échap ne marque pas le message
   comme lu. Le focus reste dans le dialogue pendant son ouverture.
@@ -58,7 +58,7 @@ tableau nominatif des lecteurs n'est ajouté.
 La case **Prévenir le personnel par e-mail** reprend le comportement CSE :
 personnel interne actif, adresse renseignée et consentement individuel vérifié
 avec les helpers existants. Le mail s'identifie comme un message de la direction,
-et son contenu est échappé. Sans configuration, sans consentement ou en cas
+et son contenu est échappé. La photo est disponible dans l’application uniquement, pas dans le mail. Sans configuration, sans consentement ou en cas
 d'erreur d'envoi, la publication reste disponible dans l'application.
 
 ## Données et mise à niveau
@@ -66,7 +66,7 @@ d'erreur d'envoi, la publication reste disponible dans l'application.
 La migration additive **0080** crée `messages_direction` et
 `messages_direction_lectures`. Le même schéma est appelé par `database.init_db()`
 pour les installations neuves. Un index unique assure un seul message actif.
-Les nouvelles tables sont déclarées dans l'inventaire de `resilience.py`.
+La migration additive **0100** ajoute `messages_direction_images` : une photo au maximum par message, stockée dans SQLite (pas de fichier public), préservée dans les archives et sauvegardes. Les anciens messages restent valides sans image. L’image est accessible au personnel interne actif seulement pendant la validité du message ; les gestionnaires gardent accès aux archives. Les tables sont déclarées dans l'inventaire de `resilience.py`.
 
 Les messages, archives, membres et lectures du CSE ne sont pas modifiés.
 Aucune migration n'est appliquée à une base réelle pendant le développement.
