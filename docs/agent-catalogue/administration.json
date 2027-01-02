@@ -17,7 +17,7 @@
         "Création d’un premier compte de profil directeur seulement si aucun utilisateur n’existe.",
         "Connexion par identifiant et mot de passe haché avec Werkzeug ; déconnexion ; redirection du prestataire vers la préparation de paie.",
         "Changement personnel avec vérification du mot de passe actuel, confirmation et politique de complexité ; remplacement obligatoire des mots de passe temporaires.",
-        "Récupération par email avec mot de passe temporaire : écriture validée seulement si l’envoi réussit, sinon rollback et conservation de l’ancien mot de passe.",
+        "Récupération par email avec lien signé valable 30 minutes, sans modification à la demande ; confirmation à usage unique et révocation des sessions au changement effectif.",
         "Relecture du compte actif, du profil, du secteur et de session_version avant chaque requête authentifiée ; révocation des anciens cookies après désactivation ou changement de mot de passe.",
         "Journalisation des connexions, échecs, réinitialisations, changements de mot de passe et sessions révoquées."
       ],
@@ -27,6 +27,7 @@
         "auth.setup",
         "auth.changer_mot_de_passe",
         "auth.mot_de_passe_oublie",
+        "auth.reinitialiser_mot_de_passe",
         "auth.logout"
       ],
       "implementation": {
@@ -45,7 +46,8 @@
           "templates/login.html",
           "templates/setup.html",
           "templates/changer_mot_de_passe.html",
-          "templates/forgot_password.html"
+          "templates/forgot_password.html",
+          "templates/reset_password.html"
         ],
         "tables": [
           "users",
@@ -55,21 +57,23 @@
         "tests": [
           "tests/test_auth.py",
           "tests/test_security.py",
-          "tests/test_perimetres_sessions.py"
+          "tests/test_perimetres_sessions.py",
+          "tests/test_recuperation_mot_de_passe.py"
         ],
         "docs": [
           "docs/quick-start.md",
-          "docs/sessions-et-perimetres.md"
+          "docs/sessions-et-perimetres.md",
+          "docs/durcissement-http.md"
         ]
       },
       "access": {
-        "summary": "Connexion, récupération et setup accessibles sans session ; setup refuse toute installation possédant déjà un utilisateur. Changement de mot de passe réservé au compte connecté et actif. La garde globale relit les droits depuis SQLite.",
+        "summary": "Connexion, récupération et setup accessibles sans session ; setup refuse toute installation possédant déjà un utilisateur. Changement personnel réservé au compte connecté ; confirmation de récupération exige un lien valide et un POST protégé par CSRF.",
         "scope": "Compte personnel ; setup au niveau de l’installation.",
         "conditions": [
           "Compte actif pour se connecter.",
-          "Réinitialisation par email : SMTP configuré et activé, compte actif disposant d’une adresse email.",
-          "force_password_change bloque les autres parcours jusqu’au changement ; seules les routes de changement, déconnexion et ressources statiques sont admises.",
-          "Limites POST : 5 par minute pour login/setup/changement, 3 par heure pour récupération."
+          "Récupération : SMTP configuré, adresse publique HTTPS configurée et compte actif disposant d’une adresse email.",
+          "force_password_change bloque les autres parcours jusqu’au changement ; changement personnel, confirmation de récupération par lien, déconnexion et ressources statiques restent possibles.",
+          "Limites POST : 5 par minute pour login/setup/changement/confirmation, 3 par heure pour demande de récupération."
         ],
         "sources": [
           "blueprints/auth.py",
@@ -83,7 +87,8 @@
         "Le trigger users_revoquer_sessions incrémente session_version quand actif ou password change, y compris par SQL hors formulaire.",
         "Réactiver un compte ne rend pas ses anciens cookies valides ; un changement personnel conserve uniquement la session ayant prouvé l’ancien mot de passe.",
         "Politique de saisie : 8 caractères minimum, majuscule, minuscule et caractère spécial ; aucun chiffre imposé.",
-        "Le message de récupération reste générique pour un identifiant inconnu ou dépourvu d’email."
+        "Réponse générique pour un identifiant inconnu, sans email ou en échec SMTP ; ne jamais changer le compte lors de la demande.",
+        "Jeton signé lié au compte actif, à session_version et à l’email courant ; recontrôle sous verrou SQLite, aucune connexion automatique, aucun lien construit à partir de Host."
       ],
       "extension_points": [
         "Réutiliser verifier_session/verifier_action pour les actions sensibles ; conserver le recontrôle dans la transaction d’écriture.",
@@ -98,7 +103,7 @@
         "rh.dossier_salarie"
       ],
       "limitations": [
-        "Le parcours de récupération actuel envoie un mot de passe temporaire ; il ne s’agit pas d’un lien de réinitialisation à jeton.",
+        "Sans adresse publique HTTPS configurée, récupération par email indisponible ; demander à la direction une réinitialisation administrative.",
         "La vérification actuelle utilise check_password_hash ; ne pas se fier à la mention de migration SHA256 automatique encore présente dans le README."
       ]
     },
@@ -649,7 +654,8 @@
         ],
         "docs": [
           "README.md",
-          "docs/propositions-amelioration.md"
+          "docs/propositions-amelioration.md",
+          "docs/durcissement-http.md"
         ]
       },
       "access": {
@@ -670,7 +676,8 @@
         "Stocker les paramètres et secrets via app_settings chiffré.",
         "Utiliser construire_lien pour appliquer app_base_url et les liens Flask existants.",
         "envoyer_email ne vérifie pas lui-même le consentement d’un utilisateur ; conserver la sélection par les appelants lorsque requise.",
-        "Un envoi multiple produit un résultat par lot avec nombres de succès/échecs ; ne pas annoncer tous les envois réussis après un échec partiel."
+        "Un envoi multiple produit un résultat par lot avec nombres de succès/échecs ; ne pas annoncer tous les envois réussis après un échec partiel.",
+        "Les liens secrets de récupération exigent l’adresse HTTPS configurée ; ne jamais utiliser le repli sur l’hôte de la requête."
       ],
       "extension_points": [
         "Réutiliser envoyer_email et construire_lien pour un nouveau type de notification, avec contrôle du destinataire et échappement des valeurs.",
@@ -971,7 +978,8 @@
           "tests/test_resilience.py"
         ],
         "docs": [
-          "docs/resilience.md"
+          "docs/resilience.md",
+          "docs/durcissement-http.md"
         ]
       },
       "access": {
@@ -990,7 +998,8 @@
         "Création exclusive des fichiers de copie, permissions privées et nettoyage des seuls fichiers partiels créés par l’opération.",
         "Les noms et chemins sont validés avec une liste de caractères et une vérification du chemin canonique pour empêcher toute sortie du dossier backups.",
         "Les deux copies sont indépendantes : un succès DB ne signifie pas succès documents.",
-        "Préserver le refus de restauration à chaud ; une restauration complète se fait dans un emplacement vierge par le CLI de résilience."
+        "Préserver le refus de restauration à chaud ; une restauration complète se fait dans un emplacement vierge par le CLI de résilience.",
+        "Téléchargements SQLite et ZIP : Cache-Control private, no-store et max-age=0 ; conserver le contrôle de rôle."
       ],
       "extension_points": [
         "Réutiliser copier_sqlite pour une copie cohérente de SQLite plutôt qu’une copie brute du fichier DB.",

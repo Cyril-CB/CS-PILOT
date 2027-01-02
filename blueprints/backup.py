@@ -100,7 +100,11 @@ def telecharger(filename):
         flash('Fichier introuvable ou nom invalide', 'error')
         return redirect(url_for('backup_bp.liste_sauvegardes'))
 
-    return send_file(filepath, as_attachment=True, download_name=filename)
+    response = send_file(filepath, as_attachment=True, download_name=filename)
+    response.headers['Cache-Control'] = 'private, no-store, max-age=0'
+    response.headers['Pragma'] = 'no-cache'
+    response.headers['Expires'] = '0'
+    return response
 
 
 @backup_bp.route('/sauvegardes/restaurer', methods=['POST'])

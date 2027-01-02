@@ -31,12 +31,14 @@ version, puis actualise les champs utilisés par les contrôles de rôle.
 | --- | --- |
 | Désactivation ou suppression | Reconnexion imposée à la prochaine requête ; le compte inactif ne peut plus se connecter. |
 | Réactivation | Les anciens cookies restent révoqués, même s'ils n'ont fait aucune requête pendant la désactivation. |
-| Réinitialisation administrative ou par email | Révocation de toutes les sessions après commit ; la connexion avec le mot de passe temporaire impose son remplacement. Un échec d'envoi avec rollback ne révoque rien. |
+| Réinitialisation administrative | Révocation de toutes les sessions après commit ; le mot de passe temporaire impose son remplacement. |
+| Demande de récupération par email | Aucun changement de mot de passe ni de session, même en cas d'échec SMTP. |
+| Confirmation d'un lien de récupération valide | Nouveau mot de passe définitif ; toutes les sessions et les autres liens associés à l'ancienne version sont révoqués. Reconnexion nécessaire. |
 | Changement personnel du mot de passe | Les autres sessions sont révoquées ; seule celle qui vient de prouver le mot de passe courant reçoit la nouvelle version. |
 | Profil modifié | Rôle courant appliqué dès la prochaine requête, sans fermer la session. |
 | Secteur ou responsable hiérarchique modifié | Périmètre courant appliqué dès la prochaine requête. |
 | Délégation ou appartenance CSE retirée | Contrôles métier relus en base, sans reconnexion. |
-| Changement obligatoire du mot de passe activé seul | Les anciennes sessions sont limitées à son changement, à la déconnexion et aux ressources statiques. |
+| Changement obligatoire du mot de passe activé seul | Les anciennes sessions sont limitées à son changement, à la confirmation d'un lien de récupération valide, à la déconnexion et aux ressources statiques. |
 
 Un trigger SQLite incrémente la version lorsque `actif` ou le hachage du mot
 de passe change. Il couvre les formulaires et les autres écritures SQL sur
@@ -105,3 +107,5 @@ chevauchements d'absences, exports comptables, statuts de préparation de paie
 ou récupérations validées sans report. Les erreurs de notification après
 commit conservent leur comportement existant. Aucune fusion ni aucun
 déploiement n'est effectué par cette correction.
+
+La récupération par email requiert une URL publique HTTPS enregistrée dans la configuration SMTP. Voir [durcissement HTTP](durcissement-http.md) pour le fonctionnement et la protection des liens.

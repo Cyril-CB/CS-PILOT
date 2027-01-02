@@ -206,6 +206,8 @@ classique depuis « Mon espace ».
 - Journal des acces consultable par la direction et la comptabilite (Administration > Securite) : connexions reussies, echecs de connexion, demandes de reinitialisation et changements de mot de passe (consultation directe ou export CSV)
 - Migration automatique des anciens hash SHA256 vers werkzeug (bcrypt)
 - Cle secrete chargee depuis variable d'environnement (generee automatiquement au premier demarrage)
+- Récupération par lien signé à usage unique valable 30 minutes, sans révoquer les sessions avant confirmation.
+- En-têtes HTTP défensifs et interdiction de cache des téléchargements de sauvegarde. [Vérifications côté Nginx](docs/durcissement-http.md).
 - Protection contre le path traversal sur les sauvegardes
 - Validation stricte des noms de fichiers
 

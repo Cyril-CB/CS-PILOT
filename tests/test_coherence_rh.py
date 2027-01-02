@@ -356,6 +356,9 @@ def test_b7_conge_refuse_sur_absence_deja_presente(admin_client,db,sample_users,
 
 def test_b7_calendrier_forfait_protege_origine(admin_client,db,sample_users):
     uid=sample_users['directeur_id'];ajouter_absence(admin_client,uid,motif='Arrêt maladie')
+    # Le GET qui suit le POST initialise normalement le calendrier de l'année
+    # courante. L'initialiser avant la comparaison, même après le 1er janvier.
+    assert admin_client.get('/calendrier_forfait_jour').status_code == 200
     avant=etat(db)
     response=admin_client.post('/calendrier_forfait_jour',data={'date':'2026-09-07','type_journee':'travaille'},follow_redirects=True)
     assert response.status_code==200

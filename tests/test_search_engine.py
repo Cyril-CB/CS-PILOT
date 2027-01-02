@@ -117,9 +117,10 @@ class TestMoteurFinance:
     def test_prev_et_budget_general_va_a_previsionnel(self, app, db, sample_users):
         with app.app_context():
             _seed(db)
-        assert '/budget-previsionnel' in _analyse(app, db, 'prev 2026')['url']
-        assert '/budget-previsionnel' in _analyse(app, db, 'budget 2026')['url']
-        v = _analyse(app, db, 'actualisé babilhome 2026')
+        n = _annee()
+        assert '/budget-previsionnel' in _analyse(app, db, f'prev {n}')['url']
+        assert '/budget-previsionnel' in _analyse(app, db, f'budget {n}')['url']
+        v = _analyse(app, db, f'actualisé babilhome {n}')
         assert '/budget-previsionnel' in v['url'] and 'secteur_id=' in v['url']
 
     def test_bp_et_bpa_synonymes_previsionnel(self, app, db, sample_users):

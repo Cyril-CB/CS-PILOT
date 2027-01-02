@@ -815,7 +815,16 @@ def handle_csrf_error(e):
 
 @app.after_request
 def set_cache_headers(response):
-    """Désactive le cache sur les pages HTML pour garantir des tokens CSRF frais."""
+    """En-têtes défensifs, y compris pour les réponses d'erreur et les fichiers."""
+    response.headers.setdefault('X-Content-Type-Options', 'nosniff')
+    # Ne pas bloquer les aperçus et iframes internes de l'application.
+    response.headers.setdefault('X-Frame-Options', 'SAMEORIGIN')
+    response.headers.setdefault('Content-Security-Policy', "frame-ancestors 'self'")
+    # Conserve l'origine nécessaire au contrôle CSRF HTTPS, jamais le chemin
+    # ou le jeton de récupération dans l'en-tête Referer.
+    response.headers.setdefault('Referrer-Policy', 'strict-origin')
+    if request.is_secure:
+        response.headers.setdefault('Strict-Transport-Security', 'max-age=31536000')
     if response.content_type and 'text/html' in response.content_type:
         response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
         response.headers['Pragma'] = 'no-cache'

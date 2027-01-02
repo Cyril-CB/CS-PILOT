@@ -1,4 +1,6 @@
 """Journée de solidarité : configuration annuelle et circuits CP/CC."""
+from datetime import datetime
+
 import pytest
 
 
@@ -294,7 +296,15 @@ def _etat_absences_et_compteurs(db):
                                       ('2026-11-11', '2026-11-13'),
                                       ('2026-11-09', '2026-11-11')])
 def test_maladie_existante_ne_bloque_pas_designation(client, db, sample_users,
-        sample_planning, profil, cible, debut, fin):
+        sample_planning, profil, cible, debut, fin, monkeypatch):
+    # La liste des jours fériés masque les exercices passés. Le scénario
+    # porte sur 2026, indépendamment de l'année d'exécution de pytest.
+    class DateScenario(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2026, 11, 1, tzinfo=tz)
+
+    monkeypatch.setattr('blueprints.admin.datetime', DateScenario)
     premier = _ferie(db)
     second = _ferie(db, '2026-12-25')
     _login(client, profil)

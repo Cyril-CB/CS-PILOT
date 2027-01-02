@@ -85,6 +85,9 @@ def test_telechargement_archive_documents_zip(app, admin_client, monkeypatch, tm
     assert response.status_code == 200
     assert archive_path.name in response.headers['Content-Disposition']
     assert response.data
+    assert response.headers['Cache-Control'] == 'private, no-store, max-age=0'
+    assert response.headers['Pragma'] == 'no-cache'
+    assert response.headers['Expires'] == '0'
 
 
 def test_suppression_archive_documents_affiche_message_specifique(
