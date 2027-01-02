@@ -276,45 +276,16 @@ class TestMotDePasseOublie:
         assert response.status_code == 200
         assert 'Mot de passe oublié' in response.get_data(as_text=True)
 
-    def test_reinitialisation_envoie_mot_de_passe_temporaire(self, client, app, db, sample_users, monkeypatch):
-        sent = {}
-
-        with app.app_context():
-            db.execute(
-                "UPDATE users SET email = ? WHERE login = ?",
-                ('salarie@example.com', 'salarie_test')
-            )
-            db.commit()
-
-        monkeypatch.setattr('blueprints.auth.is_email_configured', lambda: True)
-
-        def fake_send_email(destinataire, sujet, contenu_html, destinataire_prenom=''):
-            sent['destinataire'] = destinataire
-            sent['contenu_html'] = contenu_html
-            return True, 'ok'
-
-        monkeypatch.setattr('blueprints.auth.envoyer_email', fake_send_email)
-
-        response = client.post('/mot-de-passe-oublie', data={'login': 'salarie_test'}, follow_redirects=True)
-        html = response.get_data(as_text=True)
-        assert response.status_code == 200
-        assert 'mot de passe temporaire' in html
-        assert sent['destinataire'] == 'salarie@example.com'
-
-        user = db.execute(
-            'SELECT force_password_change FROM users WHERE login = ?',
-            ('salarie_test',)
-        ).fetchone()
-        assert user['force_password_change'] == 1
-
     def test_reinitialisation_inconnue_reste_generique(self, client, sample_users, monkeypatch):
         monkeypatch.setattr('blueprints.auth.is_email_configured', lambda: True)
-        monkeypatch.setattr('blueprints.auth.envoyer_email', lambda *args, **kwargs: (True, 'ok'))
+        monkeypatch.setattr('blueprints.auth.get_base_url', lambda: 'https://centre.example.invalid')
+        def envoi_interdit(*args, **kwargs):
+            raise AssertionError("Aucun email pour un compte inconnu")
+        monkeypatch.setattr('blueprints.auth.envoyer_email', envoi_interdit)
 
         response = client.post('/mot-de-passe-oublie', data={'login': 'inconnu'}, follow_redirects=True)
-        html = response.get_data(as_text=True)
         assert response.status_code == 200
-        assert 'mot de passe temporaire' in html
+        assert 'un lien de réinitialisation vous sera envoyé' in response.get_data(as_text=True)
 
 
 class TestGestionVacances:

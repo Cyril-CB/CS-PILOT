@@ -438,7 +438,7 @@ Les fichiers sont renommés automatiquement selon le format `TYPE-DOCUMENT_Nom_P
 | `pip install` échoue | Essayer `pip install --upgrade pip` puis réessayer |
 | Page blanche ou erreur 500 | Vérifier la console ; s'assurer que le fichier `.env` existe avec `SECRET_KEY` |
 | Impossible de se connecter depuis un autre poste | Vérifier que le pare-feu autorise le port 5000 ; utiliser `http://` (pas `https://`) |
-| Mot de passe oublié | Un directeur peut réinitialiser le mot de passe via **Gestion des utilisateurs** |
+| Mot de passe oublié | Demandez un lien par email (SMTP + adresse publique HTTPS configurés) ou sollicitez un directeur via **Gestion des utilisateurs**. Le lien expire après 30 minutes. |
 | Erreur de base de données | Aller sur `/administration` pour vérifier et appliquer les migrations manquantes |
 
 ---

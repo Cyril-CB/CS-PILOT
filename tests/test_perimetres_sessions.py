@@ -1,5 +1,8 @@
 """Régressions B5/B6 : vrais formulaires de connexion et effets en base."""
 import pytest
+from html import unescape
+import re
+from urllib.parse import urlsplit, parse_qs
 from tests.conftest import _login
 from tests.test_equipe_responsable import _creer_agent_transverse, _creer_responsable_tiers
 
@@ -238,20 +241,35 @@ def test_reset_admin_revoque_deux_sessions(app, db, sample_users):
 
 
 @pytest.mark.parametrize('envoi_ok', [True, False])
-def test_reset_email_revoque_seulement_si_committe(app, db, sample_users, monkeypatch, envoi_ok):
+def test_reset_email_revoque_seulement_apres_confirmation(app, db, sample_users, monkeypatch, envoi_ok):
     a, b, public = [app.test_client() for _ in range(3)]
     db.execute("UPDATE users SET email='fictif@example.invalid' WHERE id=?", (sample_users['directeur_id'],))
     db.commit()
     for c in (a, b):
         _login(c, 'admin', 'Admin1234')
     monkeypatch.setattr('blueprints.auth.is_email_configured', lambda: True)
-    monkeypatch.setattr('blueprints.auth.envoyer_email', lambda *a: (envoi_ok, 'Test'))
+    monkeypatch.setattr('blueprints.auth.get_base_url', lambda: 'https://centre.example.invalid')
+    messages = []
+    def envoyer(dest, sujet, contenu, prenom):
+        if envoi_ok:
+            messages.append(contenu)
+        return envoi_ok, 'Test'
+    monkeypatch.setattr('blueprints.auth.envoyer_email', envoyer)
     public.post('/mot-de-passe-oublie', data={'login': 'admin'})
     for c in (a, b):
-        r = c.get('/gestion_users')
-        assert r.status_code == (302 if envoi_ok else 200)
-        if envoi_ok:
-            assert r.headers['Location'] == '/login'
+        assert c.get('/gestion_users').status_code == 200
+    if envoi_ok:
+        lien = unescape(re.search(r'href="([^"]+)"', messages[0]).group(1))
+        token = parse_qs(urlsplit(lien).query)['token'][0]
+        r = public.post('/reinitialiser-mot-de-passe', data={
+            'token': token, 'new_password': 'Personnel456!',
+            'password_confirm': 'Personnel456!',
+        })
+        assert r.status_code == 302
+        for c in (a, b):
+            assert c.get('/gestion_users').headers['Location'] == '/login'
+    else:
+        assert not messages
 
 
 def test_changement_personnel_revoque_autres_sessions(app, sample_users):

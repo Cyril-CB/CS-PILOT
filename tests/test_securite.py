@@ -87,6 +87,7 @@ class TestJournalisationAcces:
             db.commit()
 
         monkeypatch.setattr('blueprints.auth.is_email_configured', lambda: True)
+        monkeypatch.setattr('blueprints.auth.get_base_url', lambda: 'https://centre.example.invalid')
         monkeypatch.setattr('blueprints.auth.envoyer_email', lambda *a, **k: (True, 'ok'))
 
         client.post('/mot-de-passe-oublie', data={'login': 'salarie_test'})
